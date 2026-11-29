@@ -30,6 +30,7 @@ export interface AnalyticsChartCardProps {
     frequency: ChartFrequency,
   ) => void;
   children: React.ReactNode;
+  footer?: React.ReactNode;
 }
 
 /* ============================================================
@@ -43,6 +44,7 @@ export default function AnalyticsChartCard({
   frequency,
   onFrequencyChange,
   children,
+  footer,
 }: AnalyticsChartCardProps) {
   const colors = useAppColors();
 
@@ -115,6 +117,8 @@ export default function AnalyticsChartCard({
         >
           {children}
         </View>
+
+        {footer}
       </View>
     </View>
   );

@@ -54,6 +54,12 @@ export type ReportType =
   | "CSV"
   | "PDF";
 
+export type ReportScope =
+  | "all"
+  | "solar"
+  | "load"
+  | "activity";
+
 export interface MonitoringHistoryRow {
   recorded_at: string;
   battery_level: number | null;
@@ -2015,6 +2021,39 @@ export function prepareReportData(
       )}`,
   };
 }
+
+export const filterReportSectionsByScope = (
+  reportData: AnalyticsReportData,
+  scope: ReportScope,
+): AnalyticsReportData => {
+  if (scope === "all") {
+    return reportData;
+  }
+
+  const section =
+    reportData.sections.find(
+      (item) => item.key === scope,
+    );
+
+  if (!section) {
+    return {
+      ...reportData,
+      sections: [],
+    };
+  }
+
+  return {
+    ...reportData,
+    sections: [section],
+    reportTitle: `${section.title} Report`,
+    reportSubtitle:
+      `${reportData.frequency} ${section.title.toLowerCase()} report from ${formatReportDate(
+        reportData.range.start,
+      )} to ${formatReportDate(
+        reportData.range.end,
+      )}`,
+  };
+};
 
 /* ============================================================
    DURATION PROCESSING

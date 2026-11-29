@@ -23,6 +23,7 @@ import Copyright from "@/components/ui/Copyright";
 import NavBar from "@/components/layout/Navbar";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
 import BatteryProtectionPanels from "@/components/recommendation/BatteryProtectionPanels";
+import PowerHeadroomCard from "@/components/dashboard/PowerHeadroomCard";
 import ElectronicsReviewModal, {
   type ReviewItem,
 } from "@/components/recommendation/ElectronicsReviewModal";
@@ -48,7 +49,7 @@ import { useTableRealtimeRefresh } from "@/hooks/useTableRealtimeRefresh";
 import {
   Radius,
 } from "@/constants/theme";
-import { Control, useScreenPadding } from "@/constants/sizing";
+import { Control, Touch, useScreenPadding } from "@/constants/sizing";
 import {
   SlidingToggle,
 } from "@/components/ui/SlidingToggle";
@@ -68,6 +69,9 @@ import {
 import {
   evaluateSelection,
 } from "@/services/recommendationSelection";
+import {
+  getSystemFlowMetrics,
+} from "@/services/systemFlow";
 import { useMonitoringContext } from "@/context/MonitoringContext";
 
 type PowerLevel =
@@ -457,6 +461,28 @@ export default function ElectronicsScreen() {
     [monitoring, deviceOnline, dbReadingFresh],
   );
 
+  const systemFlow = useMemo(
+    () =>
+      getSystemFlowMetrics({
+        soc: monitoring?.battery_level,
+        loadW: monitoring?.current_load,
+        solarW: monitoring?.solar_input,
+        usableWh: batteryEnergy.usableWh,
+        energyStatus: batteryEnergy.status,
+        online:
+          Boolean(deviceOnline) && dbReadingFresh,
+      }),
+    [
+      batteryEnergy.status,
+      batteryEnergy.usableWh,
+      dbReadingFresh,
+      deviceOnline,
+      monitoring?.battery_level,
+      monitoring?.current_load,
+      monitoring?.solar_input,
+    ],
+  );
+
   const batteryProtection = useMemo(
     () =>
       deriveProtectionState({
@@ -725,6 +751,15 @@ export default function ElectronicsScreen() {
         }
       />
 
+      <PowerHeadroomCard
+        metrics={systemFlow}
+        detail={`${Math.round(
+          systemFlow.safeMaxW,
+        )} W cap · ${Math.round(
+          combinedRecommendation.selectedAcW,
+        )} W selected`}
+      />
+
       <Pressable
         onPress={() =>
           setReviewModalVisible(true)
@@ -878,6 +913,87 @@ export default function ElectronicsScreen() {
           result={combinedRecommendation}
           style={styles.recommendationPanel}
         />
+
+        <View style={styles.selectedSummaryCard}>
+          <View style={styles.selectedSummaryHeader}>
+            <Ionicons
+              name="list-outline"
+              size={Touch.icon}
+              color={colors.primary}
+            />
+
+            <View style={styles.selectedSummaryText}>
+              <AppText
+                variant="body"
+                style={styles.selectedSummaryTitle}
+              >
+                {`Selected appliances (${selectedElectronics.length})`}
+              </AppText>
+
+              <AppText
+                variant="caption"
+                style={styles.selectedSummaryDetail}
+              >
+                {`${Math.round(
+                  combinedRecommendation.selectedAcW,
+                )} W AC · ${combinedRecommendation.runtimeLabel}`}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.summaryCountRow}>
+            <View
+              style={[
+                styles.countPill,
+                { borderColor: colors.primary },
+              ]}
+            >
+              <AppText
+                variant="caption"
+                style={[
+                  styles.countText,
+                  { color: colors.primary },
+                ]}
+              >
+                {`${statusCounts.advisable} OK to use`}
+              </AppText>
+            </View>
+
+            <View
+              style={[
+                styles.countPill,
+                { borderColor: colors.warning },
+              ]}
+            >
+              <AppText
+                variant="caption"
+                style={[
+                  styles.countText,
+                  { color: colors.warning },
+                ]}
+              >
+                {`${statusCounts.care} Use with care`}
+              </AppText>
+            </View>
+
+            <View
+              style={[
+                styles.countPill,
+                { borderColor: colors.error },
+              ]}
+            >
+              <AppText
+                variant="caption"
+                style={[
+                  styles.countText,
+                  { color: colors.error },
+                ]}
+              >
+                {`${statusCounts.notAdvisable} Not advisable`}
+              </AppText>
+            </View>
+          </View>
+        </View>
 
         {/* Electronics */}
         <View style={[electronicsCardGrid, { marginTop: 20 }]}>
@@ -1155,5 +1271,58 @@ const getStyles = (colors: AppColors) =>
   recommendationPanel: {
     marginTop: 20,
     width: "100%",
+  },
+
+  selectedSummaryCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 16,
+    borderWidth: 1,
+    gap: 10,
+    marginTop: 12,
+    padding: 12,
+    width: "100%",
+  },
+
+  selectedSummaryHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+    minHeight: Touch.target,
+  },
+
+  selectedSummaryText: {
+    flex: 1,
+    gap: 2,
+    minWidth: 0,
+  },
+
+  selectedSummaryTitle: {
+    color: colors.text,
+    fontWeight: "700",
+  },
+
+  selectedSummaryDetail: {
+    color: colors.textSecondary,
+    fontSize: 12,
+  },
+
+  summaryCountRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+
+  countPill: {
+    borderWidth: 1,
+    borderRadius: 999,
+    minHeight: Touch.target - 12,
+    justifyContent: "center",
+    paddingHorizontal: 10,
+  },
+
+  countText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
 });

@@ -50,6 +50,7 @@ import {
   getAnalyticsDayAnchor,
   downloadCsvOnWeb,
   downloadPdfOnWeb,
+  filterReportSectionsByScope,
   generateAdlaWattCsv,
   generateAdlaWattPdf,
   loadAnalyticsData,
@@ -57,6 +58,7 @@ import {
   type AnalyticsRange,
   type ChartFrequency,
   type MonitoringHistoryRow,
+  type ReportScope,
   type ReportType,
 } from "@/services/analyticsService";
 import type { ReportFile } from "@/services/reportPrint";
@@ -113,6 +115,88 @@ function LazyCard(props: AnalyticsChartCardProps) {
   );
 }
 
+type ScopedExportRowProps = {
+  scope: Exclude<ReportScope, "all">;
+  busy: boolean;
+  disabled: boolean;
+  onExport: (type: ReportType) => void;
+};
+
+function ScopedExportRow({
+  scope,
+  busy,
+  disabled,
+  onExport,
+}: ScopedExportRowProps) {
+  const colors = useAppColors();
+  const styles = useMemo(
+    () => getScopedExportStyles(colors),
+    [colors],
+  );
+
+  return (
+    <View style={styles.row}>
+      <Pressable
+        onPress={() => onExport("CSV")}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityState={{
+          disabled,
+          busy: busy,
+        }}
+        accessibilityLabel={`Export ${scope} CSV`}
+        style={({ pressed }) => [
+          styles.button,
+          styles.primaryButton,
+          pressed && styles.pressed,
+          disabled && styles.disabled,
+        ]}
+      >
+        <Ionicons
+          name="download-outline"
+          size={16}
+          color={colors.onPrimary}
+        />
+        <AppText
+          variant="caption"
+          style={styles.primaryText}
+        >
+          {busy ? "Preparing..." : "Export CSV"}
+        </AppText>
+      </Pressable>
+
+      <Pressable
+        onPress={() => onExport("PDF")}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityState={{
+          disabled,
+          busy: busy,
+        }}
+        accessibilityLabel={`Export ${scope} PDF`}
+        style={({ pressed }) => [
+          styles.button,
+          styles.secondaryButton,
+          pressed && styles.pressed,
+          disabled && styles.disabled,
+        ]}
+      >
+        <Ionicons
+          name="document-outline"
+          size={16}
+          color={colors.primary}
+        />
+        <AppText
+          variant="caption"
+          style={styles.secondaryText}
+        >
+          {busy ? "Preparing..." : "Export PDF"}
+        </AppText>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function AnalyticsScreen() {
   const { t } = useTranslation();
   const colors = useAppColors();
@@ -150,6 +234,8 @@ export default function AnalyticsScreen() {
 
   const [exportingReport, setExportingReport] =
     useState<ReportType | null>(null);
+  const [exportingScope, setExportingScope] =
+    useState<ReportScope | null>(null);
   const [exportStatus, setExportStatus] =
     useState<ReportExportStatus>(null);
   const [savedReport, setSavedReport] = useState<
@@ -338,7 +424,10 @@ export default function AnalyticsScreen() {
   }, []);
 
   const generateReport = useCallback(
-    async (reportType: ReportType) => {
+    async (
+      reportType: ReportType,
+      reportScope: ReportScope = "all",
+    ) => {
       if (exportingReport !== null) {
         return;
       }
@@ -357,42 +446,53 @@ export default function AnalyticsScreen() {
         return;
       }
 
+      const scopeLabels: Record<ReportScope, string> = {
+        all: "All",
+        solar: "Solar",
+        load: "Load",
+        activity: "Battery Activity",
+      };
+      const scopeLabel = scopeLabels[reportScope];
+
       setExportStatus({
         kind: "info",
-        message: `Preparing ${reportType} report…`,
+        message: `Preparing ${scopeLabel} ${reportType} report…`,
       });
+
+      const reportData = filterReportSectionsByScope(
+        prepareReportData(
+          reportHistory,
+          reportFrequency,
+          reportRange,
+        ),
+        reportScope,
+      );
 
       if (Platform.OS === "web") {
         try {
-          const reportData = prepareReportData(
-            reportHistory,
-            reportFrequency,
-            reportRange,
-          );
-
           if (reportType === "CSV") {
             const csv = generateAdlaWattCsv(reportData);
-            const filename = `adlawatt_${reportFrequency.toLowerCase()}_report_${new Date()
+            const filename = `adlawatt_${reportScope}_${reportFrequency.toLowerCase()}_report_${new Date()
               .toISOString()
               .slice(0, 10)}.csv`;
 
             downloadCsvOnWeb(csv, filename);
             setExportStatus({
               kind: "success",
-              message: "CSV report downloaded.",
+              message: `${scopeLabel} CSV report downloaded.`,
             });
             return;
           }
 
           const pdf = await generateAdlaWattPdf(reportData);
-          const filename = `adlawatt_${reportFrequency.toLowerCase()}_report_${new Date()
+          const filename = `adlawatt_${reportScope}_${reportFrequency.toLowerCase()}_report_${new Date()
             .toISOString()
             .slice(0, 10)}.pdf`;
 
           downloadPdfOnWeb(pdf, filename);
           setExportStatus({
             kind: "success",
-            message: "PDF report downloaded.",
+            message: `${scopeLabel} PDF report downloaded.`,
           });
           return;
         } catch {
@@ -406,13 +506,9 @@ export default function AnalyticsScreen() {
       }
 
       setExportingReport(reportType);
+      setExportingScope(reportScope);
 
       try {
-        const reportData = prepareReportData(
-          reportHistory,
-          reportFrequency,
-          reportRange,
-        );
         const { buildReportCsvFile, buildReportPdfFile } = await import(
           "@/services/reportPrint"
         );
@@ -435,7 +531,7 @@ export default function AnalyticsScreen() {
           setExportSheetVisible(true);
           setExportStatus({
             kind: "success",
-            message: `${reportType} report saved to ${saved.folderLabel}.`,
+            message: `${scopeLabel} ${reportType} report saved to ${saved.folderLabel}.`,
           });
           return;
         }
@@ -443,7 +539,7 @@ export default function AnalyticsScreen() {
         await openReportDirectly(reportFile);
         setExportStatus({
           kind: "success",
-          message: `${reportType} report opened — allow folder access to save a copy.`,
+          message: `${scopeLabel} ${reportType} report opened — allow folder access to save a copy.`,
         });
       } catch {
         setExportStatus({
@@ -452,6 +548,7 @@ export default function AnalyticsScreen() {
         });
       } finally {
         setExportingReport(null);
+        setExportingScope(null);
       }
     },
     [
@@ -623,6 +720,16 @@ export default function AnalyticsScreen() {
             onFrequencyChange={(next) =>
               updateViewFrequency("solar", next)
             }
+            footer={
+              <ScopedExportRow
+                scope="solar"
+                busy={exportingScope === "solar"}
+                disabled={exportingReport !== null}
+                onExport={(type) =>
+                  generateReport(type, "solar")
+                }
+              />
+            }
           >
             <SolarEnergyChart points={solarData.solar} />
           </LazyCard>
@@ -635,6 +742,16 @@ export default function AnalyticsScreen() {
             onFrequencyChange={(next) =>
               updateViewFrequency("load", next)
             }
+            footer={
+              <ScopedExportRow
+                scope="load"
+                busy={exportingScope === "load"}
+                disabled={exportingReport !== null}
+                onExport={(type) =>
+                  generateReport(type, "load")
+                }
+              />
+            }
           >
             <LoadEnergyChart points={loadData.load} />
           </LazyCard>
@@ -646,6 +763,16 @@ export default function AnalyticsScreen() {
             frequency={views.activity.frequency}
             onFrequencyChange={(next) =>
               updateViewFrequency("activity", next)
+            }
+            footer={
+              <ScopedExportRow
+                scope="activity"
+                busy={exportingScope === "activity"}
+                disabled={exportingReport !== null}
+                onExport={(type) =>
+                  generateReport(type, "activity")
+                }
+              />
             }
           >
             <BatteryActivityChart slices={activityData.activity} />
@@ -663,6 +790,7 @@ export default function AnalyticsScreen() {
               generateReport={generateReport}
               exporting={exportingReport !== null}
               exportingType={exportingReport}
+              exportingScope={exportingScope}
               status={exportStatus}
               exportResult={exportResult}
               exportSheetVisible={exportSheetVisible}
@@ -742,5 +870,48 @@ const getStyles = (colors: AppColors) =>
     section: {
       width: "100%",
       marginBottom: analyticsDimensions.sectionSpacing,
+    },
+  });
+
+const getScopedExportStyles = (colors: AppColors) =>
+  StyleSheet.create({
+    row: {
+      width: "100%",
+      flexDirection: "row",
+      gap: 8,
+      marginTop: 14,
+    },
+    button: {
+      alignItems: "center",
+      borderWidth: 2,
+      borderRadius: Radius.md,
+      flex: 1,
+      flexDirection: "row",
+      gap: 6,
+      justifyContent: "center",
+      minHeight: Control.button,
+      paddingHorizontal: 10,
+    },
+    primaryButton: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    secondaryButton: {
+      backgroundColor: colors.surface,
+      borderColor: colors.primary,
+    },
+    primaryText: {
+      color: colors.onPrimary,
+      fontWeight: "700",
+    },
+    secondaryText: {
+      color: colors.primary,
+      fontWeight: "700",
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+    disabled: {
+      opacity: 0.55,
     },
   });

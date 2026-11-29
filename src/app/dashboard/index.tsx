@@ -23,6 +23,8 @@ import {
 import ActivityCard from "@/components/ActivityCard";
 import ChartCard from "@/components/ChartCard";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
+import LiveSystemFlowCard from "@/components/dashboard/LiveSystemFlowCard";
+import PowerHeadroomCard from "@/components/dashboard/PowerHeadroomCard";
 import BatteryEnergyCard from "@/components/recommendation/BatteryEnergyCard";
 import BatteryProtectionPanels from "@/components/recommendation/BatteryProtectionPanels";
 import Copyright from "@/components/ui/Copyright";
@@ -78,6 +80,10 @@ import {
 import {
   evaluateSelection,
 } from "@/services/recommendationSelection";
+import {
+  getSystemFlowMetrics,
+  type FlowNode,
+} from "@/services/systemFlow";
 import { formatLastSeen } from "@/utils/monitoringDisplay";
 import {
   getEstimatedTimeRemaining,
@@ -131,6 +137,9 @@ export default function DashboardScreen() {
   );
   const scrollRef =
     useRef<ScrollViewInstance>(null);
+
+  const [focusedNode, setFocusedNode] =
+    useState<FlowNode | null>(null);
 
   const scrollToTop =
     useScrollToTopController(scrollRef);
@@ -316,6 +325,28 @@ export default function DashboardScreen() {
       batteryEnergy,
       monitoring?.current_load,
       monitoring?.solar_input,
+    ],
+  );
+
+  const systemFlow = useMemo(
+    () =>
+      getSystemFlowMetrics({
+        soc: monitoring?.battery_level,
+        loadW: monitoring?.current_load,
+        solarW: monitoring?.solar_input,
+        usableWh: batteryEnergy.usableWh,
+        energyStatus: batteryEnergy.status,
+        online:
+          Boolean(deviceOnline) && !stale,
+      }),
+    [
+      batteryEnergy.status,
+      batteryEnergy.usableWh,
+      deviceOnline,
+      monitoring?.battery_level,
+      monitoring?.current_load,
+      monitoring?.solar_input,
+      stale,
     ],
   );
 
@@ -900,6 +931,32 @@ export default function DashboardScreen() {
           }
         />
 
+        <LiveSystemFlowCard
+          solarW={monitoring?.solar_input}
+          batterySoc={monitoring?.battery_level}
+          loadW={monitoring?.current_load}
+          metrics={systemFlow}
+          focusedNode={focusedNode}
+          onNodePress={(node) =>
+            setFocusedNode((current) =>
+              current === node ? null : node,
+            )
+          }
+        />
+
+        <PowerHeadroomCard
+          metrics={systemFlow}
+          detail={
+            forecast?.upcoming?.[0]
+              ?.peakDescription
+              ? `Forecast: ${forecast.upcoming[0].peakDescription}`
+              : null
+          }
+          onPress={() =>
+            router.push(Routes.ELECTRONICS)
+          }
+        />
+
         {/* ==================================================
             REAL-TIME MONITORING
             ================================================== */}
@@ -931,9 +988,11 @@ export default function DashboardScreen() {
                 ============================================== */}
 
             <View
-              style={
-                styles.batteryCardContainer
-              }
+              style={[
+                styles.batteryCardContainer,
+                focusedNode === "battery" &&
+                  styles.highlightCard,
+              ]}
             >
               <ChartCard
                 type="battery"
@@ -943,7 +1002,11 @@ export default function DashboardScreen() {
             </View>
 
             <View
-              style={styles.fullWidthCard}
+              style={[
+                styles.fullWidthCard,
+                focusedNode === "load" &&
+                  styles.highlightCard,
+              ]}
             >
               <BatteryEnergyCard
                 snapshot={batteryEnergy}
@@ -1000,7 +1063,11 @@ export default function DashboardScreen() {
                 ============================================== */}
 
             <View
-              style={styles.fullWidthCard}
+              style={[
+                styles.fullWidthCard,
+                focusedNode === "pv" &&
+                  styles.highlightCard,
+              ]}
             >
               <ChartCard
                 type="solar"
@@ -1204,5 +1271,12 @@ const getStyles = (colors: AppColors) =>
    */
   fullWidthCard: {
     width: "100%",
+  },
+
+  highlightCard: {
+    borderColor: colors.secondary,
+    borderRadius: 18,
+    borderWidth: 2,
+    padding: 2,
   },
 });

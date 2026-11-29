@@ -12,6 +12,7 @@ import {
   FREQUENCIES,
   type AnalyticsRange,
   type ReportFrequency,
+  type ReportScope,
   type ReportType,
   formatReportDate,
 } from "@/services/analyticsService";
@@ -73,9 +74,13 @@ export interface AnalyticsCardsProps {
   range: AnalyticsRange;
   onFromDateChange: (date: Date) => void;
   onToDateChange: (date: Date) => void;
-  generateReport: (reportType: ReportType) => Promise<void>;
+  generateReport: (
+    reportType: ReportType,
+    scope?: ReportScope,
+  ) => Promise<void>;
   exporting?: boolean;
   exportingType?: ReportType | null;
+  exportingScope?: ReportScope | null;
   status?: ReportExportStatus;
   exportResult?: ReportExportResult;
   exportSheetVisible?: boolean;
@@ -101,6 +106,7 @@ export default function AnalyticsCards({
   generateReport,
   exporting = false,
   exportingType = null,
+  exportingScope = null,
   status,
   exportResult = null,
   exportSheetVisible = false,
@@ -185,14 +191,21 @@ export default function AnalyticsCards({
               accessibilityRole="button"
               accessibilityState={{
                 disabled: exporting,
-                busy: exportingType === "CSV",
+                busy:
+                  exportingType === "CSV" &&
+                  (exportingScope === "all" ||
+                    exportingScope === null),
               }}
               accessibilityLabel={
-                exportingType === "CSV"
-                  ? "Preparing CSV report"
-                  : "Export CSV"
+                exportingType === "CSV" &&
+                (exportingScope === "all" ||
+                  exportingScope === null)
+                  ? "Preparing all CSV report"
+                  : "Export All CSV"
               }
-              onPress={() => generateReport("CSV")}
+              onPress={() =>
+                generateReport("CSV", "all")
+              }
             >
               <Ionicons
                 name="download-outline"
@@ -203,7 +216,11 @@ export default function AnalyticsCards({
                 variant="caption"
                 style={styles.exportPrimaryText}
               >
-                {exportingType === "CSV" ? "Preparing..." : "Export CSV"}
+                {exportingType === "CSV" &&
+                (exportingScope === "all" ||
+                  exportingScope === null)
+                  ? "Preparing..."
+                  : "Export All (CSV)"}
               </AppText>
             </Pressable>
 
@@ -217,14 +234,21 @@ export default function AnalyticsCards({
               accessibilityRole="button"
               accessibilityState={{
                 disabled: exporting,
-                busy: exportingType === "PDF",
+                busy:
+                  exportingType === "PDF" &&
+                  (exportingScope === "all" ||
+                    exportingScope === null),
               }}
               accessibilityLabel={
-                exportingType === "PDF"
-                  ? "Preparing PDF report"
-                  : "Export PDF"
+                exportingType === "PDF" &&
+                (exportingScope === "all" ||
+                  exportingScope === null)
+                  ? "Preparing all PDF report"
+                  : "Export All PDF"
               }
-              onPress={() => generateReport("PDF")}
+              onPress={() =>
+                generateReport("PDF", "all")
+              }
             >
               <Ionicons
                 name="document-outline"
@@ -235,7 +259,11 @@ export default function AnalyticsCards({
                 variant="caption"
                 style={styles.exportPrimaryText}
               >
-                {exportingType === "PDF" ? "Preparing..." : "Export PDF"}
+                {exportingType === "PDF" &&
+                (exportingScope === "all" ||
+                  exportingScope === null)
+                  ? "Preparing..."
+                  : "Export All (PDF)"}
               </AppText>
             </Pressable>
           </View>
