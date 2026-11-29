@@ -24,6 +24,36 @@ export interface SystemFlowMetrics {
   warning: boolean;
 }
 
+export type SystemAdvisorySeverity =
+  | "critical"
+  | "warning"
+  | "info";
+
+export type SystemAdvisoryKey =
+  | "cutoff"
+  | "batteryWarning"
+  | "unlistedLoad"
+  | "headroom"
+  | "inverterGuidance";
+
+export interface SystemAdvisory {
+  key: SystemAdvisoryKey;
+  severity: SystemAdvisorySeverity;
+  titleKey: string;
+  detailKey: string;
+  params?: Record<string, string | number>;
+  action: "reviewElectronics" | null;
+}
+
+export interface SystemAdvisoriesInput {
+  metrics: SystemFlowMetrics;
+  soc: number | null | undefined;
+  loadW: number | null | undefined;
+  selectedLoadW: number;
+  usableWh: number;
+  unlistedLoadDetected: boolean;
+}
+
 const toFinite = (
   value: number | null | undefined,
 ): number | null =>
@@ -110,4 +140,115 @@ export const getSystemFlowMetrics = (
     cutoff: false,
     warning,
   };
+};
+
+const severityRank: Record<
+  SystemAdvisorySeverity,
+  number
+> = {
+  critical: 0,
+  warning: 1,
+  info: 2,
+};
+
+export const deriveSystemAdvisories = (
+  input: SystemAdvisoriesInput,
+): SystemAdvisory[] => {
+  if (!input.metrics.online) {
+    return [];
+  }
+
+  const advisories: SystemAdvisory[] = [];
+
+  if (input.metrics.cutoff) {
+    advisories.push({
+      key: "cutoff",
+      severity: "critical",
+      titleKey: "systemAdvisory.cutoff.title",
+      detailKey: "systemAdvisory.cutoff.body",
+      action: "reviewElectronics",
+    });
+  } else {
+    if (input.metrics.warning) {
+      advisories.push({
+        key: "batteryWarning",
+        severity: "warning",
+        titleKey:
+          "systemAdvisory.batteryWarning.title",
+        detailKey:
+          "systemAdvisory.batteryWarning.body",
+        params: {
+          wh: Math.max(
+            0,
+            Math.round(input.usableWh),
+          ),
+        },
+        action: "reviewElectronics",
+      });
+    }
+
+    const measuredLoad = Math.max(
+      0,
+      toFinite(input.loadW) ?? 0,
+    );
+    const selectedLoad = Math.max(
+      0,
+      Number.isFinite(input.selectedLoadW)
+        ? input.selectedLoadW
+        : 0,
+    );
+    const deltaW = Math.max(
+      0,
+      measuredLoad - selectedLoad,
+    );
+
+    if (
+      input.unlistedLoadDetected ||
+      deltaW > 0
+    ) {
+      advisories.push({
+        key: "unlistedLoad",
+        severity: "warning",
+        titleKey:
+          "systemAdvisory.unlistedLoad.title",
+        detailKey:
+          "systemAdvisory.unlistedLoad.body",
+        params: {
+          watts: Math.round(
+            deltaW > 0 ? deltaW : measuredLoad,
+          ),
+        },
+        action: "reviewElectronics",
+      });
+    }
+
+    if (input.metrics.headroomW <= 0) {
+      advisories.push({
+        key: "headroom",
+        severity: "warning",
+        titleKey: "systemAdvisory.headroom.title",
+        detailKey: "systemAdvisory.headroom.body",
+        params: {
+          watts: Math.round(measuredLoad),
+        },
+        action: "reviewElectronics",
+      });
+    }
+  }
+
+  advisories.push({
+    key: "inverterGuidance",
+    severity: "info",
+    titleKey:
+      "systemAdvisory.inverterGuidance.title",
+    detailKey:
+      "systemAdvisory.inverterGuidance.body",
+    action: null,
+  });
+
+  return advisories.sort(
+    (a, b) =>
+      severityRank[a.severity] -
+      severityRank[b.severity],
+  );
 };

@@ -797,6 +797,35 @@ const fil = {
     done: "Tapos",
   },
 
+  systemAdvisory: {
+    review: "Suriin ang electronics",
+    cutoff: {
+      title: "Aktibo ang protektadong cutoff",
+      body:
+        "Hinaharangan ng battery protection ang bagong load. I-unplug ang hindi mahalaga at mag-charge bago magdagdag.",
+    },
+    batteryWarning: {
+      title: "Mababa na ang magagamit na enerhiya",
+      body:
+        "{{wh}} Wh na lang ang natitira sa itaas ng protektadong reserve. Iwasan ang bagong load.",
+    },
+    unlistedLoad: {
+      title: "May natukoy na hindi nalistang load",
+      body:
+        "Ang sinusukat na draw ay humigit-kumulang {{watts}} W na mas mataas kaysa sa napiling appliances. Suriin ang mga naka-connect.",
+    },
+    headroom: {
+      title: "Walang ligtas na headroom",
+      body:
+        "Ang live draw ay {{watts}} W. Tanggalin muna ang isang load bago magdagdag ng appliance.",
+    },
+    inverterGuidance: {
+      title: "Inverter para sa tantya lamang",
+      body:
+        "Kasama sa tantya ang allowance ng inverter. Hindi maaaring i-switch ng app ang inverter nang malayo.",
+    },
+  },
+
   electronicsModal: {
     checkRecommendation: "Suriin ang Rekomendasyon",
     done: "Tapos",

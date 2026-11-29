@@ -294,6 +294,25 @@ export const logPower = {
       type: "critical",
     });
   },
+
+  unlistedLoad(watts: number): void {
+    logActivity({
+      title: "Unlisted Load Detected",
+      description: `Live draw is about ${Math.round(
+        watts,
+      )} W above the selected load.`,
+      type: "warning",
+    });
+  },
+
+  recovered(): void {
+    logActivity({
+      title: "Load Confirmed",
+      description:
+        "Live load is back within the selected appliances.",
+      type: "info",
+    });
+  },
 };
 
 export const logDevice = {

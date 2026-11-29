@@ -59,7 +59,7 @@ export default function LiveSystemFlowCard({
       ? "20% CUTOFF"
       : metrics.warning
         ? "LOW BUDGET"
-        : "INVERTER READY";
+        : "LIVE ESTIMATE";
 
   const statusColor = !metrics.online
     ? colors.textSecondary

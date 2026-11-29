@@ -795,6 +795,35 @@ const ceb = {
     done: "Tapos",
   },
 
+  systemAdvisory: {
+    review: "Susiha ang electronics",
+    cutoff: {
+      title: "Aktibo ang protektadong cutoff",
+      body:
+        "Gihunong sa battery protection ang bag-ong load. I-unplug ang dili kinahanglan ug i-charge sa dili pa magdugang.",
+    },
+    batteryWarning: {
+      title: "Ubos na ang magamit nga enerhiya",
+      body:
+        "{{wh}} Wh na lang ang nahabilin ibabaw sa protektadong reserve. Likayi ang bag-ong load.",
+    },
+    unlistedLoad: {
+      title: "Adunay bag-ong load nga wala nalista",
+      body:
+        "Ang sukod maoy mga {{watts}} W nga mas taas kaysa sa napiling appliances. Susiha ang naka-connect.",
+    },
+    headroom: {
+      title: "Walay luwas nga headroom",
+      body:
+        "Ang live draw {{watts}} W. Kuhaa ang usa ka load sa dili pa magdugang appliance.",
+    },
+    inverterGuidance: {
+      title: "Inverter alang sa banabana lamang",
+      body:
+        "Ang allowance sa inverter giihap sa banabana. Dili ma-switch sa app ang inverter remotely.",
+    },
+  },
+
   electronicsModal: {
     checkRecommendation: "Susiha ang Rekomendasyon",
     done: "Tapos",

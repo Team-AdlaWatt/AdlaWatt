@@ -24,6 +24,7 @@ import NavBar from "@/components/layout/Navbar";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
 import BatteryProtectionPanels from "@/components/recommendation/BatteryProtectionPanels";
 import PowerHeadroomCard from "@/components/dashboard/PowerHeadroomCard";
+import SystemAdvisoryBanner from "@/components/dashboard/SystemAdvisoryBanner";
 import ElectronicsReviewModal, {
   type ReviewItem,
 } from "@/components/recommendation/ElectronicsReviewModal";
@@ -44,6 +45,7 @@ import {
   useAppColors,
   type AppColors,
 } from "@/hooks/useAppColors";
+import { useLoadDetection } from "@/hooks/useLoadDetection";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useTableRealtimeRefresh } from "@/hooks/useTableRealtimeRefresh";
 import {
@@ -70,8 +72,10 @@ import {
   evaluateSelection,
 } from "@/services/recommendationSelection";
 import {
+  deriveSystemAdvisories,
   getSystemFlowMetrics,
 } from "@/services/systemFlow";
+import { logPower } from "@/services/activityLogService";
 import { useMonitoringContext } from "@/context/MonitoringContext";
 
 type PowerLevel =
@@ -448,6 +452,21 @@ export default function ElectronicsScreen() {
     ],
   );
 
+  const handleUnlistedLoadConfirmed = useCallback(() => {
+    setElectronicsModalVisible(true);
+  }, []);
+
+  const { detected: unlistedLoadDetected } =
+    useLoadDetection({
+      loadW: monitoring?.current_load ?? null,
+      lastSeenAt: monitoring?.last_seen ?? null,
+      enabled:
+        Boolean(deviceOnline) &&
+        dbReadingFresh &&
+        !electronicsModalVisible,
+      onConfirmed: handleUnlistedLoadConfirmed,
+    });
+
   const batteryEnergy = useMemo(
     () =>
       computeBatteryEnergy({
@@ -505,6 +524,66 @@ export default function ElectronicsScreen() {
       monitoring,
     ],
   );
+
+  const previousUnlistedLoadRef = useRef(false);
+
+  useEffect(() => {
+    const deltaW = Math.max(
+      0,
+      (monitoring?.current_load ?? 0) -
+        combinedRecommendation.selectedAcW,
+    );
+
+    if (
+      unlistedLoadDetected &&
+      !previousUnlistedLoadRef.current
+    ) {
+      logPower.unlistedLoad(deltaW);
+    }
+
+    if (
+      !unlistedLoadDetected &&
+      previousUnlistedLoadRef.current
+    ) {
+      logPower.recovered();
+    }
+
+    previousUnlistedLoadRef.current =
+      unlistedLoadDetected;
+  }, [
+    combinedRecommendation.selectedAcW,
+    monitoring?.current_load,
+    unlistedLoadDetected,
+  ]);
+
+  const systemAdvisories = useMemo(
+    () =>
+      deriveSystemAdvisories({
+        metrics: systemFlow,
+        soc: monitoring?.battery_level,
+        loadW: monitoring?.current_load,
+        selectedLoadW:
+          combinedRecommendation.selectedAcW,
+        usableWh: batteryEnergy.usableWh,
+        unlistedLoadDetected,
+      }),
+    [
+      batteryEnergy.usableWh,
+      combinedRecommendation.selectedAcW,
+      monitoring?.battery_level,
+      monitoring?.current_load,
+      systemFlow,
+      unlistedLoadDetected,
+    ],
+  );
+
+  const primarySystemAdvisory =
+    systemAdvisories.find(
+      (advisory) =>
+        advisory.key === "unlistedLoad" ||
+        advisory.key === "headroom" ||
+        advisory.key === "inverterGuidance",
+    ) ?? null;
 
   const selectionBlocked =
     batteryProtection.level === "warning" ||
@@ -758,6 +837,13 @@ export default function ElectronicsScreen() {
         )} W cap · ${Math.round(
           combinedRecommendation.selectedAcW,
         )} W selected`}
+      />
+
+      <SystemAdvisoryBanner
+        advisory={primarySystemAdvisory}
+        onAction={() =>
+          setElectronicsModalVisible(true)
+        }
       />
 
       <Pressable
@@ -1064,13 +1150,33 @@ export default function ElectronicsScreen() {
 
       <ElectronicsModal
         visible={electronicsModalVisible}
+        mode={
+          unlistedLoadDetected
+            ? "forced"
+            : "standard"
+        }
         onClose={() =>
           setElectronicsModalVisible(false)
         }
         onSave={handleElectronicsSave}
+        onDone={() => {
+          void loadSelectedElectronics();
+        }}
+        onCustomAdd={() => {
+          void loadSelectedElectronics();
+        }}
+        onCustomUpdate={() => {
+          void loadSelectedElectronics();
+        }}
+        onCustomDelete={() => {
+          void loadSelectedElectronics();
+        }}
         selectedElectronics={selectedElectronics}
         selectionBlocked={selectionBlocked}
         blockedReason={selectionBlockedReason}
+        batteryState={recommendationBattery}
+        deviceOnline={deviceOnline ?? false}
+        reserveBlocked={systemFlow.cutoff}
       />
 
       <ElectronicsReviewModal

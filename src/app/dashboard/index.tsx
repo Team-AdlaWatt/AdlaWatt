@@ -25,6 +25,7 @@ import ChartCard from "@/components/ChartCard";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
 import LiveSystemFlowCard from "@/components/dashboard/LiveSystemFlowCard";
 import PowerHeadroomCard from "@/components/dashboard/PowerHeadroomCard";
+import SystemAdvisoryBanner from "@/components/dashboard/SystemAdvisoryBanner";
 import BatteryEnergyCard from "@/components/recommendation/BatteryEnergyCard";
 import BatteryProtectionPanels from "@/components/recommendation/BatteryProtectionPanels";
 import Copyright from "@/components/ui/Copyright";
@@ -81,9 +82,11 @@ import {
   evaluateSelection,
 } from "@/services/recommendationSelection";
 import {
+  deriveSystemAdvisories,
   getSystemFlowMetrics,
   type FlowNode,
 } from "@/services/systemFlow";
+import { logPower } from "@/services/activityLogService";
 import { formatLastSeen } from "@/utils/monitoringDisplay";
 import {
   getEstimatedTimeRemaining,
@@ -231,15 +234,16 @@ export default function DashboardScreen() {
     setForcedElectronicsModalVisible(true);
   }, []);
 
-  useLoadDetection({
-    loadW: monitoring?.current_load ?? null,
-    lastSeenAt: monitoring?.last_seen ?? null,
-    enabled:
-      Boolean(deviceOnline) &&
-      !stale &&
-      !forcedElectronicsModalVisible,
-    onConfirmed: handleLoadConfirmed,
-  });
+  const { detected: unlistedLoadDetected } =
+    useLoadDetection({
+      loadW: monitoring?.current_load ?? null,
+      lastSeenAt: monitoring?.last_seen ?? null,
+      enabled:
+        Boolean(deviceOnline) &&
+        !stale &&
+        !forcedElectronicsModalVisible,
+      onConfirmed: handleLoadConfirmed,
+    });
 
   const handleForcedElectronicsDone = useCallback(() => {
     void reloadDashboardElectronics();
@@ -397,6 +401,70 @@ export default function DashboardScreen() {
       monitoring,
     ],
   );
+
+  const previousUnlistedLoadRef = useRef(false);
+
+  useEffect(() => {
+    const deltaW =
+      batteryProtection.newLoadDeltaW > 0
+        ? batteryProtection.newLoadDeltaW
+        : Math.max(
+            0,
+            (monitoring?.current_load ?? 0) -
+              combinedRecommendation.selectedAcW,
+          );
+
+    if (
+      unlistedLoadDetected &&
+      !previousUnlistedLoadRef.current
+    ) {
+      logPower.unlistedLoad(deltaW);
+    }
+
+    if (
+      !unlistedLoadDetected &&
+      previousUnlistedLoadRef.current
+    ) {
+      logPower.recovered();
+    }
+
+    previousUnlistedLoadRef.current =
+      unlistedLoadDetected;
+  }, [
+    batteryProtection.newLoadDeltaW,
+    combinedRecommendation.selectedAcW,
+    monitoring?.current_load,
+    unlistedLoadDetected,
+  ]);
+
+  const systemAdvisories = useMemo(
+    () =>
+      deriveSystemAdvisories({
+        metrics: systemFlow,
+        soc: monitoring?.battery_level,
+        loadW: monitoring?.current_load,
+        selectedLoadW:
+          combinedRecommendation.selectedAcW,
+        usableWh: batteryEnergy.usableWh,
+        unlistedLoadDetected,
+      }),
+    [
+      batteryEnergy.usableWh,
+      combinedRecommendation.selectedAcW,
+      monitoring?.battery_level,
+      monitoring?.current_load,
+      systemFlow,
+      unlistedLoadDetected,
+    ],
+  );
+
+  const primarySystemAdvisory =
+    systemAdvisories.find(
+      (advisory) =>
+        advisory.key === "unlistedLoad" ||
+        advisory.key === "headroom" ||
+        advisory.key === "inverterGuidance",
+    ) ?? null;
 
   // Phone-side connectivity (distinct from device status):
   // offline shows the cached readings plus a banner instead
@@ -927,6 +995,13 @@ export default function DashboardScreen() {
           usableWh={batteryEnergy.usableWh}
           usablePercent={batteryEnergy.usablePercent}
           onCriticalReview={() =>
+            router.push(Routes.ELECTRONICS)
+          }
+        />
+
+        <SystemAdvisoryBanner
+          advisory={primarySystemAdvisory}
+          onAction={() =>
             router.push(Routes.ELECTRONICS)
           }
         />

@@ -781,6 +781,35 @@ const en = {
     done: "Done",
   },
 
+  systemAdvisory: {
+    review: "Review electronics",
+    cutoff: {
+      title: "Protected cutoff is active",
+      body:
+        "Battery protection blocks new loads. Unplug nonessential appliances and recharge before adding anything.",
+    },
+    batteryWarning: {
+      title: "Usable energy is low",
+      body:
+        "Only {{wh}} Wh remains above the protected reserve. Keep new loads off.",
+    },
+    unlistedLoad: {
+      title: "Unlisted load detected",
+      body:
+        "Measured draw is about {{watts}} W above selected appliances. Check what is connected.",
+    },
+    headroom: {
+      title: "No safe headroom",
+      body:
+        "Live draw is {{watts}} W. Remove a load before adding another appliance.",
+    },
+    inverterGuidance: {
+      title: "Inverter is estimate-only",
+      body:
+        "Inverter allowance is included in estimates. The app cannot switch inverter power remotely.",
+    },
+  },
+
   electronicsModal: {
     checkRecommendation: "Check Recommendation",
     done: "Done",

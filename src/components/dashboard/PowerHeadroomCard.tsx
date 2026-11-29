@@ -51,7 +51,7 @@ export default function PowerHeadroomCard({
     ? "Live telemetry unavailable"
     : metrics.cutoff
       ? "20% protected reserve cannot be used"
-      : `Advisory: ≤ ${metrics.advisoryW} W · ${detail ?? "Weather-aware advisory for the 60Ah bank."}`;
+      : `Advisory: ≤ ${metrics.advisoryW} W · ${detail ?? "Live-data advisory."}`;
 
   return (
     <Pressable
