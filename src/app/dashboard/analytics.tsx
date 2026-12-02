@@ -1,4 +1,4 @@
-﻿import { Ionicons } from "@expo/vector-icons";
+mport { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import React, {
   useCallback,
