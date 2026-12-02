@@ -1,4 +1,4 @@
-mport { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import React, {
   useCallback,

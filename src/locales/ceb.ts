@@ -541,7 +541,7 @@ const ceb = {
       offlineBanner:
         "Wala kay koneksyon — katapusang readings ang gipakita.",
       deviceOfflineBanner:
-        "Offline ang device — katapusang readings ang gipakita.",
+        "🔴 Offline ang Device — Gi-pause",
       lastUpdated:
         "Katapusang na-update {{time}}.",
       deviceLastSeen:

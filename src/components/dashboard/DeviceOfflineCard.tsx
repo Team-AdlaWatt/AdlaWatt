@@ -1,0 +1,77 @@
+import React, { useMemo } from "react";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+
+import AppText from "@/components/ui/AppText";
+import {
+  useAppColors,
+  type AppColors,
+} from "@/hooks/useAppColors";
+
+type DeviceOfflineCardProps = {
+  title: string;
+  subtitle?: string | null;
+  rightLabel?: string | null;
+  style?: StyleProp<ViewStyle>;
+};
+
+export default function DeviceOfflineCard({
+  title,
+  subtitle,
+  rightLabel,
+  style,
+}: DeviceOfflineCardProps) {
+  const colors = useAppColors();
+  const d = colors.dashboard;
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
+  return (
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: d.offlineBg,
+          borderColor: d.offlineBorder,
+        },
+        style,
+      ]}
+      accessibilityRole="alert"
+      accessibilityLabel={`${title}${subtitle ? `. ${subtitle}` : ""}`}
+    >
+      <View style={styles.left}>
+        <AppText style={[styles.title, { color: d.offlineText }]}>
+          {title}
+        </AppText>
+        {subtitle ? (
+          <AppText style={[styles.subtitle, { color: d.offlineText }]}>
+            {subtitle}
+          </AppText>
+        ) : null}
+      </View>
+      {rightLabel ? (
+        <AppText style={[styles.right, { color: d.offlineText }]}>
+          {rightLabel}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+const createStyles = (_colors: AppColors) =>
+  StyleSheet.create({
+    card: {
+      width: "100%",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 10,
+      borderWidth: 1,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      marginBottom: 12,
+    },
+    left: { flex: 1, minWidth: 0 },
+    title: { fontSize: 11, fontWeight: "700" },
+    subtitle: { fontSize: 10, fontWeight: "600", opacity: 0.9, marginTop: 1 },
+    right: { fontSize: 10, fontWeight: "600", opacity: 0.9, flexShrink: 0 },
+  });

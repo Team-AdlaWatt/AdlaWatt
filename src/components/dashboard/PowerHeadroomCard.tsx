@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo } from "react";
 import {
   Pressable,
@@ -30,28 +29,14 @@ export default function PowerHeadroomCard({
   style,
 }: PowerHeadroomCardProps) {
   const colors = useAppColors();
-  const styles = useMemo(
-    () => createStyles(colors),
-    [colors],
-  );
-
-  const tone = !metrics.online
-    ? colors.textSecondary
-    : metrics.cutoff
-      ? colors.error
-      : colors.bar.online;
+  const d = colors.dashboard;
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const headline = !metrics.online
-    ? "Device offline — readings paused"
+    ? "Device offline"
     : metrics.cutoff
-      ? "0 W available — recharge first"
-      : `Max safe add: ${metrics.headroomW} W`;
-
-  const advisory = !metrics.online
-    ? "Live telemetry unavailable"
-    : metrics.cutoff
-      ? "20% protected reserve cannot be used"
-      : `Advisory: ≤ ${metrics.advisoryW} W · ${detail ?? "Live-data advisory."}`;
+      ? "0 W available — Recharge battery first!"
+      : `Max safe add: ${metrics.headroomW} W (Advisory: ≤${metrics.advisoryW} W)`;
 
   return (
     <Pressable
@@ -59,47 +44,40 @@ export default function PowerHeadroomCard({
       disabled={!onPress}
       style={({ pressed }) => [
         styles.card,
-        { borderLeftColor: tone },
+        {
+          backgroundColor: d.headroomBg,
+          borderColor: d.headroomBorder,
+        },
         pressed && onPress ? styles.pressed : null,
         style,
       ]}
       accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={`${headline}. ${advisory}`}
+      accessibilityLabel={`Strict power headroom. ${headline}${detail ? `. ${detail}` : ""}`}
     >
       <View style={styles.textWrap}>
         <AppText
           variant="caption"
-          style={[styles.title, { color: tone }]}
+          style={[styles.title, { color: d.headroomTitle }]}
         >
-          STRICT POWER HEADROOM
+          💡 STRICT POWER HEADROOM
         </AppText>
-        <AppText
-          variant="body"
-          style={styles.headline}
-        >
-          {headline}
-        </AppText>
-        <AppText
-          variant="caption"
-          style={styles.advisory}
-        >
-          {advisory}
-        </AppText>
+        <AppText style={styles.headline}>{headline}</AppText>
+        {detail ? (
+          <AppText
+            variant="caption"
+            style={[styles.subline, { color: d.headroomSubline }]}
+            numberOfLines={1}
+          >
+            {detail}
+          </AppText>
+        ) : null}
       </View>
 
       {onPress ? (
-        <View style={styles.action}>
-          <AppText
-            variant="caption"
-            style={[styles.actionText, { color: tone }]}
-          >
-            Guide
+        <View style={[styles.guideBtn, { backgroundColor: d.headroomBtnBg }]}>
+          <AppText style={[styles.guideText, { color: d.headroomBtnText }]}>
+            Guide →
           </AppText>
-          <Ionicons
-            name="chevron-forward"
-            size={Touch.iconCompact}
-            color={tone}
-          />
         </View>
       ) : null}
     </Pressable>
@@ -110,17 +88,14 @@ const createStyles = (colors: AppColors) =>
   StyleSheet.create({
     card: {
       alignItems: "center",
-      backgroundColor: colors.primaryWash,
-      borderColor: colors.border,
-      borderLeftWidth: 5,
-      borderRadius: 14,
-      borderWidth: 1,
+      borderRadius: 16,
+      borderWidth: 2,
       flexDirection: "row",
-      gap: 8,
+      gap: 10,
       marginBottom: 12,
       minHeight: Touch.target,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 14,
       width: "100%",
     },
     textWrap: {
@@ -129,27 +104,28 @@ const createStyles = (colors: AppColors) =>
       minWidth: 0,
     },
     title: {
-      fontSize: 12,
-      fontWeight: "700",
-      letterSpacing: 0.4,
+      fontSize: 11,
+      fontWeight: "800",
+      letterSpacing: 0.2,
     },
     headline: {
       color: colors.text,
-      fontWeight: "700",
-    },
-    advisory: {
-      color: colors.textSecondary,
       fontSize: 12,
+      fontWeight: "800",
     },
-    action: {
-      alignItems: "center",
-      flexDirection: "row",
-      gap: 2,
-      minHeight: Touch.target,
-      minWidth: Touch.target,
+    subline: {
+      fontSize: 11,
     },
-    actionText: {
-      fontSize: 12,
+    guideBtn: {
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      minHeight: 44,
+      justifyContent: "center",
+      flexShrink: 0,
+    },
+    guideText: {
+      fontSize: 11,
       fontWeight: "700",
     },
     pressed: {

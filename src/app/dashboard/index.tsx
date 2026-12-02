@@ -1,4 +1,4 @@
-mport { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import {
   useNavigation,
   useRouter,
@@ -15,6 +15,7 @@ import React, {
 import {
   AppState,
   BackHandler,
+  Pressable,
   type ScrollViewInstance,
   StyleSheet,
   View,
@@ -24,6 +25,7 @@ import ActivityCard from "@/components/ActivityCard";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
 import AcLoadCard from "@/components/dashboard/AcLoadCard";
 import BatteryStatusCard from "@/components/dashboard/BatteryStatusCard";
+import DeviceOfflineCard from "@/components/dashboard/DeviceOfflineCard";
 import LiveSystemFlowCard from "@/components/dashboard/LiveSystemFlowCard";
 import PowerHeadroomCard from "@/components/dashboard/PowerHeadroomCard";
 import PvCard from "@/components/dashboard/PvCard";
@@ -870,33 +872,11 @@ export default function DashboardScreen() {
 
         {/* STATUS BANNER (phone or device offline) */}
         {showStatusBanner ? (
-          <View style={styles.offlineBanner}>
-            <Ionicons
-              name={
-                phoneOffline
-                  ? "cloud-offline-outline"
-                  : "hardware-chip-outline"
-              }
-              size={20}
-              color={colors.severity.elevated.text}
-            />
-            <View style={styles.offlineTextWrap}>
-              <AppText
-                variant="body"
-                style={styles.offlineTitle}
-              >
-                {statusBannerTitle}
-              </AppText>
-              {statusBannerSubtitle ? (
-                <AppText
-                  variant="caption"
-                  style={styles.offlineSubtitle}
-                >
-                  {statusBannerSubtitle}
-                </AppText>
-              ) : null}
-            </View>
-          </View>
+          <DeviceOfflineCard
+            title={statusBannerTitle}
+            subtitle={phoneOffline ? statusBannerSubtitle : null}
+            rightLabel={deviceOffline ? lastSeenLabel : null}
+          />
         ) : null}
 
         <BatteryProtectionPanels
@@ -925,26 +905,32 @@ export default function DashboardScreen() {
           </AppText>
 
           <View style={styles.metricRow}>
-            <View style={[styles.metricCard, focusedNode === "pv" && styles.highlightCard]}>
-              <PvCard
-                monitoring={monitoring}
-                online={isOnline}
-              />
-            </View>
+            <PvCard
+              monitoring={monitoring}
+              online={isOnline}
+              highlighted={focusedNode === "pv"}
+            />
 
-            <View style={[styles.metricCard, focusedNode === "battery" && styles.highlightCard]}>
-              <BatteryStatusCard
-                monitoring={monitoring}
-                online={isOnline}
-              />
-            </View>
+            <BatteryStatusCard
+              monitoring={monitoring}
+              online={isOnline}
+              highlighted={focusedNode === "battery"}
+              usableWh={batteryEnergy.usableWh}
+              cutoff={systemFlow.cutoff}
+              warning={systemFlow.warning}
+            />
 
-            <View style={[styles.metricCard, focusedNode === "load" && styles.highlightCard]}>
-              <AcLoadCard
-                monitoring={monitoring}
-                online={isOnline}
-              />
-            </View>
+            <AcLoadCard
+              monitoring={monitoring}
+              online={isOnline}
+              highlighted={focusedNode === "load"}
+              usableWh={batteryEnergy.usableWh}
+              cutoff={systemFlow.cutoff}
+              electronicsCount={dashboardElectronics.length}
+              onView={() => {
+                router.push(Routes.ELECTRONICS);
+              }}
+            />
           </View>
         </View>
 
@@ -1085,11 +1071,19 @@ const getStyles = (colors: AppColors) =>
       width: 10,
       height: 10,
       borderRadius: 5,
-      backgroundColor: "#0B7A4B",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+
+    onlineDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: "#9CA3AF",
     },
 
     onlineDotActive: {
-      // handled by animation class in web; here we use a static green
+      backgroundColor: "#0B7A4B",
     },
 
     quickActionTitle: {
@@ -1155,33 +1149,6 @@ const getStyles = (colors: AppColors) =>
       fontSize: 12,
     },
 
-    offlineBanner: {
-      width: "100%",
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      backgroundColor: colors.severity.elevated.bg,
-      borderWidth: 2,
-      borderColor: colors.severity.elevated.border,
-      borderRadius: dashboardDimensions.cardRadius,
-      padding: 12,
-      marginBottom: 18,
-    },
-
-    offlineTextWrap: {
-      flex: 1,
-    },
-
-    offlineTitle: {
-      color: colors.severity.elevated.text,
-      fontWeight: "700",
-      fontSize: 14,
-    },
-
-    offlineSubtitle: {
-      color: colors.severity.elevated.text,
-      marginTop: 2,
-    },
 
     section: {
       width: "100%",
@@ -1196,21 +1163,8 @@ const getStyles = (colors: AppColors) =>
 
     metricRow: {
       width: "100%",
-      flexDirection: "row",
-      alignItems: "stretch",
+      flexDirection: "column",
       gap: dashboardDimensions.monitorGap,
-    },
-
-    metricCard: {
-      flex: 1,
-      minWidth: 0,
-    },
-
-    highlightCard: {
-      borderColor: colors.secondary,
-      borderRadius: 18,
-      borderWidth: 2,
-      padding: 2,
     },
   });
 

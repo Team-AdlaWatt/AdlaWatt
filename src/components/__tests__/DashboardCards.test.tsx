@@ -1,0 +1,278 @@
+import React from "react";
+import renderer, { act } from "react-test-renderer";
+
+import AcLoadCard from "@/components/dashboard/AcLoadCard";
+import BatteryStatusCard from "@/components/dashboard/BatteryStatusCard";
+import DeviceOfflineCard from "@/components/dashboard/DeviceOfflineCard";
+import PowerHeadroomCard from "@/components/dashboard/PowerHeadroomCard";
+import PvCard from "@/components/dashboard/PvCard";
+import type { MonitoringData } from "@/services/monitoringSchema";
+import type { SystemFlowMetrics } from "@/services/systemFlow";
+
+jest.mock("@expo/vector-icons", () => ({
+  Ionicons: "Ionicons",
+}));
+
+jest.mock("@/components/ui/AppText", () => {
+  const ReactModule = jest.requireActual<typeof import("react")>("react");
+  const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    __esModule: true,
+    default: (props: Record<string, unknown>) => {
+      const { children, ...rest } = props;
+      return ReactModule.createElement(Text, rest, children as any);
+    },
+  };
+});
+
+const dashboard = {
+  cardBorder: "#0B7A4B",
+  cardBorderPv: "#D97706",
+  cardBorderLoad: "#EA580C",
+  cardBorderCutoff: "#DC2626",
+  highlightRing: "#E5B80B",
+  pvIconBg: "#FEF3C7",
+  pvIcon: "#D97706",
+  pvIconCore: "#FBBF24",
+  pvPillBg: "#FEF3C7",
+  pvPillText: "#92400E",
+  pvTempBg: "#FFFBEB",
+  pvTempBorder: "#FDE68A",
+  pvTempText: "#78350F",
+  pvHighlightPillBg: "#FEF3C7",
+  pvHighlightPillText: "#854D0E",
+  batIconBg: "#DCFCE7",
+  batIconBgCutoff: "#FEE2E2",
+  batPillBg: "#DCFCE7",
+  batPillText: "#166534",
+  batPillBgCutoff: "#FEE2E2",
+  batPillTextCutoff: "#991B1B",
+  batPillBgOffline: "#E5E7EB",
+  batPillTextOffline: "#4B5563",
+  batBarTrack: "#E5DFC8",
+  batTempBg: "#F0FDF4",
+  batTempBorder: "#BBF7D0",
+  batTempLabel: "#166534",
+  batTempText: "#14532D",
+  batHighlightPillBg: "#DCFCE7",
+  batHighlightPillText: "#166534",
+  loadIconBg: "#FFEDD5",
+  loadIcon: "#EA580C",
+  loadIconFill: "#FDBA74",
+  loadPillBg: "#FAF8F0",
+  loadPillBorder: "#D5CCA8",
+  loadPillText: "#525D55",
+  loadFooterBg: "#FAF8F0",
+  loadFooterBorder: "#E5DFC8",
+  loadHighlightPillBg: "#FFEDD5",
+  loadHighlightPillText: "#9A3412",
+  headroomBg: "#E6F4EA",
+  headroomBorder: "#0B7A4B",
+  headroomTitle: "#0B7A4B",
+  headroomSubline: "#375A44",
+  headroomBtnBg: "#0B7A4B",
+  headroomBtnText: "#FFFFFF",
+  gridBorder: "#EFE9D2",
+  offlineBg: "#F3EFE0",
+  offlineBorder: "#9A7B2C",
+  offlineText: "#5C430D",
+  offlineDot: "#DC2626",
+  metricLabel: "#636E66",
+  batOffline: "#9CA3AF",
+  batGood: "#0B7A4B",
+  batWarn: "#D97706",
+  batCutoff: "#DC2626",
+  flowOff: "#CBD5E1",
+};
+
+jest.mock("@/hooks/useAppColors", () => ({
+  useAppColors: () => ({
+    text: "#1C1B1F",
+    textSecondary: "#747775",
+    surface: "#FFFFFF",
+    border: "#D8D2C2",
+    dashboard,
+  }),
+}));
+
+const makeMonitoring = (overrides: Partial<MonitoringData> = {}): MonitoringData => ({
+  battery_level: 55,
+  battery_status: "Discharging",
+  time_remaining: "2h",
+  voltage: 12.6,
+  watt_hours: 300,
+  current_load: 80,
+  device_status: "Online",
+  solar_input: 120,
+  solar_status: "Moderate",
+  solar_timer: null,
+  solar_voltage: 18.4,
+  solar_current: 6.52,
+  total_energy: 123.4,
+  dod_status: "Safe",
+  solar_temperature: 42.5,
+  solar_temperature_status: "Nominal",
+  interior_temp: 31.2,
+  interior_temp_status: "Nominal",
+  last_seen: new Date().toISOString(),
+  heartbeat_expires_at: new Date(Date.now() + 60000).toISOString(),
+  ...overrides,
+});
+
+const makeMetrics = (overrides: Partial<SystemFlowMetrics> = {}): SystemFlowMetrics => ({
+  online: true,
+  safeMaxW: 500,
+  headroomW: 420,
+  advisoryW: 300,
+  cutoff: false,
+  warning: false,
+  ...overrides,
+});
+
+function textOf(node: renderer.ReactTestRenderer) {
+  return JSON.stringify(node.toJSON());
+}
+
+describe("Dashboard prototype cards", () => {
+  it("PvCard renders online values and Warm at >=50C", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <PvCard monitoring={makeMonitoring({ solar_temperature: 55 })} online highlighted />,
+      );
+    });
+    const out = textOf(tree);
+    expect(out).toContain("PV Input (Solar)");
+    expect(out).toContain("120.0");
+    expect(out).toContain(" W ");
+    expect(out).toContain("live rate");
+    expect(out).toContain("18.4 V");
+    expect(out).toContain("6.52 A");
+    expect(out).toContain("Solar Yield");
+    expect(out).toContain("55.0 °C (Warm)");
+    expect(out).toContain("Highlighted");
+  });
+
+  it("PvCard renders offline/missing as —", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<PvCard monitoring={null} online={false} />);
+    });
+    const out = textOf(tree);
+    expect(out).toContain("PV Input (Solar)");
+    expect(out).toContain("—");
+    expect(out).toContain("Last Yield");
+  });
+
+  it("BatteryStatusCard renders cutoff and Charge Needed", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <BatteryStatusCard
+          monitoring={makeMonitoring({ battery_level: 18, battery_status: "Discharging", interior_temp: 30 })}
+          online
+          usableWh={50}
+          cutoff
+        />,
+      );
+    });
+    const out = textOf(tree);
+    expect(out).toContain("Battery Bank (2×30Ah = 60Ah)");
+    expect(out).toContain("18%");
+    expect(out).toContain("50 Wh usable");
+    expect(out).toContain("Charge Needed");
+    expect(out).toContain("151.2 Wh");
+    expect(out).toContain("—"); // current
+  });
+
+  it("BatteryStatusCard maps battery_status to labels", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <BatteryStatusCard monitoring={makeMonitoring({ battery_status: "Idle" })} online />,
+      );
+    });
+    expect(textOf(tree)).toContain("Standby");
+  });
+
+  it("AcLoadCard renders estHoursLeft, Consumed, footer and View(n)", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <AcLoadCard
+          monitoring={makeMonitoring({ current_load: 80, solar_input: 0, total_energy: 123.4 })}
+          online
+          usableWh={400}
+          electronicsCount={3}
+          onView={() => {}}
+        />,
+      );
+    });
+    const out = textOf(tree);
+    expect(out).toContain("AC Load Output");
+    expect(out).toContain("80");
+    expect(out).toContain("5h left");
+    expect(out).toContain("220 V");
+    expect(out).toContain("0.36 A");
+    expect(out).toContain("Consumed");
+    expect(out).toContain("123.4 Wh");
+    expect(out).toContain("Inverter:");
+    expect(out).toContain("6W");
+    expect(out).toContain("Devices:");
+    expect(out).toContain("74W");
+    expect(out).toContain("View (3)");
+  });
+
+  it("AcLoadCard renders Locked (Charge) / No load / Charging!", async () => {
+    const cases = [
+      { props: { cutoff: true, usableWh: 0, monitoring: makeMonitoring({ current_load: 10 }) }, expect: "Locked (Charge)" },
+      { props: { cutoff: false, usableWh: 100, monitoring: makeMonitoring({ current_load: 0, solar_input: 0 }) }, expect: "No load" },
+      { props: { cutoff: false, usableWh: 100, monitoring: makeMonitoring({ current_load: 50, solar_input: 100 }) }, expect: "Charging!" },
+    ];
+    for (const c of cases) {
+      let tree!: renderer.ReactTestRenderer;
+      await act(async () => {
+        tree = renderer.create(<AcLoadCard online {...c.props} />);
+      });
+      expect(textOf(tree)).toContain(c.expect);
+    }
+  });
+
+  it("PowerHeadroomCard renders prototype strings and Guide →", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <PowerHeadroomCard metrics={makeMetrics()} detail="Forecast: Cloudy" onPress={() => {}} />,
+      );
+    });
+    const out = textOf(tree);
+    expect(out).toContain("STRICT POWER HEADROOM");
+    expect(out).toContain("Max safe add: 420 W (Advisory: ≤300 W)");
+    expect(out).toContain("Forecast: Cloudy");
+    expect(out).toContain("Guide →");
+  });
+
+  it("PowerHeadroomCard renders cutoff and offline", async () => {
+    let cutoffTree!: renderer.ReactTestRenderer;
+    let offlineTree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      cutoffTree = renderer.create(<PowerHeadroomCard metrics={makeMetrics({ cutoff: true, headroomW: 0, advisoryW: 0 })} />);
+      offlineTree = renderer.create(<PowerHeadroomCard metrics={makeMetrics({ online: false })} />);
+    });
+    expect(textOf(cutoffTree)).toContain("0 W available — Recharge battery first!");
+    expect(textOf(offlineTree)).toContain("Device offline");
+  });
+
+  it("DeviceOfflineCard renders title, subtitle, rightLabel", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <DeviceOfflineCard title="🔴 Device Offline — Paused" subtitle="Last seen unavailable." rightLabel="5m ago" />,
+      );
+    });
+    const out = textOf(tree);
+    expect(out).toContain("🔴 Device Offline — Paused");
+    expect(out).toContain("Last seen unavailable.");
+    expect(out).toContain("5m ago");
+  });
+});

@@ -541,7 +541,7 @@ const fil = {
       offlineBanner:
         "Wala kang koneksyon — huling readings ang ipinapakita.",
       deviceOfflineBanner:
-        "Offline ang device — huling readings ang ipinapakita.",
+        "🔴 Offline ang Device — Naka-pause",
       lastUpdated:
         "Huling na-update {{time}}.",
       deviceLastSeen:
