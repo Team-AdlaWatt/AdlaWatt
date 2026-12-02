@@ -19,6 +19,11 @@ const ceb = {
     authRequired: "Walay naka-authenticate nga user.",
     accountLoadFailed:
       "Dili ma-load ang impormasyon sa imong account.",
+    routeErrorTitle:
+      "Dili maipakita kini nga screen.",
+    routeErrorBody:
+      "Sulayi pag-usab. Kung magpadayon ang problema, ablihi pag-usab ang app.",
+    routeErrorRetry: "Sulayi Pag-usab",
   },
 
   validation: {

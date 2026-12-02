@@ -19,6 +19,10 @@ const en = {
     authRequired: "No authenticated user found.",
     accountLoadFailed:
       "Unable to load your account information.",
+    routeErrorTitle: "This screen could not be displayed.",
+    routeErrorBody:
+      "Try again. If the problem continues, reopen the app.",
+    routeErrorRetry: "Try Again",
   },
 
   validation: {

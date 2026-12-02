@@ -19,6 +19,11 @@ const fil = {
     authRequired: "Walang naka-authenticate na user.",
     accountLoadFailed:
       "Hindi ma-load ang impormasyon ng iyong account.",
+    routeErrorTitle:
+      "Hindi maipakita ang screen na ito.",
+    routeErrorBody:
+      "Subukang muli. Kung magpapatuloy ang problema, muling buksan ang app.",
+    routeErrorRetry: "Subukang Muli",
   },
 
   validation: {

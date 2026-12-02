@@ -410,10 +410,11 @@ export default function ElectronicsScreen() {
   const remainingPlugged =
     selectedElectronics.length - pluggedPreview.length;
 
-  const {
-    refreshing: tableRefreshing,
-    onRefresh: onTableRefresh,
-  } = useTableRealtimeRefresh();
+  useTableRealtimeRefresh({
+    table: "electronics",
+    topic: "dashboard-electronics",
+    onRefresh: loadSelectedElectronics,
+  });
 
   const handleElectronicsDone = useCallback(() => {
     void loadSelectedElectronics();
@@ -433,9 +434,7 @@ export default function ElectronicsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
         onScroll={scrollToTop.reportScroll}
-        refreshing={
-          electronicsRefreshing || tableRefreshing
-        }
+        refreshing={electronicsRefreshing}
         onRefresh={async () => {
           setElectronicsRefreshing(true);
           await Promise.all([
