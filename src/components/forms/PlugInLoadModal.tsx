@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: colors.primary,
+    backgroundColor: "#00805A",
     alignItems: "center",
   },
   submitDisabled: {

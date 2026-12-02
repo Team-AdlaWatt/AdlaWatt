@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -33,6 +33,7 @@ export default function OverloadModal({
 }: OverloadModalProps) {
   const { t } = useTranslation();
   const colors = useAppColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const handleUnplug = useCallback(() => {
     onUnplug();
@@ -100,7 +101,7 @@ export default function OverloadModal({
   );
 }
 
-const styles = (colors: AppColors) =>
+const createStyles = (colors: AppColors) =>
   StyleSheet.create({
     backdrop: {
       flex: 1,
