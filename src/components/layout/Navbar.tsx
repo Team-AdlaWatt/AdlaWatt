@@ -9,6 +9,8 @@ import React, {
 } from "react";
 
 import {
+  Animated,
+  Image,
   Pressable,
   StyleSheet,
   useWindowDimensions,
@@ -58,7 +60,12 @@ export default function NavBar({
     setHasUnreadNotifications,
   ] = useState(false);
   const { t } = useTranslation();
-  const { connectionStatus } = useMonitoringContext();
+  const {
+    connectionStatus,
+    deviceOnline,
+    dbReadingFresh,
+    monitoring,
+  } = useMonitoringContext();
 
   // Signed-in username, served synchronously from the
   // AuthContext session cache — no per-mount fetch, so the
@@ -261,14 +268,53 @@ export default function NavBar({
   // DEVICE STATUS
   // ==========================================================
 
-  const deviceStatusLabel =
-    connectionStatus === "online"
-      ? "Online"
-      : connectionStatus === "offline"
-        ? "Offline"
-        : connectionStatus === "error"
-          ? "Unavailable"
-          : "Connecting…";
+  const isDeviceOnline =
+    Boolean(deviceOnline) && dbReadingFresh;
+
+  const isDeviceOffline =
+    monitoring !== null && !isDeviceOnline;
+
+  const deviceStatusLabel = isDeviceOnline
+    ? "Online"
+    : isDeviceOffline
+      ? "Offline"
+      : connectionStatus === "error"
+        ? "Unavailable"
+        : "Connecting…";
+
+  const blinkOpacity = useMemo(
+    () => new Animated.Value(1),
+    [],
+  );
+
+  useEffect(() => {
+    if (!isDeviceOnline) {
+      blinkOpacity.setValue(1);
+      return;
+    }
+
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(blinkOpacity, {
+          toValue: 0.25,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+        Animated.timing(blinkOpacity, {
+          toValue: 1,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    loop.start();
+
+    return () => {
+      loop.stop();
+      blinkOpacity.setValue(1);
+    };
+  }, [blinkOpacity, isDeviceOnline]);
 
   const colors = useAppColors();
 
@@ -278,6 +324,8 @@ export default function NavBar({
   // Inner container is untouched.
   const { width: screenWidth } =
     useWindowDimensions();
+
+  const showUsername = screenWidth >= 380;
 
   // Status-bar inset: bar itself stays 56 high, the
   // wrapper absorbs the device cutout above it (never a
@@ -313,30 +361,44 @@ export default function NavBar({
             DEVICE STATUS
             ==================================================== */}
 
-        <View
-          style={
-            navBarStyles.deviceStatus
-          }
-        >
-          <View
-            style={[
-              navBarStyles.statusDot,
-              connectionStatus === "online"
-                ? navBarStyles.onlineDot
-                : connectionStatus === "offline"
-                  ? navBarStyles.offlineDot
-                  : null,
-            ]}
+        <View style={navBarStyles.leftCluster}>
+          <Image
+            source={require("@/assets/images/adlawatt-logo.png")}
+            style={navBarStyles.logo}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
           />
 
-          <AppText
-            variant="caption"
+          <View
             style={
-              navBarStyles.statusText
+              navBarStyles.deviceStatus
             }
           >
-            {deviceStatusLabel}
-          </AppText>
+            <Animated.View
+              style={[
+                navBarStyles.statusDot,
+                isDeviceOnline
+                  ? navBarStyles.onlineDot
+                  : isDeviceOffline
+                    ? navBarStyles.offlineDot
+                    : navBarStyles.loadingDot,
+                {
+                  opacity: isDeviceOnline
+                    ? blinkOpacity
+                    : 1,
+                },
+              ]}
+            />
+
+            <AppText
+              variant="caption"
+              style={
+                navBarStyles.statusText
+              }
+            >
+              {deviceStatusLabel}
+            </AppText>
+          </View>
         </View>
 
         {/* ====================================================
@@ -348,7 +410,7 @@ export default function NavBar({
             navBarStyles.actions
           }
         >
-          {username ? (
+          {username && showUsername ? (
             <View
               style={navBarStyles.identityGroup}
               accessibilityLabel={t("shared.signedInAs", {
@@ -435,6 +497,8 @@ const navBarDimensions = {
   deviceStatusRadius: 20,
   statusDotSize: 9,
   statusDotMargin: 8,
+  logoWidth: 30,
+  logoHeight: 26,
 };
 const getNavBarStyles = (colors: AppColors) =>
   StyleSheet.create({
@@ -509,6 +573,19 @@ const getNavBarStyles = (colors: AppColors) =>
     backgroundColor: colors.bar.accent,
   },
 
+  leftCluster: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+
+  logo: {
+    width: navBarDimensions.logoWidth,
+    height: navBarDimensions.logoHeight,
+  },
+
   // Device status capsule
   deviceStatus: {
     minWidth:
@@ -538,6 +615,10 @@ const getNavBarStyles = (colors: AppColors) =>
 
   offlineDot: {
     backgroundColor: colors.error,
+  },
+
+  loadingDot: {
+    backgroundColor: colors.textSecondary,
   },
 
   statusText: {

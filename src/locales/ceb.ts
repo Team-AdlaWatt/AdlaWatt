@@ -580,6 +580,34 @@ const ceb = {
     electronics: {
       title: "Mga Electronics",
       subtitle: "Dumalaha ug i-monitor ang gisuportahang mga electronics.",
+      pluggedIn: "Karon naka-plug in",
+      pluggedEmpty:
+        "Wala pay naka-plug in. Pagdugang og electronics aron makita sila dinhi.",
+      pluggedMore: "+{{count}} pa",
+      selectElectronics: "Pilia ang Electronics",
+      emptyTitle: "Walay Electronics",
+      emptySafeTitle: "Walay Luwas nga Electronics",
+      emptyCareTitle:
+        "Walay Electronics nga Gamiton nga Amping",
+      emptyNotAdvisableTitle:
+        "Walay Electronics nga Dili Girekomendar",
+      emptyDescription:
+        "Wala pay napili nga electronics.",
+      emptyFilterDescription:
+        "Walay electronics nga mohaum sa napiling filter.",
+      filterAll: "Tanan",
+      filterSafe: "Luwas",
+      filterCareful: "Amping",
+      filterNotAdvisable: "Dili Girekomendar",
+      statusOk: "Puwede gamiton",
+      statusCare: "Gamita nga amping",
+      statusNotAdvisable: "Dili girekomendar",
+      showAll: "Ipakita tanan nga electronics",
+      showSafe: "Ipakita ang luwas nga electronics",
+      showCareful:
+        "Ipakita ang electronics nga gamiton nga amping",
+      showNotAdvisable:
+        "Ipakita ang electronics nga dili girekomendar",
     },
     components: {
       title: "Mga Komponente",

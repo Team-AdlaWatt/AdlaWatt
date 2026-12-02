@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import React, {
   useCallback,
   useEffect,
@@ -6,41 +7,32 @@ import React, {
   useRef,
   useState,
 } from "react";
-
 import {
   Pressable,
   type ScrollViewInstance,
   StyleSheet,
   View,
 } from "react-native";
+import { useTranslation } from "react-i18next";
 
 import ElectronicsModal from "@/components/forms/ElectronicsModal";
 import ElectronicsStatusBox from "@/components/forms/ElectronicsStatusBox";
-import {
-  electronicsCardGrid,
-} from "@/components/forms/electronicsCard";
+import { electronicsCardGrid } from "@/components/forms/electronicsCard";
+import BatteryProtectionPanels from "@/components/recommendation/BatteryProtectionPanels";
+import RecommendationResultPanel from "@/components/recommendation/RecommendationResultPanel";
+import SystemAdvisoryBanner from "@/components/dashboard/SystemAdvisoryBanner";
 import Copyright from "@/components/ui/Copyright";
+import EmptyState from "@/components/ui/EmptyState";
 import NavBar from "@/components/layout/Navbar";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
-import BatteryProtectionPanels from "@/components/recommendation/BatteryProtectionPanels";
-import PowerHeadroomCard from "@/components/dashboard/PowerHeadroomCard";
-import SystemAdvisoryBanner from "@/components/dashboard/SystemAdvisoryBanner";
-import ElectronicsReviewModal, {
-  type ReviewItem,
-} from "@/components/recommendation/ElectronicsReviewModal";
-import RecommendationResultPanel from "@/components/recommendation/RecommendationResultPanel";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
 import AppText from "@/components/ui/AppText";
-import { useTranslation } from "react-i18next";
-import { DropdownModal, RadioOptionRow } from "@/components/ui/DropdownModal";
-import EmptyState from "@/components/ui/EmptyState";
+import { SlidingToggle } from "@/components/ui/SlidingToggle";
 import { useScrollToTopController } from "@/hooks/useScrollToTopController";
 
-import { Colors } from "@/constants/colors";
-import {
-  CATALOG_IMAGES,
-  CUSTOM_AREA,
-} from "@/constants/electronicsCatalog";
+import { CATALOG_IMAGES } from "@/constants/electronicsCatalog";
+import { Radius } from "@/constants/theme";
+import { Control, Touch, useScreenPadding } from "@/constants/sizing";
 import {
   useAppColors,
   type AppColors,
@@ -48,51 +40,30 @@ import {
 import { useLoadDetection } from "@/hooks/useLoadDetection";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useTableRealtimeRefresh } from "@/hooks/useTableRealtimeRefresh";
-import {
-  Radius,
-} from "@/constants/theme";
-import { Control, Touch, useScreenPadding } from "@/constants/sizing";
-import {
-  SlidingToggle,
-} from "@/components/ui/SlidingToggle";
-import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
-import {
-  prefetchElectronicsPhotos,
-} from "@/services/electronicsPhotoService";
-import {
-  type BatteryStateInput,
-} from "@/services/recommendation";
-import {
-  computeBatteryEnergy,
-} from "@/services/batteryEnergy";
-import {
-  deriveProtectionState,
-} from "@/services/batteryProtection";
-import {
-  evaluateSelection,
-} from "@/services/recommendationSelection";
+import { useMonitoringContext } from "@/context/MonitoringContext";
+
+import type { BatteryStateInput } from "@/services/recommendation";
+import { computeBatteryEnergy } from "@/services/batteryEnergy";
+import { deriveProtectionState } from "@/services/batteryProtection";
+import { evaluateSelection } from "@/services/recommendationSelection";
 import {
   deriveSystemAdvisories,
   getSystemFlowMetrics,
 } from "@/services/systemFlow";
 import { logPower } from "@/services/activityLogService";
-import { useMonitoringContext } from "@/context/MonitoringContext";
+import { fetchSelectedElectronics } from "@/services/electronicsService";
+import { prefetchElectronicsPhotos } from "@/services/electronicsPhotoService";
 
-type PowerLevel =
+type SafetyFilter =
   | "All"
-  | "Highest"
-  | "Moderate"
-  | "Low";
+  | "Safe"
+  | "Careful"
+  | "Not Advisable";
 
-type Area =
-  | "All Areas"
-  | "General"
-  | "Living Area"
-  | "Bedroom"
-  | "Kitchen Area"
-  | "Work/Study Area"
-  | "Bathroom Area"
-  | "Custom";
+type ElectronicsStatus =
+  | "advisable"
+  | "care"
+  | "notAdvisable";
 
 type SelectedElectronics = {
   id: string;
@@ -102,53 +73,71 @@ type SelectedElectronics = {
   imageUrl?: string | null;
 };
 
-type StatusFilter =
-  | "Advisable"
-  | "Caution"
-  | "notAdvisable";
-
-type ElectronicsStatus =
-  | "advisable"
-  | "care"
-  | "notAdvisable";
-
-const STATUS_FOR_FILTER: Record<
-  StatusFilter,
+const FILTER_STATUS: Record<
+  Exclude<SafetyFilter, "All">,
   ElectronicsStatus
 > = {
-  Advisable: "advisable",
-  Caution: "care",
-  notAdvisable: "notAdvisable",
+  Safe: "advisable",
+  Careful: "care",
+  "Not Advisable": "notAdvisable",
 };
 
-const TOGGLE_META_BASE: {
-  filter: StatusFilter;
-  label: string;
-  tone: "primary" | "warning" | "error";
-  accessibilityLabel: string;
-}[] = [
+const TOGGLE_META: Record<
+  SafetyFilter,
   {
-    filter: "Advisable",
-    label: "Advisable",
+    labelKey: string;
+    tone: "primary" | "warning" | "error";
+    accessibilityKey: string;
+  }
+> = {
+  All: {
+    labelKey: "dashboard.electronics.filterAll",
     tone: "primary",
-    accessibilityLabel:
-      "Show advisable electronics",
+    accessibilityKey: "dashboard.electronics.showAll",
   },
-  {
-    filter: "Caution",
-    label: "Caution",
+  Safe: {
+    labelKey: "dashboard.electronics.filterSafe",
+    tone: "primary",
+    accessibilityKey: "dashboard.electronics.showSafe",
+  },
+  Careful: {
+    labelKey: "dashboard.electronics.filterCareful",
     tone: "warning",
-    accessibilityLabel:
-      "Show electronics to use with care",
+    accessibilityKey: "dashboard.electronics.showCareful",
   },
-  {
-    filter: "notAdvisable",
-    label: "Not Advisable",
+  "Not Advisable": {
+    labelKey: "dashboard.electronics.filterNotAdvisable",
     tone: "error",
-    accessibilityLabel:
-      "Show not advisable electronics",
+    accessibilityKey:
+      "dashboard.electronics.showNotAdvisable",
   },
-];
+};
+
+const defaultImage = require("@/assets/images/adlawatt-icon.png");
+
+const statusMeta = (
+  status: ElectronicsStatus,
+  t: (key: string) => string,
+) => {
+  if (status === "care") {
+    return {
+      label: t("dashboard.electronics.statusCare"),
+      tone: "care" as const,
+    };
+  }
+
+  if (status === "notAdvisable") {
+    return {
+      label: t("dashboard.electronics.statusNotAdvisable"),
+      tone: "not" as const,
+    };
+  }
+
+  return {
+    label: t("dashboard.electronics.statusOk"),
+    tone: "ok" as const,
+  };
+};
 
 const getToggleColor = (
   colors: AppColors,
@@ -160,61 +149,19 @@ const getToggleColor = (
       ? colors.error
       : colors.primary;
 
-const statusMeta = (
-  status: ElectronicsStatus,
-) => {
-
-  if (
-    status === "care"
-  ) {
-
-    return {
-      label: "Use with care",
-      tone: "care" as const,
-    };
-  }
-
-  if (
-    status === "notAdvisable"
-  ) {
-
-    return {
-      label: "Not advisable",
-      tone: "not" as const,
-    };
-  }
-
-  return {
-    label: "OK to use",
-    tone: "ok" as const,
-  };
-};
-
-/*
- * UI area names (resolved areas already use these names —
- * catalog uiArea values and CUSTOM_AREA).
- */
-const areaMap: Record<
-  Exclude<Area, "All Areas">,
-  string
-> = {
-  General: "General",
-  "Living Area": "Living Area",
-  Bedroom: "Bedroom",
-  "Kitchen Area": "Kitchen Area",
-  "Work/Study Area": "Work/Study Area",
-  "Bathroom Area": "Bathroom Area",
-  Custom: CUSTOM_AREA,
-};
+const getToneColor = (
+  colors: AppColors,
+  tone: "ok" | "care" | "not",
+) =>
+  tone === "care"
+    ? colors.warning
+    : tone === "not"
+      ? colors.error
+      : colors.primary;
 
 export default function ElectronicsScreen() {
   const { t } = useTranslation();
-  const [statusFilter, setStatusFilter] =
-    useState<StatusFilter>("Advisable");
-
   const colors = useAppColors();
-
-  // Responsive gutter: 16/20/24 by phone width (UI-STANDARDS.md).
   const screenPadding = useScreenPadding();
 
   const styles = useMemo(
@@ -222,9 +169,7 @@ export default function ElectronicsScreen() {
     [colors],
   );
 
-  const scrollRef =
-    useRef<ScrollViewInstance>(null);
-
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollToTop =
     useScrollToTopController(scrollRef);
 
@@ -235,147 +180,42 @@ export default function ElectronicsScreen() {
     dbReadingFresh,
   } = useMonitoringContext();
 
-  const [
-    selectedElectronics,
-    setSelectedElectronics,
-  ] = useState<SelectedElectronics[]>([]);
+  const [selectedElectronics, setSelectedElectronics] =
+    useState<SelectedElectronics[]>([]);
 
   const [
     electronicsModalVisible,
     setElectronicsModalVisible,
   ] = useState(false);
 
-  const [
-    reviewModalVisible,
-    setReviewModalVisible,
-  ] = useState(false);
+  const [safetyFilter, setSafetyFilter] =
+    useState<SafetyFilter>("All");
 
-  const [powerFilter, setPowerFilter] =
-    useState<PowerLevel>("All");
+  const loadSelectedElectronics = useCallback(
+    async () => {
+      try {
+        const resolved =
+          await fetchSelectedElectronics();
 
-  const [areaFilter, setAreaFilter] =
-    useState<Area>("All Areas");
+        setSelectedElectronics(
+          resolved.map((item) => ({
+            id: item.id,
+            name: item.name,
+            watts: item.display,
+            area: item.area,
+            imageUrl: item.imageUrl ?? null,
+          })),
+        );
 
-  const [
-    powerModalVisible,
-    setPowerModalVisible,
-  ] = useState(false);
-
-  const [
-    areaModalVisible,
-    setAreaModalVisible,
-  ] = useState(false);
-
-  const loadSelectedElectronics = useCallback(async () => {
-    try {
-      const { fetchSelectedElectronics } = await import(
-        "@/services/electronicsService"
-      );
-      const resolved = await fetchSelectedElectronics();
-
-      setSelectedElectronics(
-        resolved.map((item) => ({
-          id: item.id,
-          name: item.name,
-          watts: item.display,
-          area: item.area,
-          imageUrl: item.imageUrl ?? null,
-        })),
-      );
-
-      prefetchElectronicsPhotos(
-        resolved.map((item) => item.imageUrl),
-      );
-
-      return;
-    } catch {
-      // Fall back to legacy direct query below.
-    }
-
-    const user = await getAuthenticatedUserSafe();
-
-    if (!user) {
-      setSelectedElectronics([]);
-      return;
-    }
-
-    const { data, error } = await supabase
-      .from("electronics")
-      .select(
-        "app_id, electronics_name, type, catalog_key, wattage_min, wattage_max, selection, image_url",
-      )
-      .eq("user_id", user.id)
-      .order("electronics_name");
-
-    if (error) {
-      console.error(
-        "Failed to load selected electronics:",
-        error.message,
-      );
-      return;
-    }
-
-    const { CATALOG_BY_KEY } = await import(
-      "@/constants/electronicsCatalog"
-    );
-
-    const mappedElectronics = (data ?? [])
-      .filter(
-        (item) =>
-          typeof item.catalog_key === "string" ||
-          (item.type === "custom" &&
-            item.selection === true),
-      )
-      .map((item) => {
-        if (
-          typeof item.catalog_key === "string"
-        ) {
-          const catalog =
-            CATALOG_BY_KEY.get(item.catalog_key);
-
-          if (catalog) {
-            return {
-              id: catalog.key,
-              name: catalog.name,
-              watts: catalog.display,
-              area: catalog.uiArea,
-            };
-          }
-        }
-
-        const minWatts = Number(item.wattage_min);
-        const maxWatts = Number(item.wattage_max);
-
-        const watts =
-          Number.isFinite(minWatts) &&
-          Number.isFinite(maxWatts) &&
-          minWatts > 0 &&
-          maxWatts >= minWatts
-            ? `${minWatts}-${maxWatts}W`
-            : "";
-
-        return {
-          id: String(item.app_id),
-          name: String(item.electronics_name),
-          watts,
-          area: CUSTOM_AREA,
-          imageUrl:
-            typeof item.image_url === "string"
-              ? item.image_url
-              : null,
-        };
-      });
-
-    setSelectedElectronics(mappedElectronics);
-
-    prefetchElectronicsPhotos(
-      (data ?? []).map((item) =>
-        typeof item.image_url === "string"
-          ? item.image_url
-          : null,
-      ),
-    );
-  }, []);
+        prefetchElectronicsPhotos(
+          resolved.map((item) => item.imageUrl),
+        );
+      } catch {
+        setSelectedElectronics([]);
+      }
+    },
+    [],
+  );
 
   useTableRealtimeRefresh({
     table: "electronics",
@@ -383,19 +223,15 @@ export default function ElectronicsScreen() {
     onRefresh: loadSelectedElectronics,
   });
 
-  const handleElectronicsSave = async () => {
-    await loadSelectedElectronics();
-  };
-
-  // Pull-to-refresh: electronics list plus the monitoring row
-  // behind the status badges. No cooldown — the shared hook
-  // collapses repeat pulls into one fetch.
-  const loadElectronicsSession = useCallback(async () => {
-    await Promise.all([
-      refreshMonitoring(),
-      loadSelectedElectronics(),
-    ]);
-  }, [refreshMonitoring, loadSelectedElectronics]);
+  const loadElectronicsSession = useCallback(
+    async () => {
+      await Promise.all([
+        refreshMonitoring(),
+        loadSelectedElectronics(),
+      ]);
+    },
+    [refreshMonitoring, loadSelectedElectronics],
+  );
 
   const {
     refreshing: electronicsRefreshing,
@@ -418,8 +254,7 @@ export default function ElectronicsScreen() {
         voltage: monitoring.voltage ?? 0,
         remainingWh:
           monitoring.watt_hours ?? 0,
-        dod:
-          monitoring.dod_status ?? undefined,
+        dod: monitoring.dod_status ?? undefined,
         currentLoadW:
           monitoring.current_load ?? undefined,
       };
@@ -452,9 +287,10 @@ export default function ElectronicsScreen() {
     ],
   );
 
-  const handleUnlistedLoadConfirmed = useCallback(() => {
-    setElectronicsModalVisible(true);
-  }, []);
+  const handleUnlistedLoadConfirmed =
+    useCallback(() => {
+      setElectronicsModalVisible(true);
+    }, []);
 
   const { detected: unlistedLoadDetected } =
     useLoadDetection({
@@ -470,8 +306,7 @@ export default function ElectronicsScreen() {
   const batteryEnergy = useMemo(
     () =>
       computeBatteryEnergy({
-        wattHours:
-          monitoring?.watt_hours ?? null,
+        wattHours: monitoring?.watt_hours ?? null,
         batteryLevel:
           monitoring?.battery_level ?? null,
         deviceOnline: deviceOnline ?? false,
@@ -506,15 +341,12 @@ export default function ElectronicsScreen() {
     () =>
       deriveProtectionState({
         energy: batteryEnergy,
-        voltage:
-          monitoring?.voltage ?? null,
-        dodStatus:
-          monitoring?.dod_status ?? null,
+        voltage: monitoring?.voltage ?? null,
+        dodStatus: monitoring?.dod_status ?? null,
         currentLoadW:
           monitoring?.current_load ?? null,
         selectedBatterySideW:
-          combinedRecommendation.status ===
-          "ready"
+          combinedRecommendation.status === "ready"
             ? combinedRecommendation.selectedBatterySideW
             : 0,
       }),
@@ -593,18 +425,6 @@ export default function ElectronicsScreen() {
     "batteryProtection.blocked",
   );
 
-  const handlePowerFilter = (
-    filter: PowerLevel,
-  ) => {
-    setPowerFilter(filter);
-    setPowerModalVisible(false);
-  };
-
-  const handleAreaFilter = (filter: Area) => {
-    setAreaFilter(filter);
-    setAreaModalVisible(false);
-  };
-
   const getElectronicsStatus = useCallback(
     (
       electronics: SelectedElectronics,
@@ -637,15 +457,10 @@ export default function ElectronicsScreen() {
         evaluation.verdict ===
         "notRecommended"
       ) {
-
         return "notAdvisable";
       }
 
-      if (
-        evaluation.verdict ===
-        "care"
-      ) {
-
+      if (evaluation.verdict === "care") {
         return "care";
       }
 
@@ -657,29 +472,6 @@ export default function ElectronicsScreen() {
       dbReadingFresh,
     ],
   );
-
-  const reviewItems = useMemo<ReviewItem[]>(
-    () =>
-      selectedElectronics.map((electronics) => ({
-        id: electronics.id,
-        name: electronics.name,
-        watts: electronics.watts,
-        status: statusMeta(
-          getElectronicsStatus(electronics),
-        ).label,
-      })),
-    [selectedElectronics, getElectronicsStatus],
-  );
-
-  // ==========================================================
-  // CONTENT-AWARE STATUS SEGMENTS
-  //
-  // Only segments holding electronics render; the selection
-  // follows the first non-empty segment in
-  // Caution → Advisable → Not Advisable order (Not Advisable
-  // is the last-resort fallback). An empty electronics list
-  // keeps all three segments on Advisable.
-  // ==========================================================
 
   const statusCounts = useMemo(() => {
     const counts: Record<ElectronicsStatus, number> = {
@@ -695,93 +487,64 @@ export default function ElectronicsScreen() {
     return counts;
   }, [selectedElectronics, getElectronicsStatus]);
 
-  const visibleStatusFilters = useMemo<StatusFilter[]>(() => {
+  const visibleFilters = useMemo<SafetyFilter[]>(() => {
     if (selectedElectronics.length === 0) {
-      return ["Advisable", "Caution", "notAdvisable"];
+      return [
+        "All",
+        "Safe",
+        "Careful",
+        "Not Advisable",
+      ];
     }
 
-    const ordered: StatusFilter[] = [
-      "Caution",
-      "Advisable",
-      "notAdvisable",
+    const ordered: Exclude<SafetyFilter, "All">[] = [
+      "Safe",
+      "Careful",
+      "Not Advisable",
     ];
 
-    const visible = ordered.filter(
+    const withContent = ordered.filter(
       (filter) =>
-        statusCounts[STATUS_FOR_FILTER[filter]] > 0,
+        statusCounts[FILTER_STATUS[filter]] > 0,
     );
 
-    // Unreachable (every electronics has a status), but a
-    // zero-option toggle would break the pill math.
-    return visible.length > 0
-      ? visible
-      : (["Advisable", "Caution", "notAdvisable"] as StatusFilter[]);
+    return ["All", ...withContent];
   }, [selectedElectronics.length, statusCounts]);
 
-  // Effective selection for this render (covers first paint
-  // before the canonical sync below commits).
-  const effectiveStatusFilter =
-    visibleStatusFilters.includes(statusFilter)
-      ? statusFilter
-      : (visibleStatusFilters[0] ?? "Advisable");
+  const effectiveFilter =
+    visibleFilters.includes(safetyFilter)
+      ? safetyFilter
+      : "All";
 
-  // Keep the stored selection canonical: when counts shift
-  // (add/archive/delete/battery verdict change) and empty
-  // the active segment, glide to the next visible one.
   useEffect(() => {
-    if (!visibleStatusFilters.includes(statusFilter)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- glide selection to next visible segment
-      setStatusFilter(
-        visibleStatusFilters[0] ?? "Advisable",
-      );
+    if (!visibleFilters.includes(safetyFilter)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- glide selection to a visible segment
+      setSafetyFilter("All");
     }
-  }, [visibleStatusFilters, statusFilter]);
+  }, [visibleFilters, safetyFilter]);
 
-  const visibleToggleMeta = useMemo(
+  const filteredElectronics = useMemo(
     () =>
-      TOGGLE_META_BASE.filter((meta) =>
-        visibleStatusFilters.includes(meta.filter),
-      ),
-    [visibleStatusFilters],
+      selectedElectronics.filter((electronics) => {
+        if (effectiveFilter === "All") {
+          return true;
+        }
+
+        return (
+          getElectronicsStatus(electronics) ===
+          FILTER_STATUS[effectiveFilter]
+        );
+      }),
+    [
+      effectiveFilter,
+      getElectronicsStatus,
+      selectedElectronics,
+    ],
   );
 
-  const filteredElectronics =
-    selectedElectronics.filter((electronics) => {
-      const watts =
-        electronics.watts.match(/\d+/g)?.map(Number) ??
-        [];
-
-      const maxWatts = Math.max(...watts, 0);
-
-      const matchesPower =
-        powerFilter === "All" ||
-        (powerFilter === "Highest" &&
-          maxWatts >= 50) ||
-        (powerFilter === "Moderate" &&
-          maxWatts >= 20 &&
-          maxWatts < 50) ||
-        (powerFilter === "Low" &&
-          maxWatts < 20);
-
-      const matchesArea =
-        areaFilter === "All Areas" ||
-        electronics.area === areaMap[areaFilter];
-
-      const status =
-        getElectronicsStatus(electronics);
-
-      const matchesStatus =
-        status ===
-        STATUS_FOR_FILTER[
-          effectiveStatusFilter
-        ];
-
-      return (
-        matchesPower &&
-        matchesArea &&
-        matchesStatus
-      );
-    });
+  const pluggedPreview = selectedElectronics.slice(0, 5);
+  const remainingPlugged =
+    selectedElectronics.length - pluggedPreview.length;
 
   return (
     <ScreenContainer2 scrollToTop={scrollToTop}>
@@ -804,7 +567,6 @@ export default function ElectronicsScreen() {
         refreshTint={colors.primary}
         testID="pull-scroll"
       >
-        {/* Header */}
         <View style={styles.card}>
           <AppText
             variant="heading"
@@ -817,64 +579,149 @@ export default function ElectronicsScreen() {
             variant="caption"
             style={styles.subtitle}
           >
-          {t("dashboard.electronics.subtitle")}
-        </AppText>
-      </View>
+            {t("dashboard.electronics.subtitle")}
+          </AppText>
+        </View>
 
-      <BatteryProtectionPanels
-        protection={batteryProtection}
-        usableWh={batteryEnergy.usableWh}
-        usablePercent={batteryEnergy.usablePercent}
-        onCriticalReview={() =>
-          setReviewModalVisible(true)
-        }
-      />
-
-      <PowerHeadroomCard
-        metrics={systemFlow}
-        detail={`${Math.round(
-          systemFlow.safeMaxW,
-        )} W cap · ${Math.round(
-          combinedRecommendation.selectedAcW,
-        )} W selected`}
-      />
-
-      <SystemAdvisoryBanner
-        advisory={primarySystemAdvisory}
-        onAction={() =>
-          setElectronicsModalVisible(true)
-        }
-      />
-
-      <Pressable
-        onPress={() =>
-          setReviewModalVisible(true)
-        }
-        style={({ pressed }) => [
-          styles.addButton,
-          pressed && styles.pressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel={t(
-          "batteryProtection.review",
-        )}
-      >
-        <Ionicons
-          name="list-outline"
-          size={18}
-          color={colors.onPrimary}
+        <BatteryProtectionPanels
+          protection={batteryProtection}
+          usableWh={batteryEnergy.usableWh}
+          usablePercent={batteryEnergy.usablePercent}
+          onCriticalReview={() =>
+            setElectronicsModalVisible(true)
+          }
         />
 
-        <AppText
-          variant="caption"
-          style={styles.addButtonText}
-        >
-          {t("batteryProtection.review")}
-        </AppText>
-      </Pressable>
+        <SystemAdvisoryBanner
+          advisory={primarySystemAdvisory}
+          onAction={() =>
+            setElectronicsModalVisible(true)
+          }
+        />
 
-      {/* Controls */}
-        {/* Select Electronics (full spread, above the filters) */}
+        <RecommendationResultPanel
+          result={combinedRecommendation}
+          style={styles.recommendationPanel}
+        />
+
+        {/* ==================================================
+            CURRENTLY PLUGGED IN
+            ================================================== */}
+
+        <View style={styles.pluggedCard}>
+          <View style={styles.pluggedHeader}>
+            <Ionicons
+              name="power-outline"
+              size={Touch.iconCompact}
+              color={colors.primary}
+            />
+
+            <AppText
+              variant="body"
+              style={styles.pluggedTitle}
+            >
+              {t("dashboard.electronics.pluggedIn")}
+            </AppText>
+
+            <View style={styles.pluggedCount}>
+              <AppText
+                variant="caption"
+                style={styles.pluggedCountText}
+              >
+                {selectedElectronics.length}
+              </AppText>
+            </View>
+          </View>
+
+          {selectedElectronics.length === 0 ? (
+            <AppText
+              variant="caption"
+              style={styles.pluggedEmpty}
+            >
+              {t("dashboard.electronics.pluggedEmpty")}
+            </AppText>
+          ) : (
+            pluggedPreview.map((electronics) => {
+              const meta = statusMeta(
+                getElectronicsStatus(electronics),
+                t,
+              );
+              const toneColor = getToneColor(
+                colors,
+                meta.tone,
+              );
+              const imageSource = electronics.imageUrl
+                ? { uri: electronics.imageUrl }
+                : (CATALOG_IMAGES[electronics.id] ??
+                  defaultImage);
+
+              return (
+                <View
+                  key={electronics.id}
+                  style={styles.pluggedRow}
+                >
+                  <Image
+                    source={imageSource}
+                    style={styles.pluggedImage}
+                    contentFit="contain"
+                    cachePolicy="memory-disk"
+                  />
+
+                  <View style={styles.pluggedText}>
+                    <AppText
+                      variant="caption"
+                      numberOfLines={1}
+                      style={styles.pluggedName}
+                    >
+                      {electronics.name}
+                    </AppText>
+
+                    <AppText
+                      variant="caption"
+                      style={styles.pluggedWatts}
+                    >
+                      {electronics.watts}
+                    </AppText>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.pluggedBadge,
+                      { backgroundColor: toneColor },
+                    ]}
+                  >
+                    <AppText
+                      variant="caption"
+                      style={[
+                        styles.pluggedBadgeText,
+                        {
+                          color:
+                            meta.tone === "care"
+                              ? colors.text
+                              : colors.onPrimary,
+                        },
+                      ]}
+                    >
+                      {meta.label}
+                    </AppText>
+                  </View>
+                </View>
+              );
+            })
+          )}
+
+          {remainingPlugged > 0 ? (
+            <AppText
+              variant="caption"
+              style={styles.pluggedEmpty}
+            >
+              {t("dashboard.electronics.pluggedMore", {
+                count: remainingPlugged,
+              })}
+            </AppText>
+          ) : null}
+        </View>
+
         <Pressable
           onPress={() =>
             setElectronicsModalVisible(true)
@@ -884,7 +731,9 @@ export default function ElectronicsScreen() {
             pressed && styles.pressed,
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Select electronics"
+          accessibilityLabel={t(
+            "dashboard.electronics.selectElectronics",
+          )}
         >
           <Ionicons
             name="add-outline"
@@ -896,242 +745,102 @@ export default function ElectronicsScreen() {
             variant="caption"
             style={styles.addButtonText}
           >
-            Select Electronics
+            {t("dashboard.electronics.selectElectronics")}
           </AppText>
         </Pressable>
 
-        <View style={styles.controls}>
-          {/* Power Filter */}
-          <View style={styles.filterWrapper}>
-            <Pressable
-              onPress={() => {
-                setPowerModalVisible(true);
-                setAreaModalVisible(false);
-              }}
-              style={({ pressed }) => [
-                styles.filterButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="flash-outline"
-                size={18}
-                color={colors.accentContent}
-              />
+        {/* ==================================================
+            SAFETY FILTER
+            ================================================== */}
 
-              <AppText
-                variant="caption"
-                style={styles.filterText}
-              >
-                {powerFilter}
-              </AppText>
-
-              <Ionicons
-                name="chevron-down-outline"
-                size={17}
-                color={colors.text}
-              />
-            </Pressable>
-          </View>
-
-          {/* Area Filter */}
-          <View style={styles.filterWrapper}>
-            <Pressable
-              onPress={() => {
-                setAreaModalVisible(true);
-                setPowerModalVisible(false);
-              }}
-              style={({ pressed }) => [
-                styles.filterButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Ionicons
-                name="location-outline"
-                size={18}
-                color={colors.accentContent}
-              />
-
-              <AppText
-                variant="caption"
-                style={styles.filterText}
-              >
-                {areaFilter}
-              </AppText>
-
-              <Ionicons
-                name="chevron-down-outline"
-                size={17}
-                color={colors.text}
-              />
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Status Filter (only segments with content) */}
         <SlidingToggle
-          value={effectiveStatusFilter}
-          onChange={setStatusFilter}
+          value={effectiveFilter}
+          onChange={setSafetyFilter}
           style={styles.statusToggleColors}
-          options={visibleToggleMeta.map(
-            ({
-              filter,
-              label,
-              tone,
-              accessibilityLabel,
-            }) => ({
+          options={visibleFilters.map((filter) => {
+            const meta = TOGGLE_META[filter];
+
+            return {
               value: filter,
-              label,
+              label: t(meta.labelKey),
               activeColor: getToggleColor(
                 colors,
-                tone,
+                meta.tone,
               ),
               activeInk:
-                filter === "Caution"
-                  ? Colors.light.text
+                filter === "Careful"
+                  ? colors.text
                   : undefined,
-              accessibilityLabel,
-            }),
-          )}
+              accessibilityLabel: t(
+                meta.accessibilityKey,
+              ),
+            };
+          })}
         />
 
-        <RecommendationResultPanel
-          result={combinedRecommendation}
-          style={styles.recommendationPanel}
-        />
+        {/* ==================================================
+            ELECTRONICS
+            ================================================== */}
 
-        <View style={styles.selectedSummaryCard}>
-          <View style={styles.selectedSummaryHeader}>
-            <Ionicons
-              name="list-outline"
-              size={Touch.icon}
-              color={colors.primary}
-            />
-
-            <View style={styles.selectedSummaryText}>
-              <AppText
-                variant="body"
-                style={styles.selectedSummaryTitle}
-              >
-                {`Selected appliances (${selectedElectronics.length})`}
-              </AppText>
-
-              <AppText
-                variant="caption"
-                style={styles.selectedSummaryDetail}
-              >
-                {`${Math.round(
-                  combinedRecommendation.selectedAcW,
-                )} W AC · ${combinedRecommendation.runtimeLabel}`}
-              </AppText>
-            </View>
-          </View>
-
-          <View style={styles.summaryCountRow}>
-            <View
-              style={[
-                styles.countPill,
-                { borderColor: colors.primary },
-              ]}
-            >
-              <AppText
-                variant="caption"
-                style={[
-                  styles.countText,
-                  { color: colors.primary },
-                ]}
-              >
-                {`${statusCounts.advisable} OK to use`}
-              </AppText>
-            </View>
-
-            <View
-              style={[
-                styles.countPill,
-                { borderColor: colors.warning },
-              ]}
-            >
-              <AppText
-                variant="caption"
-                style={[
-                  styles.countText,
-                  { color: colors.warning },
-                ]}
-              >
-                {`${statusCounts.care} Use with care`}
-              </AppText>
-            </View>
-
-            <View
-              style={[
-                styles.countPill,
-                { borderColor: colors.error },
-              ]}
-            >
-              <AppText
-                variant="caption"
-                style={[
-                  styles.countText,
-                  { color: colors.error },
-                ]}
-              >
-                {`${statusCounts.notAdvisable} Not advisable`}
-              </AppText>
-            </View>
-          </View>
-        </View>
-
-        {/* Electronics */}
-        <View style={[electronicsCardGrid, { marginTop: 20 }]}>
-          {filteredElectronics.length === 0 ? (
-            <EmptyState
-              title={
-                selectedElectronics.length === 0
-                  ? "No Electronics"
-                  : effectiveStatusFilter ===
-                      "Advisable"
-                    ? "No Advisable Electronics"
-                    : effectiveStatusFilter ===
-                        "Caution"
-                      ? "No Electronics to Use With Care"
-                      : "No Not Advisable Electronics"
-              }
-              description={
-                selectedElectronics.length === 0
-                  ? "No electronics have been selected yet."
-                  : "No electronics match the selected filters."
-              }
-              icon={
-                selectedElectronics.length === 0
-                  ? "cube-outline"
-                  : effectiveStatusFilter ===
-                      "Advisable"
-                    ? "checkmark-circle-outline"
-                    : effectiveStatusFilter ===
-                        "Caution"
-                      ? "warning-outline"
-                      : "alert-circle-outline"
-              }
-            />
-          ) : (
-            filteredElectronics.map((electronics) => {
-              const status =
-                getElectronicsStatus(electronics);
-
-              const statusMapped =
-                statusMeta(status);
+        {filteredElectronics.length === 0 ? (
+          <EmptyState
+            style={styles.emptyState}
+            title={
+              selectedElectronics.length === 0
+                ? t("dashboard.electronics.emptyTitle")
+                : effectiveFilter === "All"
+                  ? t("dashboard.electronics.emptyTitle")
+                  : effectiveFilter === "Safe"
+                    ? t(
+                        "dashboard.electronics.emptySafeTitle",
+                      )
+                    : effectiveFilter === "Careful"
+                      ? t(
+                          "dashboard.electronics.emptyCareTitle",
+                        )
+                      : t(
+                          "dashboard.electronics.emptyNotAdvisableTitle",
+                        )
+            }
+            description={
+              selectedElectronics.length === 0
+                ? t(
+                    "dashboard.electronics.emptyDescription",
+                  )
+                : t(
+                    "dashboard.electronics.emptyFilterDescription",
+                  )
+            }
+            icon={
+              selectedElectronics.length === 0
+                ? "cube-outline"
+                : effectiveFilter === "Safe"
+                  ? "checkmark-circle-outline"
+                  : effectiveFilter === "Careful"
+                    ? "warning-outline"
+                    : "alert-circle-outline"
+            }
+          />
+        ) : (
+          <View
+            style={[
+              electronicsCardGrid,
+              { marginTop: 16 },
+            ]}
+          >
+            {filteredElectronics.map((electronics) => {
+              const meta = statusMeta(
+                getElectronicsStatus(electronics),
+                t,
+              );
 
               return (
                 <ElectronicsStatusBox
                   key={electronics.id}
                   name={electronics.name}
                   wattage={electronics.watts}
-                  status={
-                    statusMapped.label
-                  }
-                  statusTone={
-                    statusMapped.tone
-                  }
+                  status={meta.label}
+                  statusTone={meta.tone}
                   imageSource={
                     electronics.imageUrl
                       ? { uri: electronics.imageUrl }
@@ -1141,9 +850,9 @@ export default function ElectronicsScreen() {
                   }
                 />
               );
-            })
-          )}
-        </View>
+            })}
+          </View>
+        )}
 
         <Copyright />
       </PullRefreshScroll>
@@ -1158,7 +867,9 @@ export default function ElectronicsScreen() {
         onClose={() =>
           setElectronicsModalVisible(false)
         }
-        onSave={handleElectronicsSave}
+        onSave={() => {
+          void loadSelectedElectronics();
+        }}
         onDone={() => {
           void loadSelectedElectronics();
         }}
@@ -1178,86 +889,11 @@ export default function ElectronicsScreen() {
         deviceOnline={deviceOnline ?? false}
         reserveBlocked={systemFlow.cutoff}
       />
-
-      <ElectronicsReviewModal
-        visible={reviewModalVisible}
-        onClose={() =>
-          setReviewModalVisible(false)
-        }
-        items={reviewItems}
-        blocked={selectionBlocked}
-        blockedReason={selectionBlockedReason}
-      />
-
-      {/* ========================================================
-          POWER LEVEL MODAL
-      ======================================================== */}
-      <DropdownModal
-        visible={powerModalVisible}
-        title="Power Level"
-        onClose={() =>
-          setPowerModalVisible(false)
-        }
-      >
-        {(
-          [
-            "All",
-            "Highest",
-            "Moderate",
-            "Low",
-          ] as PowerLevel[]
-        ).map((option) => (
-          <RadioOptionRow
-            key={option}
-            label={option}
-            selected={
-              powerFilter === option
-            }
-            onPress={() =>
-              handlePowerFilter(option)
-            }
-          />
-        ))}
-      </DropdownModal>
-
-      {/* ========================================================
-          AREA MODAL
-      ======================================================== */}
-      <DropdownModal
-        visible={areaModalVisible}
-        title="Area"
-        onClose={() =>
-          setAreaModalVisible(false)
-        }
-      >
-        {(
-          [
-            "All Areas",
-            "General",
-            "Living Area",
-            "Bedroom",
-            "Kitchen Area",
-            "Work/Study Area",
-            "Bathroom Area",
-            "Custom",
-          ] as Area[]
-        ).map((option) => (
-          <RadioOptionRow
-            key={option}
-            label={option}
-            selected={areaFilter === option}
-            onPress={() =>
-              handleAreaFilter(option)
-            }
-          />
-        ))}
-      </DropdownModal>
     </ScreenContainer2>
   );
 }
 
 const dimensions = {
-  padding: 16,
   radius: 16,
   borderWidth: 3,
   gap: 10,
@@ -1270,165 +906,153 @@ const getStyles = (colors: AppColors) =>
       backgroundColor: colors.background,
     },
 
-  content: {
-    padding: dimensions.padding,
-    paddingBottom: 24,
-  },
+    content: {
+      paddingTop: 16,
+      paddingBottom: 24,
+    },
 
-  sectionHeader: {
-    marginBottom: 12,
-  },
+    card: {
+      backgroundColor: colors.glass.white,
+      borderWidth: dimensions.borderWidth,
+      borderColor: colors.cardBorder,
+      borderRadius: dimensions.radius,
+      padding: 18,
+      marginBottom: 16,
+    },
 
-  card: {
-    backgroundColor: colors.glass.white,
-    borderWidth: dimensions.borderWidth,
-    borderColor: colors.cardBorder,
-    borderRadius: dimensions.radius,
-    padding: 18,
-    marginBottom: 16,
-  },
+    title: {
+      color: colors.text,
+      fontWeight: "700",
+    },
 
-  title: {
-    color: colors.text,
-    fontWeight: "700",
-  },
+    subtitle: {
+      color: colors.textSecondary,
+      marginTop: 6,
+    },
 
-  subtitle: {
-    color: colors.textSecondary,
-    marginTop: 6,
-  },
+    recommendationPanel: {
+      marginBottom: 12,
+      width: "100%",
+    },
 
-  controls: {
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: dimensions.gap,
-    marginBottom: 18,
-    zIndex: 20,
-  },
+    pluggedCard: {
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: dimensions.radius,
+      borderWidth: 1,
+      gap: 10,
+      marginBottom: 12,
+      padding: 14,
+      width: "100%",
+    },
 
-  addButton: {
-    width: "100%",
-    minHeight: Control.button,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    backgroundColor: colors.primary,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    marginBottom: dimensions.gap,
-  },
+    pluggedHeader: {
+      alignItems: "center",
+      flexDirection: "row",
+      gap: 8,
+    },
 
-  addButtonText: {
-    color: colors.onPrimary,
-    fontWeight: "700",
-  },
+    pluggedTitle: {
+      color: colors.text,
+      flex: 1,
+      fontWeight: "700",
+    },
 
-  filterWrapper: {
-    flex: 1,
-    position: "relative",
-  },
+    pluggedCount: {
+      alignItems: "center",
+      backgroundColor: colors.primaryWash,
+      borderRadius: 999,
+      justifyContent: "center",
+      minWidth: 26,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+    },
 
-  filterButton: {
-    minHeight: Control.button,
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.glass.white,
-    borderWidth: dimensions.borderWidth,
-    borderColor: colors.primary,
-    borderRadius: 14,
-    paddingHorizontal: 11,
-    gap: 6,
-  },
+    pluggedCountText: {
+      color: colors.primary,
+      fontWeight: "700",
+    },
 
-  filterText: {
-    flex: 1,
-    color: colors.text,
-    fontWeight: "600",
-  },
+    pluggedEmpty: {
+      color: colors.textSecondary,
+    },
 
-  pressed: {
-    opacity: 0.7,
-  },
+    pluggedRow: {
+      alignItems: "center",
+      flexDirection: "row",
+      gap: 10,
+      minHeight: Touch.target,
+    },
 
-  electronicsSection: {
-    width: "100%",
-    marginBottom: 18,
-  },
+    pluggedImage: {
+      height: 30,
+      width: 30,
+    },
 
-  sectionTitle: {
-    color: colors.text,
-    fontWeight: "700",
-    marginBottom: 10,
-  },
+    pluggedText: {
+      flex: 1,
+      gap: 1,
+      minWidth: 0,
+    },
 
-  statusToggleColors: {
-    width: "100%",
-    maxWidth: 360,
-    alignSelf: "center",
-    backgroundColor: colors.glass.white,
-    borderColor: colors.border,
-    borderRadius: Radius.md,
-    marginTop: 10,
-  },
+    pluggedName: {
+      color: colors.text,
+      fontWeight: "700",
+    },
 
-  recommendationPanel: {
-    marginTop: 20,
-    width: "100%",
-  },
+    pluggedWatts: {
+      color: colors.textSecondary,
+      fontSize: 12,
+    },
 
-  selectedSummaryCard: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 10,
-    marginTop: 12,
-    padding: 12,
-    width: "100%",
-  },
+    pluggedBadge: {
+      borderRadius: 999,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+    },
 
-  selectedSummaryHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 8,
-    minHeight: Touch.target,
-  },
+    pluggedBadgeText: {
+      fontSize: 11,
+      fontWeight: "700",
+    },
 
-  selectedSummaryText: {
-    flex: 1,
-    gap: 2,
-    minWidth: 0,
-  },
+    addButton: {
+      alignItems: "center",
+      backgroundColor: colors.primary,
+      borderRadius: 14,
+      flexDirection: "row",
+      gap: 4,
+      justifyContent: "center",
+      marginBottom: dimensions.gap,
+      minHeight: Control.button,
+      paddingHorizontal: 12,
+      width: "100%",
+    },
 
-  selectedSummaryTitle: {
-    color: colors.text,
-    fontWeight: "700",
-  },
+    addButtonText: {
+      color: colors.onPrimary,
+      fontWeight: "700",
+    },
 
-  selectedSummaryDetail: {
-    color: colors.textSecondary,
-    fontSize: 12,
-  },
+    pressed: {
+      opacity: 0.7,
+    },
 
-  summaryCountRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-  },
+    emptyState: {
+      height: undefined,
+      marginTop: 16,
+      minHeight: 200,
+      width: "100%",
+    },
 
-  countPill: {
-    borderWidth: 1,
-    borderRadius: 999,
-    minHeight: Touch.target - 12,
-    justifyContent: "center",
-    paddingHorizontal: 10,
-  },
-
-  countText: {
-    fontSize: 12,
-    fontWeight: "700",
-  },
-});
+    statusToggleColors: {
+      alignSelf: "center",
+      backgroundColor: colors.glass.white,
+      borderColor: colors.border,
+      borderRadius: Radius.md,
+      marginBottom: 4,
+      marginTop: 4,
+      maxWidth: 420,
+      width: "100%",
+    },
+  });

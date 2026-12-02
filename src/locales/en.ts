@@ -562,6 +562,30 @@ const en = {
     electronics: {
       title: "Electronics",
       subtitle: "Manage and monitor supported electronics.",
+      pluggedIn: "Currently plugged in",
+      pluggedEmpty:
+        "Nothing plugged in yet. Add electronics to see them here.",
+      pluggedMore: "+{{count}} more",
+      selectElectronics: "Select Electronics",
+      emptyTitle: "No Electronics",
+      emptySafeTitle: "No Safe Electronics",
+      emptyCareTitle: "No Electronics to Use With Care",
+      emptyNotAdvisableTitle: "No Not Advisable Electronics",
+      emptyDescription:
+        "No electronics have been selected yet.",
+      emptyFilterDescription:
+        "No electronics match the selected filter.",
+      filterAll: "All",
+      filterSafe: "Safe",
+      filterCareful: "Careful",
+      filterNotAdvisable: "Not Advisable",
+      statusOk: "OK to use",
+      statusCare: "Use with care",
+      statusNotAdvisable: "Not advisable",
+      showAll: "Show all electronics",
+      showSafe: "Show safe electronics",
+      showCareful: "Show electronics to use with care",
+      showNotAdvisable: "Show not advisable electronics",
     },
     components: {
       title: "Components",

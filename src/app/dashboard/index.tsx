@@ -21,12 +21,14 @@ import {
 } from "react-native";
 
 import ActivityCard from "@/components/ActivityCard";
-import ChartCard from "@/components/ChartCard";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
+import AcLoadCard from "@/components/dashboard/AcLoadCard";
+import BatteryStatusCard from "@/components/dashboard/BatteryStatusCard";
 import LiveSystemFlowCard from "@/components/dashboard/LiveSystemFlowCard";
 import PowerHeadroomCard from "@/components/dashboard/PowerHeadroomCard";
+import PvCard from "@/components/dashboard/PvCard";
 import SystemAdvisoryBanner from "@/components/dashboard/SystemAdvisoryBanner";
-import BatteryEnergyCard from "@/components/recommendation/BatteryEnergyCard";
+import WeatherCard from "@/components/dashboard/WeatherCard";
 import BatteryProtectionPanels from "@/components/recommendation/BatteryProtectionPanels";
 import Copyright from "@/components/ui/Copyright";
 import ElectronicsModal from "@/components/forms/ElectronicsModal";
@@ -88,10 +90,6 @@ import {
 } from "@/services/systemFlow";
 import { logPower } from "@/services/activityLogService";
 import { formatLastSeen } from "@/utils/monitoringDisplay";
-import {
-  getEstimatedTimeRemaining,
-  MISSING_ETR,
-} from "@/utils/estimatedTimeRemaining";
 import { useConnectivity } from "@/hooks/useConnectivity";
 import { maybeScheduleLowSunAdvisory } from "@/services/reminderService";
 import { useTranslation } from "react-i18next";
@@ -158,7 +156,6 @@ export default function DashboardScreen() {
 
   const {
     monitoring,
-    loading,
     stale,
     cachedAt,
     refresh: refreshMonitoring,
@@ -353,31 +350,6 @@ export default function DashboardScreen() {
       stale,
     ],
   );
-
-  const energyTimeRemaining = useMemo(() => {
-    if (
-      !monitoring ||
-      !deviceOnline ||
-      stale ||
-      batteryEnergy.status === "waiting"
-    ) {
-      return MISSING_ETR;
-    }
-
-    return getEstimatedTimeRemaining({
-      batteryStatus:
-        monitoring.battery_status,
-      wattHours: monitoring.watt_hours,
-      batteryLevel: monitoring.battery_level,
-      currentLoad: monitoring.current_load,
-      solarInput: monitoring.solar_input,
-    });
-  }, [
-    batteryEnergy.status,
-    deviceOnline,
-    monitoring,
-    stale,
-  ]);
 
   const batteryProtection = useMemo(
     () =>
@@ -1006,6 +978,66 @@ export default function DashboardScreen() {
           }
         />
 
+        {/* ==================================================
+            REAL-TIME MONITORING
+            ================================================== */}
+
+        <View style={styles.section}>
+          <AppText
+            variant="body"
+            style={styles.sectionTitle}
+          >
+            {t("dashboard.home.realtimeMonitoring")}
+          </AppText>
+
+          <View style={styles.metricRow}>
+            <View
+              style={[
+                styles.metricCard,
+                focusedNode === "pv" &&
+                  styles.highlightCard,
+              ]}
+            >
+              <PvCard
+                monitoring={monitoring}
+                online={
+                  Boolean(deviceOnline) && !stale
+                }
+              />
+            </View>
+
+            <View
+              style={[
+                styles.metricCard,
+                focusedNode === "battery" &&
+                  styles.highlightCard,
+              ]}
+            >
+              <BatteryStatusCard
+                monitoring={monitoring}
+                online={
+                  Boolean(deviceOnline) && !stale
+                }
+              />
+            </View>
+
+            <View
+              style={[
+                styles.metricCard,
+                focusedNode === "load" &&
+                  styles.highlightCard,
+              ]}
+            >
+              <AcLoadCard
+                monitoring={monitoring}
+                online={
+                  Boolean(deviceOnline) && !stale
+                }
+              />
+            </View>
+          </View>
+        </View>
+
         <LiveSystemFlowCard
           solarW={monitoring?.solar_input}
           batterySoc={monitoring?.battery_level}
@@ -1033,154 +1065,19 @@ export default function DashboardScreen() {
         />
 
         {/* ==================================================
-            REAL-TIME MONITORING
+            WEATHER
             ================================================== */}
 
-        <View
-          style={styles.section}
-        >
-          <AppText
-            variant="body"
-            style={styles.sectionTitle}
-          >
-            {t("dashboard.home.realtimeMonitoring")}
-          </AppText>
-
-          <View
-            style={styles.monitorGrid}
-          >
-            {/* ==============================================
-                BATTERY
-
-                Source: Supabase
-
-                ChartCard.tsx:
-                - Circular battery gauge
-                - Battery percentage
-                - Time remaining
-                - Battery status
-                - DoD Safe / Unsafe
-                ============================================== */}
-
-            <View
-              style={[
-                styles.batteryCardContainer,
-                focusedNode === "battery" &&
-                  styles.highlightCard,
-              ]}
-            >
-              <ChartCard
-                type="battery"
-                monitoring={monitoring}
-                loading={loading}
-              />
-            </View>
-
-            <View
-              style={[
-                styles.fullWidthCard,
-                focusedNode === "load" &&
-                  styles.highlightCard,
-              ]}
-            >
-              <BatteryEnergyCard
-                snapshot={batteryEnergy}
-                evaluation={combinedRecommendation}
-                liveNetLoadW={
-                  energyProjection.liveNetLoadW
-                }
-                projectedDrainWh={
-                  energyProjection.projectedDrainWh
-                }
-                remainingAfterLoadWh={
-                  energyProjection.remainingAfterLoadWh
-                }
-                timeRemainingLabel={
-                  energyTimeRemaining
-                }
-              />
-            </View>
-
-            {/* ==============================================
-                BATTERY MONITORING
-
-                ChartCard.tsx internally renders:
-                - Voltage
-                - Watt-hour
-                - Load Now
-                - Interior
-
-                Only "voltage" is passed here because
-                ChartCard.tsx uses it as the grouped
-                Battery Monitoring card.
-                ============================================== */}
-
-            <View
-              style={styles.fullWidthCard}
-            >
-              <ChartCard
-                type="voltage"
-                monitoring={monitoring}
-                loading={loading}
-              />
-            </View>
-
-            {/* ==============================================
-                SOLAR MONITORING
-
-                ChartCard.tsx internally renders:
-                - Solar Timer
-                - Solar Input
-                - Solar Voltage
-                - Solar Current
-                - Total Energy
-                - Solar Panel Temperature
-                ============================================== */}
-
-            <View
-              style={[
-                styles.fullWidthCard,
-                focusedNode === "pv" &&
-                  styles.highlightCard,
-              ]}
-            >
-              <ChartCard
-                type="solar"
-                monitoring={monitoring}
-                loading={loading}
-              />
-            </View>
-
-            {/* ==============================================
-                WEATHER
-
-                Source: Open-Meteo API
-
-                ChartCard.tsx renders:
-                - Weather icon
-                - City
-                - Temperature
-                - Weather condition
-                ============================================== */}
-
-            <View
-              style={styles.fullWidthCard}
-            >
-              <ChartCard
-                type="weather"
-                monitoring={monitoring}
-                weather={weather}
-                weatherError={weatherError}
-                loading={weatherLoading}
-                forecast={forecast}
-                forecastLoading={forecastLoading}
-                forecastError={forecastError}
-                onRefreshToday={refreshToday}
-                todayRefreshing={todayRefreshing}
-              />
-            </View>
-          </View>
-        </View>
+        <WeatherCard
+          weather={weather}
+          weatherError={weatherError}
+          loading={weatherLoading}
+          forecast={forecast}
+          forecastLoading={forecastLoading}
+          forecastError={forecastError}
+          onRefreshToday={refreshToday}
+          todayRefreshing={todayRefreshing}
+        />
 
         {/* ==================================================
             RECENT ACTIVITY
@@ -1319,33 +1216,16 @@ const getStyles = (colors: AppColors) =>
     marginBottom: 10,
   },
 
-  monitorGrid: {
+  metricRow: {
     width: "100%",
-    flexDirection: "column",
-    gap:
-      dashboardDimensions.monitorGap,
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: dashboardDimensions.monitorGap,
   },
 
-  /*
-   * Battery occupies the complete row.
-   *
-   * ChartCard.tsx renders the battery gauge
-   * as a complete-width monitoring card.
-   */
-  batteryCardContainer: {
-    width: "100%",
-  },
-
-  /*
-   * All remaining ChartCards are grouped cards
-   * that occupy their complete available width.
-   *
-   * ChartCard.tsx handles the internal layout
-   * of Battery Monitoring, Solar Monitoring,
-   * Weather, and Temperature Monitoring.
-   */
-  fullWidthCard: {
-    width: "100%",
+  metricCard: {
+    flex: 1,
+    minWidth: 0,
   },
 
   highlightCard: {

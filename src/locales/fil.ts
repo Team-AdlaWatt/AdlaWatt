@@ -580,6 +580,34 @@ const fil = {
     electronics: {
       title: "Mga Electronics",
       subtitle: "Pamahalaan at i-monitor ang mga sinusuportahang electronics.",
+      pluggedIn: "Kasalukuyang naka-plug in",
+      pluggedEmpty:
+        "Wala pang naka-plug in. Magdagdag ng electronics para makita sila rito.",
+      pluggedMore: "+{{count}} pa",
+      selectElectronics: "Pumili ng Electronics",
+      emptyTitle: "Walang Electronics",
+      emptySafeTitle: "Walang Ligtas na Electronics",
+      emptyCareTitle:
+        "Walang Electronics na Dapat Gamitin nang Maingat",
+      emptyNotAdvisableTitle:
+        "Walang Electronics na Hindi Inirerekomenda",
+      emptyDescription:
+        "Wala pang napiling electronics.",
+      emptyFilterDescription:
+        "Walang electronics na tumutugma sa napiling filter.",
+      filterAll: "Lahat",
+      filterSafe: "Ligtas",
+      filterCareful: "Maingat",
+      filterNotAdvisable: "Hindi Inirerekomenda",
+      statusOk: "Puwedeng gamitin",
+      statusCare: "Gamitin nang maingat",
+      statusNotAdvisable: "Hindi inirerekomenda",
+      showAll: "Ipakita lahat ng electronics",
+      showSafe: "Ipakita ang ligtas na electronics",
+      showCareful:
+        "Ipakita ang electronics na gamitin nang maingat",
+      showNotAdvisable:
+        "Ipakita ang electronics na hindi inirerekomenda",
     },
     components: {
       title: "Mga Komponente",
