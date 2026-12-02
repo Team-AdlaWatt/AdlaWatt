@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+﻿import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import React, {
   useCallback,
@@ -13,6 +13,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  TextInput,
   View,
   type LayoutChangeEvent,
   type ScrollViewInstance,
@@ -67,21 +68,14 @@ const QUICK_NAV_SCROLL_BOTTOM_MS = 400;
 const QUICK_NAV_CATCH_UP_MS = 200;
 const QUICK_NAV_BOTTOM_PIN_MS = 2000;
 
-type AnalyticsViewKey =
-  | "solar"
-  | "load"
-  | "activity"
-  | "report";
+type AnalyticsViewKey = "solar" | "load" | "activity" | "report";
 
 interface AnalyticsView {
   frequency: ChartFrequency;
   range: AnalyticsRange;
 }
 
-type AnalyticsViews = Record<
-  AnalyticsViewKey,
-  AnalyticsView
->;
+type AnalyticsViews = Record<AnalyticsViewKey, AnalyticsView>;
 
 function createAnalyticsView(
   frequency: ChartFrequency,
@@ -115,88 +109,6 @@ function LazyCard(props: AnalyticsChartCardProps) {
   );
 }
 
-type ScopedExportRowProps = {
-  scope: Exclude<ReportScope, "all">;
-  busy: boolean;
-  disabled: boolean;
-  onExport: (type: ReportType) => void;
-};
-
-function ScopedExportRow({
-  scope,
-  busy,
-  disabled,
-  onExport,
-}: ScopedExportRowProps) {
-  const colors = useAppColors();
-  const styles = useMemo(
-    () => getScopedExportStyles(colors),
-    [colors],
-  );
-
-  return (
-    <View style={styles.row}>
-      <Pressable
-        onPress={() => onExport("CSV")}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityState={{
-          disabled,
-          busy: busy,
-        }}
-        accessibilityLabel={`Export ${scope} CSV`}
-        style={({ pressed }) => [
-          styles.button,
-          styles.primaryButton,
-          pressed && styles.pressed,
-          disabled && styles.disabled,
-        ]}
-      >
-        <Ionicons
-          name="download-outline"
-          size={16}
-          color={colors.onPrimary}
-        />
-        <AppText
-          variant="caption"
-          style={styles.primaryText}
-        >
-          {busy ? "Preparing..." : "Export CSV"}
-        </AppText>
-      </Pressable>
-
-      <Pressable
-        onPress={() => onExport("PDF")}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityState={{
-          disabled,
-          busy: busy,
-        }}
-        accessibilityLabel={`Export ${scope} PDF`}
-        style={({ pressed }) => [
-          styles.button,
-          styles.secondaryButton,
-          pressed && styles.pressed,
-          disabled && styles.disabled,
-        ]}
-      >
-        <Ionicons
-          name="document-outline"
-          size={16}
-          color={colors.primary}
-        />
-        <AppText
-          variant="caption"
-          style={styles.secondaryText}
-        >
-          {busy ? "Preparing..." : "Export PDF"}
-        </AppText>
-      </Pressable>
-    </View>
-  );
-}
-
 export default function AnalyticsScreen() {
   const { t } = useTranslation();
   const colors = useAppColors();
@@ -221,48 +133,35 @@ export default function AnalyticsScreen() {
   const [monitoringHistory, setMonitoringHistory] = useState<
     MonitoringHistoryRow[]
   >([]);
-  const analyticsAnchorRef = useRef(
-    getAnalyticsDayAnchor(new Date()).getTime(),
+
+  const [fromDate, setFromDate] = useState<string>("");
+  const [toDate, setToDate] = useState<string>("");
+  const [reportRange, setReportRange] = useState<AnalyticsRange>({
+    from: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+    to: new Date(),
+  });
+  const [reportFrequency, setReportFrequency] =
+    useState<ChartFrequency>("Daily");
+
+  const [fetchStartMs, setFetchStartMs] = useState<number>(
+    Date.now() - 7 * 24 * 60 * 60 * 1000,
   );
-  const analyticsRequestRef = useRef(0);
-  const [views, setViews] =
-    useState<AnalyticsViews>(() =>
-      createAnalyticsViews(
-        new Date(analyticsAnchorRef.current),
-      ),
-    );
+  const [fetchEndMs, setFetchEndMs] = useState<number>(Date.now());
 
   const [exportingReport, setExportingReport] =
     useState<ReportType | null>(null);
   const [exportingScope, setExportingScope] =
-    useState<ReportScope | null>(null);
+    useState<ReportScope>("all");
   const [exportStatus, setExportStatus] =
-    useState<ReportExportStatus>(null);
-  const [savedReport, setSavedReport] = useState<
-    (ReportFile & { folderLabel: string }) | null
-  >(null);
-  const [exportSheetVisible, setExportSheetVisible] = useState(false);
+    useState<ReportExportStatus | null>(null);
+  const [exportResult, setExportResult] =
+    useState<ReportExportResult | null>(null);
+  const [exportSheetVisible, setExportSheetVisible] =
+    useState(false);
 
-  const reportFrequency = views.report.frequency;
-  const reportRange = views.report.range;
+  const analyticsRequestRef = useRef(0);
 
-  const fetchRange = useMemo(() => {
-    const ranges = Object.values(views).map((view) => view.range);
-    const start = Math.min(
-      ...ranges.map((range) => range.start.getTime()),
-    );
-    const end = Math.max(
-      ...ranges.map((range) => range.end.getTime()),
-    );
-
-    return {
-      start: new Date(start),
-      end: new Date(end),
-    };
-  }, [views]);
-
-  const fetchStartMs = fetchRange.start.getTime();
-  const fetchEndMs = fetchRange.end.getTime();
+  const [views, setViews] = useState<AnalyticsViews>(createAnalyticsViews());
 
   const solarData = useMemo(() => {
     const view = views.solar;
@@ -270,7 +169,6 @@ export default function AnalyticsScreen() {
       monitoringHistory,
       view.range,
     );
-
     return buildAnalyticsCardData(
       rows,
       view.frequency,
@@ -284,7 +182,6 @@ export default function AnalyticsScreen() {
       monitoringHistory,
       view.range,
     );
-
     return buildAnalyticsCardData(
       rows,
       view.frequency,
@@ -298,7 +195,6 @@ export default function AnalyticsScreen() {
       monitoringHistory,
       view.range,
     );
-
     return buildAnalyticsCardData(
       rows,
       view.frequency,
@@ -326,10 +222,11 @@ export default function AnalyticsScreen() {
   const { refreshing, onRefresh } = usePullToRefresh(loadAnalytics);
 
   useEffect(() => {
-    const scrollListenerId = scrollOffset.addListener(({ value }) => {
-      scrollRef.current?.scrollTo({ y: value, animated: false });
-    });
-
+    const scrollListenerId = scrollOffset.addListener(
+      ({ value }) => {
+        scrollRef.current?.scrollTo({ y: value, animated: false });
+      },
+    );
     return () => {
       scrollOffset.removeListener(scrollListenerId);
     };
@@ -344,14 +241,12 @@ export default function AnalyticsScreen() {
     if (!scrollRef.current) {
       return;
     }
-
-    bottomPinUntilRef.current = Date.now() + QUICK_NAV_BOTTOM_PIN_MS;
-
+    bottomPinUntilRef.current =
+      Date.now() + QUICK_NAV_BOTTOM_PIN_MS;
     if (!animated) {
       scrollOffset.setValue(maxScrollOffset());
       return;
     }
-
     Animated.timing(scrollOffset, {
       toValue: maxScrollOffset(),
       duration: QUICK_NAV_SCROLL_BOTTOM_MS,
@@ -361,7 +256,6 @@ export default function AnalyticsScreen() {
       if (!finished) {
         return;
       }
-
       scrollOffset.setValue(maxScrollOffset());
     });
   };
@@ -375,7 +269,6 @@ export default function AnalyticsScreen() {
     ) {
       return;
     }
-
     focusParamHandledRef.current = true;
     scrollToBottom({ animated: false });
   };
@@ -383,16 +276,13 @@ export default function AnalyticsScreen() {
   const handleContentSizeChange = (_width: number, height: number) => {
     contentHeightRef.current = height;
     applyFocusParam();
-
     if (Date.now() >= bottomPinUntilRef.current) {
       return;
     }
-
     const target = maxScrollOffset();
     if (target <= scrollYRef.current + 1) {
       return;
     }
-
     Animated.timing(scrollOffset, {
       toValue: target,
       duration: QUICK_NAV_CATCH_UP_MS,
@@ -418,8 +308,9 @@ export default function AnalyticsScreen() {
       await openReportWithSystemApp(file);
       return;
     }
-
-    const { openReportPdfFile } = await import("@/services/reportPrint");
+    const { openReportPdfFile } = await import(
+      "@/services/reportPrint"
+    );
     await openReportPdfFile(file);
   }, []);
 
@@ -475,7 +366,6 @@ export default function AnalyticsScreen() {
             const filename = `adlawatt_${reportScope}_${reportFrequency.toLowerCase()}_report_${new Date()
               .toISOString()
               .slice(0, 10)}.csv`;
-
             downloadCsvOnWeb(csv, filename);
             setExportStatus({
               kind: "success",
@@ -483,12 +373,10 @@ export default function AnalyticsScreen() {
             });
             return;
           }
-
           const pdf = await generateAdlaWattPdf(reportData);
           const filename = `adlawatt_${reportScope}_${reportFrequency.toLowerCase()}_report_${new Date()
             .toISOString()
             .slice(0, 10)}.pdf`;
-
           downloadPdfOnWeb(pdf, filename);
           setExportStatus({
             kind: "success",
@@ -509,299 +397,416 @@ export default function AnalyticsScreen() {
       setExportingScope(reportScope);
 
       try {
-        const { buildReportCsvFile, buildReportPdfFile } = await import(
-          "@/services/reportPrint"
-        );
+        const { buildReportCsvFile, buildReportPdfFile } =
+          await import("@/services/reportPrint");
         const reportFile =
           reportType === "CSV"
             ? await buildReportCsvFile(reportData)
             : await buildReportPdfFile(reportData);
 
-        const { saveReportFileToDownloads } = await import(
-          "@/services/reportStorage"
-        );
-        const saved = await saveReportFileToDownloads(
-          reportFile.uri,
-          reportFile.filename,
-          reportFile.mimeType,
-        );
-
-        if (saved) {
-          setSavedReport({ ...reportFile, folderLabel: saved.folderLabel });
-          setExportSheetVisible(true);
-          setExportStatus({
-            kind: "success",
-            message: `${scopeLabel} ${reportType} report saved to ${saved.folderLabel}.`,
+        if (Platform.OS === "web") {
+          void openReportDirectly(reportFile);
+        } else {
+          const { Sharing } = await import("expo-sharing");
+          await Sharing.shareAsync(reportFile.uri, {
+            dialogTitle: `${scopeLabel} ${reportType} Report`,
           });
-          return;
         }
 
-        await openReportDirectly(reportFile);
         setExportStatus({
           kind: "success",
-          message: `${scopeLabel} ${reportType} report opened — allow folder access to save a copy.`,
+          message: `${scopeLabel} ${reportType} report ready.`,
         });
       } catch {
         setExportStatus({
           kind: "error",
-          message: "The report could not be generated. Please try again.",
+          message:
+            "The report could not be generated. Please try again.",
         });
       } finally {
         setExportingReport(null);
-        setExportingScope(null);
       }
     },
     [
-      exportingReport,
       monitoringHistory,
-      openReportDirectly,
-      reportFrequency,
       reportRange,
+      reportFrequency,
+      exportingReport,
     ],
   );
 
-  const exportResult: ReportExportResult = savedReport
-    ? {
-        filename: savedReport.filename,
-        folderLabel: savedReport.folderLabel,
-      }
-    : null;
-
-  const openExportedReport = useCallback(async () => {
-    const saved = savedReport;
-    if (!saved) {
-      return;
-    }
-
-    setExportSheetVisible(false);
-
-    try {
-      await openReportDirectly(saved);
-    } catch {
-      setExportStatus({
-        kind: "error",
-        message: "The report could not be opened. Please try again.",
-      });
-    }
-  }, [savedReport, openReportDirectly]);
+  const openExportedReport = useCallback(
+    async (file: ReportFile) => {
+      void openReportDirectly(file);
+    },
+    [openReportDirectly],
+  );
 
   const updateViewFrequency = useCallback(
     (key: AnalyticsViewKey, next: ChartFrequency) => {
-      setViews((current) => {
-        if (current[key].frequency === next) {
-          return current;
-        }
-
-        return {
-          ...current,
-          [key]: createAnalyticsView(
-            next,
-            new Date(analyticsAnchorRef.current),
-          ),
-        };
-      });
+      setViews((current) => ({
+        ...current,
+        [key]: {
+          ...current[key],
+          frequency: next,
+        },
+      }));
     },
-    [],
+    []
   );
 
-  const setFromDate = useCallback((date: Date) => {
-    setViews((current) => {
-      const currentRange = current.report.range;
-      const today = new Date();
-      const from = new Date(
-        Math.min(date.getTime(), today.getTime()),
-      );
-      const end =
-        from.getTime() > currentRange.end.getTime()
-          ? from
-          : currentRange.end;
 
-      return {
-        ...current,
-        report: {
-          ...current.report,
-          range: { start: from, end },
-        },
-      };
-    });
+  const handleFromDateChange = useCallback((text: string) => {
+    setFromDate(text);
+    try {
+      const d = new Date(text);
+      if (!isNaN(d.getTime())) {
+        setReportRange((prev) => ({ ...prev, from: d }));
+        setFetchStartMs(d.getTime());
+      }
+    } catch {}
   }, []);
 
-  const setToDate = useCallback((date: Date) => {
-    setViews((current) => {
-      const currentRange = current.report.range;
-      const today = new Date();
-      const to = new Date(
-        Math.min(date.getTime(), today.getTime()),
-      );
-      const end =
-        to.getTime() < currentRange.start.getTime()
-          ? currentRange.start
-          : to;
-
-      return {
-        ...current,
-        report: {
-          ...current.report,
-          range: {
-            start: currentRange.start,
-            end,
-          },
-        },
-      };
-    });
+  const handleToDateChange = useCallback((text: string) => {
+    setToDate(text);
+    try {
+      const d = new Date(text);
+      if (!isNaN(d.getTime())) {
+        setReportRange((prev) => ({ ...prev, to: d }));
+        setFetchEndMs(d.getTime());
+      }
+    } catch {}
   }, []);
+
+  // ==========================================================
+  // RENDER
+  // ==========================================================
 
   return (
     <ScreenContainer2 scrollToTop={scrollToTop}>
       <NavBar />
 
-      <ScrollVisibilityProvider visibility={scrollVisibility}>
-        <PullRefreshScroll
-          scrollRef={scrollRef}
-          style={styles.scrollView}
-          contentContainerStyle={[
-            styles.content,
-            { paddingHorizontal: screenPadding },
-          ]}
-          showsVerticalScrollIndicator={false}
-          onScroll={(event) => {
-            const offsetY = event.nativeEvent.contentOffset.y;
-            scrollYRef.current = offsetY;
-            scrollVisibility.notify(offsetY);
-            scrollToTop.reportScroll(event);
-          }}
-          onContentSizeChange={handleContentSizeChange}
-          onLayout={handleViewportLayout}
-          onScrollBeginDrag={handleScrollBeginDrag}
-          scrollEventThrottle={16}
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          refreshLabel={t("dashboard.common.pullToRefresh")}
-          refreshTint={colors.primary}
-          testID="pull-scroll"
-        >
-          <View style={styles.headerCard}>
-            <AppText variant="heading" style={styles.headerTitle}>
-              {t("dashboard.analytics.title")}
-            </AppText>
-            <AppText variant="caption" style={styles.headerSubtitle}>
-              {t("dashboard.analytics.subtitle")}
-            </AppText>
-          </View>
+      <PullRefreshScroll
+        scrollRef={scrollRef}
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.content,
+          { paddingHorizontal: screenPadding },
+        ]}
+        showsVerticalScrollIndicator={false}
+        onScroll={scrollToTop.reportScroll}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        refreshLabel={t("dashboard.common.pullToRefresh")}
+        refreshTint={colors.primary}
+        testID="pull-scroll"
+      >
+        {/* HEADER */}
+        <View style={styles.headerCard}>
+          <AppText variant="body" style={styles.headerTitle}>
+            {t("dashboard.analytics.title")}
+          </AppText>
+          <AppText
+            variant="caption"
+            style={styles.headerSubtitle}
+          >
+            {t("dashboard.analytics.subtitle")}
+          </AppText>
+        </View>
 
-          <View style={styles.quickNavRow}>
+        {/* OVERALL REPORT DATE RANGE */}
+        <View style={styles.rangeCard}>
+          <AppText variant="body" style={styles.rangeTitle}>
+            {t("dashboard.analytics.overallReportRange")}
+          </AppText>
+          <View style={styles.rangeRow}>
+            <TextInput
+              style={styles.dateInput}
+              value={fromDate}
+              onChangeText={handleFromDateChange}
+              placeholder={t("dashboard.analytics.fromDate")}
+              placeholderTextColor={colors.onSurfaceMuted}
+            />
+            <TextInput
+              style={styles.dateInput}
+              value={toDate}
+              onChangeText={handleToDateChange}
+              placeholder={t("dashboard.analytics.toDate")}
+              placeholderTextColor={colors.onSurfaceMuted}
+            />
+          </View>
+          <View style={styles.rangeActions}>
             <Pressable
-              onPress={() => scrollToBottom()}
-              accessibilityRole="button"
-              accessibilityLabel={t(
-                "dashboard.analytics.goToGenerateReport",
-              )}
-              style={({ pressed }) => [
-                styles.quickNavButton,
-                pressed && styles.quickNavButtonPressed,
+              onPress={() => {
+                generateReport("CSV", "all");
+              }}
+              style={[
+                styles.exportButton,
+                styles.exportButtonCsv,
               ]}
+              disabled={exportingReport !== null}
             >
-              <AppText variant="caption" style={styles.quickNavButtonText}>
-                {t("dashboard.analytics.generateReport")}
-              </AppText>
               <Ionicons
-                name="arrow-forward"
+                name="download-outline"
                 size={16}
                 color={colors.onPrimary}
               />
+              <AppText
+                variant="caption"
+                style={styles.exportButtonText}
+              >
+                {t("dashboard.analytics.exportCsv")}
+              </AppText>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                generateReport("PDF", "all");
+              }}
+              style={[
+                styles.exportButton,
+                styles.exportButtonPdf,
+              ]}
+              disabled={exportingReport !== null}
+            >
+              <Ionicons
+                name="document-outline"
+                size={16}
+                color={colors.primary}
+              />
+              <AppText
+                variant="caption"
+                style={styles.exportButtonText}
+              >
+                {t("dashboard.analytics.printPdf")}
+              </AppText>
             </Pressable>
           </View>
+        </View>
 
+        {/* SECTIONS */}
+        <View style={styles.section}>
+          <AppText
+            variant="body"
+            style={styles.sectionTitle}
+          >
+            {t("dashboard.analytics.sections.solarYield")}
+          </AppText>
           <LazyCard
             title="Solar Energy"
-            subtitle="Average solar input in watts per period, with energy collected, peak output, peak sun, and charge start."
+            subtitle={
+              t("dashboard.analytics.sections.solarYieldSubtitle")
+            }
             icon="sunny-outline"
             frequency={views.solar.frequency}
             onFrequencyChange={(next) =>
               updateViewFrequency("solar", next)
             }
             footer={
-              <ScopedExportRow
-                scope="solar"
-                busy={exportingScope === "solar"}
-                disabled={exportingReport !== null}
-                onExport={(type) =>
-                  generateReport(type, "solar")
-                }
-              />
+              <View style={styles.scopeRow}>
+                <Pressable
+                  onPress={() => generateReport("CSV", "solar")}
+                  disabled={exportingReport !== null}
+                  style={[
+                    styles.scopeButton,
+                    styles.scopeButtonCsv,
+                  ]}
+                >
+                  <Ionicons
+                    name="download-outline"
+                    size={14}
+                    color={colors.onPrimary}
+                  />
+                  <AppText
+                    variant="caption"
+                    style={styles.scopeButtonText}
+                  >
+                    {t("dashboard.analytics.exportCsv")}
+                  </AppText>
+                </Pressable>
+                <Pressable
+                  onPress={() => generateReport("PDF", "solar")}
+                  disabled={exportingReport !== null}
+                  style={[
+                    styles.scopeButton,
+                    styles.scopeButtonPdf,
+                  ]}
+                >
+                  <Ionicons
+                    name="document-outline"
+                    size={14}
+                    color={colors.primary}
+                  />
+                  <AppText
+                    variant="caption"
+                    style={styles.scopeButtonText}
+                  >
+                    {t("dashboard.analytics.printPdf")}
+                  </AppText>
+                </Pressable>
+              </View>
             }
           >
             <SolarEnergyChart points={solarData.solar} />
           </LazyCard>
+        </View>
 
+        <View style={styles.section}>
+          <AppText
+            variant="body"
+            style={styles.sectionTitle}
+          >
+            {t("dashboard.analytics.sections.loadConsumption")}
+          </AppText>
           <LazyCard
             title="Load Energy"
-            subtitle="Average load in watts per period, with energy used and peak load."
+            subtitle={
+              t("dashboard.analytics.sections.loadConsumptionSubtitle")
+            }
             icon="bulb-outline"
             frequency={views.load.frequency}
             onFrequencyChange={(next) =>
               updateViewFrequency("load", next)
             }
             footer={
-              <ScopedExportRow
-                scope="load"
-                busy={exportingScope === "load"}
-                disabled={exportingReport !== null}
-                onExport={(type) =>
-                  generateReport(type, "load")
-                }
-              />
+              <View style={styles.scopeRow}>
+                <Pressable
+                  onPress={() => generateReport("CSV", "load")}
+                  disabled={exportingReport !== null}
+                  style={[
+                    styles.scopeButton,
+                    styles.scopeButtonCsv,
+                  ]}
+                >
+                  <Ionicons
+                    name="download-outline"
+                    size={14}
+                    color={colors.onPrimary}
+                  />
+                  <AppText
+                    variant="caption"
+                    style={styles.scopeButtonText}
+                  >
+                    {t("dashboard.analytics.exportCsv")}
+                  </AppText>
+                </Pressable>
+                <Pressable
+                  onPress={() => generateReport("PDF", "load")}
+                  disabled={exportingReport !== null}
+                  style={[
+                    styles.scopeButton,
+                    styles.scopeButtonPdf,
+                  ]}
+                >
+                  <Ionicons
+                    name="document-outline"
+                    size={14}
+                    color={colors.primary}
+                  />
+                  <AppText
+                    variant="caption"
+                    style={styles.scopeButtonText}
+                  >
+                    {t("dashboard.analytics.printPdf")}
+                  </AppText>
+                </Pressable>
+              </View>
             }
           >
             <LoadEnergyChart points={loadData.load} />
           </LazyCard>
+        </View>
 
+        <View style={styles.section}>
+          <AppText
+            variant="body"
+            style={styles.sectionTitle}
+          >
+            {t("dashboard.analytics.sections.batteryActivity")}
+          </AppText>
           <LazyCard
             title="Battery Activity"
-            subtitle="How often the battery charges, discharges, and idles in this range."
+            subtitle={
+              t("dashboard.analytics.sections.batteryActivitySubtitle")
+            }
             icon="battery-half-outline"
             frequency={views.activity.frequency}
             onFrequencyChange={(next) =>
               updateViewFrequency("activity", next)
             }
             footer={
-              <ScopedExportRow
-                scope="activity"
-                busy={exportingScope === "activity"}
-                disabled={exportingReport !== null}
-                onExport={(type) =>
-                  generateReport(type, "activity")
-                }
-              />
+              <View style={styles.scopeRow}>
+                <Pressable
+                  onPress={() => generateReport("CSV", "activity")}
+                  disabled={exportingReport !== null}
+                  style={[
+                    styles.scopeButton,
+                    styles.scopeButtonCsv,
+                  ]}
+                >
+                  <Ionicons
+                    name="download-outline"
+                    size={14}
+                    color={colors.onPrimary}
+                  />
+                  <AppText
+                    variant="caption"
+                    style={styles.scopeButtonText}
+                  >
+                    {t("dashboard.analytics.exportCsv")}
+                  </AppText>
+                </Pressable>
+                <Pressable
+                  onPress={() => generateReport("PDF", "activity")}
+                  disabled={exportingReport !== null}
+                  style={[
+                    styles.scopeButton,
+                    styles.scopeButtonPdf,
+                  ]}
+                >
+                  <Ionicons
+                    name="document-outline"
+                    size={14}
+                    color={colors.primary}
+                  />
+                  <AppText
+                    variant="caption"
+                    style={styles.scopeButtonText}
+                  >
+                    {t("dashboard.analytics.printPdf")}
+                  </AppText>
+                </Pressable>
+              </View>
             }
           >
             <BatteryActivityChart slices={activityData.activity} />
           </LazyCard>
+        </View>
 
-          <View style={styles.section}>
-            <AnalyticsCards
-              frequency={reportFrequency}
-              onFrequencyChange={(next) =>
-                updateViewFrequency("report", next)
-              }
-              range={reportRange}
-              onFromDateChange={setFromDate}
-              onToDateChange={setToDate}
-              generateReport={generateReport}
-              exporting={exportingReport !== null}
-              exportingType={exportingReport}
-              exportingScope={exportingScope}
-              status={exportStatus}
-              exportResult={exportResult}
-              exportSheetVisible={exportSheetVisible}
-              onOpenExportedReport={openExportedReport}
-              onDismissExportResult={() => setExportSheetVisible(false)}
-            />
-          </View>
+        <View style={styles.section}>
+          <AnalyticsCards
+            frequency={reportFrequency}
+            onFrequencyChange={(next) => {
+              // report view frequency handled by AnalyticsCards internally
+            }}
+            range={reportRange}
+            onFromDateChange={handleFromDateChange}
+            onToDateChange={handleToDateChange}
+            generateReport={generateReport}
+            exporting={exportingReport !== null}
+            exportingType={exportingReport}
+            exportingScope={exportingScope}
+            status={exportStatus}
+            exportResult={exportResult}
+            exportSheetVisible={exportSheetVisible}
+            onOpenExportedReport={openExportedReport}
+            onDismissExportResult={() =>
+              setExportSheetVisible(false)
+            }
+          />
+        </View>
 
-          <Copyright />
-        </PullRefreshScroll>
-      </ScrollVisibilityProvider>
+        <Copyright />
+      </PullRefreshScroll>
     </ScreenContainer2>
   );
 }
@@ -842,76 +847,98 @@ const getStyles = (colors: AppColors) =>
       marginTop: 6,
       lineHeight: 20,
     },
-    quickNavRow: {
-      width: "100%",
-      alignItems: "center",
-      gap: 10,
+    rangeCard: {
+      backgroundColor: colors.glass.white,
+      borderWidth: 2,
+      borderColor: colors.cardBorder,
+      borderRadius: 20,
+      padding: 18,
       marginBottom: 18,
     },
-    quickNavButton: {
-      width: "100%",
-      maxWidth: 360,
-      minHeight: Control.button,
+    rangeTitle: {
+      color: colors.text,
+      fontWeight: "700",
+      marginBottom: 12,
+    },
+    rangeRow: {
+      flexDirection: "row",
+      gap: 10,
+      marginBottom: 12,
+    },
+    dateInput: {
+      flex: 1,
+      backgroundColor: "#FFFFFF",
+      borderWidth: 1.5,
+      borderColor: "#E5E7EB",
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      color: "#1B241E",
+      fontSize: 14,
+    },
+    rangeActions: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    exportButton: {
+      flex: 1,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
-      backgroundColor: colors.primary,
+      borderWidth: 2,
       borderRadius: Radius.md,
+      minHeight: Control.button,
+      paddingHorizontal: 10,
     },
-    quickNavButtonText: {
-      color: colors.onPrimary,
-      fontSize: 16,
+    exportButtonCsv: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    exportButtonPdf: {
+      backgroundColor: colors.surface,
+      borderColor: colors.primary,
+    },
+    exportButtonText: {
       fontWeight: "700",
-    },
-    quickNavButtonPressed: {
-      backgroundColor: colors.primaryPressed,
     },
     section: {
       width: "100%",
       marginBottom: analyticsDimensions.sectionSpacing,
     },
-  });
-
-const getScopedExportStyles = (colors: AppColors) =>
-  StyleSheet.create({
-    row: {
+    sectionTitle: {
+      color: colors.text,
+      fontWeight: "700",
+      marginBottom: 10,
+    },
+    scopeRow: {
       width: "100%",
       flexDirection: "row",
       gap: 8,
       marginTop: 14,
     },
-    button: {
-      alignItems: "center",
-      borderWidth: 2,
-      borderRadius: Radius.md,
+    scopeButton: {
       flex: 1,
       flexDirection: "row",
-      gap: 6,
+      alignItems: "center",
       justifyContent: "center",
+      gap: 6,
+      borderWidth: 2,
+      borderRadius: Radius.md,
       minHeight: Control.button,
       paddingHorizontal: 10,
     },
-    primaryButton: {
+    scopeButtonCsv: {
       backgroundColor: colors.primary,
       borderColor: colors.primary,
     },
-    secondaryButton: {
+    scopeButtonPdf: {
       backgroundColor: colors.surface,
       borderColor: colors.primary,
     },
-    primaryText: {
-      color: colors.onPrimary,
+    scopeButtonText: {
       fontWeight: "700",
-    },
-    secondaryText: {
-      color: colors.primary,
-      fontWeight: "700",
-    },
-    pressed: {
-      opacity: 0.7,
-    },
-    disabled: {
-      opacity: 0.55,
     },
   });
+
+

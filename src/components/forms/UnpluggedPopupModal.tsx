@@ -1,0 +1,166 @@
+import React, { useCallback } from "react";
+import { useTranslation } from "react-i18next";
+
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+
+import {
+  useAppColors,
+  type AppColors,
+} from "@/hooks/useAppColors";
+
+type UnpluggedPopupModalProps = {
+  visible: boolean;
+  applianceName: string;
+  onClose: () => void;
+  onConfirm: () => void;
+};
+
+/**
+ * Appliance Unplugged popup modal — matches the prototype design.
+ * Confirms an appliance was unplugged, with dismiss / confirm actions.
+ */
+export default function UnpluggedPopupModal({
+  visible,
+  applianceName,
+  onClose,
+  onConfirm,
+}: UnpluggedPopupModalProps) {
+  const { t } = useTranslation();
+  const colors = useAppColors();
+
+  const handleConfirm = useCallback(() => {
+    onConfirm();
+  }, [onConfirm]);
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <View style={styles.backdrop}>
+        <View style={styles.container}>
+          <View style={styles.iconWrap}>
+            <Text style={styles.icon}>🔌</Text>
+          </View>
+          <Text style={styles.title}>
+            {t("dashboard.unpluggedModal.title", {
+              defaultValue: "Appliance Unplugged",
+            })}
+          </Text>
+          <Text style={styles.message}>
+            {t("dashboard.unpluggedModal.message", {
+              defaultValue: "{{name}} has been unplugged.",
+              name: applianceName,
+            })}
+          </Text>
+          <View style={styles.actions}>
+            <Pressable
+              onPress={onClose}
+              style={styles.dismissButton}
+            >
+              <Text style={styles.dismissText}>
+                {t("dashboard.unpluggedModal.dismiss", {
+                  defaultValue: "Dismiss",
+                })}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={handleConfirm}
+              style={styles.confirmButton}
+            >
+              <Text style={styles.confirmText}>
+                {t("dashboard.unpluggedModal.confirm", {
+                  defaultValue: "Confirm",
+                })}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = (colors: AppColors) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: "rgba(15, 23, 42, 0.72)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+    },
+    container: {
+      backgroundColor: "#FAF8F0",
+      borderRadius: 24,
+      padding: 24,
+      alignItems: "center",
+      width: "80%",
+      maxWidth: 320,
+    },
+    iconWrap: {
+      width: 56,
+      height: 56,
+      borderRadius: 16,
+      backgroundColor: "rgba(11, 122, 75, 0.10)",
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 16,
+    },
+    icon: {
+      fontSize: 30,
+    },
+    title: {
+      color: "#1B241E",
+      fontSize: 18,
+      fontWeight: "800",
+      textAlign: "center",
+      marginBottom: 8,
+    },
+    message: {
+      color: "#6B7280",
+      fontSize: 14,
+      textAlign: "center",
+      marginBottom: 20,
+      lineHeight: 20,
+    },
+    actions: {
+      flexDirection: "row",
+      gap: 10,
+      width: "100%",
+    },
+    dismissButton: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 12,
+      backgroundColor: "#FFFFFF",
+      borderWidth: 1.5,
+      borderColor: "#E5E7EB",
+      alignItems: "center",
+    },
+    dismissText: {
+      color: "#374151",
+      fontSize: 14,
+      fontWeight: "700",
+    },
+    confirmButton: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 12,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+    },
+    confirmText: {
+      color: "#FFFFFF",
+      fontSize: 14,
+      fontWeight: "800",
+    },
+  });
