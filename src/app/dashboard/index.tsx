@@ -38,7 +38,6 @@ import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
 import PlugInLoadModal from "@/components/forms/PlugInLoadModal";
 import UnpluggedPopupModal from "@/components/forms/UnpluggedPopupModal";
-import OverloadModal from "@/components/forms/OverloadModal";
 import {
   useAppColors,
   type AppColors,
@@ -164,7 +163,6 @@ export default function DashboardScreen() {
 
   const [unpluggedModalVisible, setUnpluggedModalVisible] = useState(false);
   const [unpluggedAppliance, setUnpluggedAppliance] = useState("");
-  const [overloadModalVisible, setOverloadModalVisible] = useState(false);
 
   useEffect(() => {
     if (!forcedElectronicsModalVisible) {
@@ -246,10 +244,6 @@ export default function DashboardScreen() {
   const handleUnplugged = useCallback((name: string) => {
     setUnpluggedAppliance(name);
     setUnpluggedModalVisible(true);
-  }, []);
-
-  const handleOverload = useCallback(() => {
-    setOverloadModalVisible(true);
   }, []);
 
   const recommendationBattery =
@@ -830,14 +824,6 @@ export default function DashboardScreen() {
               </AppText>
             </View>
           </View>
-          <View style={styles.quickActionRight}>
-            <Pressable style={styles.demoButton} onPress={handleOverload}>
-              <Ionicons name="alert-circle-outline" size={16} color="#FFFFFF" />
-              <AppText variant="caption" style={styles.demoButtonText}>
-                {t("dashboard.home.simulateOverload", { defaultValue: "Simulate Overload" })}
-              </AppText>
-            </Pressable>
-          </View>
         </View>
 
         {/* BATTERY CUTOFF WARNING (pulsing, red) */}
@@ -1005,20 +991,6 @@ export default function DashboardScreen() {
         }}
       />
 
-      <OverloadModal
-        visible={overloadModalVisible}
-        onClose={() => {
-          setOverloadModalVisible(false);
-        }}
-        onUnplug={() => {
-          setOverloadModalVisible(false);
-          void reloadDashboardElectronics();
-        }}
-        onCutoff={() => {
-          setOverloadModalVisible(false);
-        }}
-      />
-
       </ScreenContainer2>
     );
   }
@@ -1061,12 +1033,6 @@ const getStyles = (colors: AppColors) =>
       gap: 8,
     },
 
-    quickActionRight: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-    },
-
     onlineDotWrap: {
       width: 10,
       height: 10,
@@ -1094,22 +1060,6 @@ const getStyles = (colors: AppColors) =>
     quickActionSubtitle: {
       color: colors.textSecondary,
       fontSize: 12,
-    },
-
-    demoButton: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      backgroundColor: colors.primary,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 8,
-    },
-
-    demoButtonText: {
-      color: colors.onPrimary,
-      fontSize: 12,
-      fontWeight: "700",
     },
 
     warningBanner: {
