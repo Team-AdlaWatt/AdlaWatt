@@ -69,6 +69,8 @@ export type DesignWeight =
   | "400"
   | "600"
   | "700"
+  | "800"
+  | "900"
   | "normal"
   | "bold";
 
@@ -79,6 +81,8 @@ function bundledFile(
   const bold =
     designWeight === "700" ||
     designWeight === "600" ||
+    designWeight === "800" ||
+    designWeight === "900" ||
     designWeight === "bold";
 
   if (bold) {

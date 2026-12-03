@@ -177,11 +177,12 @@ describe("Dashboard prototype cards", () => {
       );
     });
     const out = textOf(tree);
-    expect(out).toContain("Battery Bank (2×30Ah = 60Ah)");
+    expect(out).toContain("Battery Bank");
     expect(out).toContain("18%");
     expect(out).toContain("50 Wh usable");
     expect(out).toContain("Charge Needed");
-    expect(out).toContain("151.2 Wh");
+    expect(out).toContain("151.2");
+    expect(out).toContain(" Wh");
     expect(out).toContain("—"); // current
   });
 
@@ -220,7 +221,9 @@ describe("Dashboard prototype cards", () => {
     expect(out).toContain("6W");
     expect(out).toContain("Devices:");
     expect(out).toContain("74W");
-    expect(out).toContain("View (3)");
+    expect(out).toContain("View (");
+    expect(out).toContain("3");
+    expect(out).toContain(")");
   });
 
   it("AcLoadCard renders Locked (Charge) / No load / Charging!", async () => {

@@ -27,7 +27,6 @@ import PullRefreshScroll from "@/components/PullRefreshScroll";
 import AcLoadCard from "@/components/dashboard/AcLoadCard";
 import BatteryStatusCard from "@/components/dashboard/BatteryStatusCard";
 import DeviceOfflineCard from "@/components/dashboard/DeviceOfflineCard";
-import LiveSystemFlowCard from "@/components/dashboard/LiveSystemFlowCard";
 import PowerHeadroomCard from "@/components/dashboard/PowerHeadroomCard";
 import PvCard from "@/components/dashboard/PvCard";
 import SystemAdvisoryBanner from "@/components/dashboard/SystemAdvisoryBanner";
@@ -91,7 +90,6 @@ import {
 import {
   deriveSystemAdvisories,
   getSystemFlowMetrics,
-  type FlowNode,
 } from "@/services/systemFlow";
 import { logPower } from "@/services/activityLogService";
 import { formatLastSeen } from "@/utils/monitoringDisplay";
@@ -139,9 +137,6 @@ export default function DashboardScreen() {
   );
   const scrollRef =
     useRef<ScrollViewInstance>(null);
-
-  const [focusedNode, setFocusedNode] =
-    useState<FlowNode | null>(null);
 
   const scrollToTop =
     useScrollToTopController(scrollRef);
@@ -889,14 +884,12 @@ export default function DashboardScreen() {
             <PvCard
               monitoring={monitoring}
               online={isOnline}
-              highlighted={focusedNode === "pv"}
               style={isTablet ? styles.metricHalfCard : undefined}
             />
 
             <BatteryStatusCard
               monitoring={monitoring}
               online={isOnline}
-              highlighted={focusedNode === "battery"}
               usableWh={batteryEnergy.usableWh}
               cutoff={systemFlow.cutoff}
               warning={systemFlow.warning}
@@ -906,7 +899,6 @@ export default function DashboardScreen() {
             <AcLoadCard
               monitoring={monitoring}
               online={isOnline}
-              highlighted={focusedNode === "load"}
               usableWh={batteryEnergy.usableWh}
               cutoff={systemFlow.cutoff}
               electronicsCount={dashboardElectronics.length}
@@ -916,19 +908,6 @@ export default function DashboardScreen() {
             />
           </View>
         </View>
-
-        <LiveSystemFlowCard
-          solarW={monitoring?.solar_input}
-          batterySoc={monitoring?.battery_level}
-          loadW={monitoring?.current_load}
-          metrics={systemFlow}
-          focusedNode={focusedNode}
-          onNodePress={(node) =>
-            setFocusedNode((current) =>
-              current === node ? null : node,
-            )
-          }
-        />
 
         <PowerHeadroomCard
           metrics={systemFlow}

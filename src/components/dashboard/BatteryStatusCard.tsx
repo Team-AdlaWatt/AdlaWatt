@@ -179,7 +179,7 @@ export default function BatteryStatusCard({
           <View style={styles.headerText}>
             <View style={styles.titleRow}>
               <AppText variant="caption" style={[styles.title, { color: cutoff ? d.cardBorderCutoff : d.cardBorder }]}>
-                Battery Bank (2×30Ah = 60Ah)
+                Battery Bank
               </AppText>
               {highlighted ? (
                 <View style={[styles.highlightPill, { backgroundColor: d.batHighlightPillBg }]}>

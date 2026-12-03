@@ -122,9 +122,9 @@ describe("WeatherCard and compact ActivityLogCard UI", () => {
     expect(out).toContain("33°C");
     expect(out).toContain(" / Feels 37°C");
     expect(out).toContain("High");
-    expect(out).toContain("HOT");
+    expect(out).not.toContain("HOT");
     expect(out).toContain("Not confirmed nearby");
-    expect(out).toContain("COLD");
+    expect(out).not.toContain("COLD");
     expect(out).toContain("Damilag, Manolo Fortich, Bukidnon");
     expect(out).toContain("Offline — last update");
     expect(out).toContain("Outside the known Bukidnon coverage area");

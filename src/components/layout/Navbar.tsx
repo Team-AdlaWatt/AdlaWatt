@@ -9,7 +9,6 @@ import React, {
 } from "react";
 
 import {
-  Animated,
   Image,
   Pressable,
   StyleSheet,
@@ -24,11 +23,15 @@ import {
 } from "@/hooks/useAppColors";
 
 import { Routes } from "@/constants/routes";
-import { Bar, Touch } from "@/constants/sizing";
+import {
+  Bar,
+  Card,
+  Touch,
+  Type,
+} from "@/constants/sizing";
 
 import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
-import { useMonitoringContext } from "@/context/MonitoringContext";
 
 import {
   subscribeResilientChannel,
@@ -60,12 +63,6 @@ export default function NavBar({
     setHasUnreadNotifications,
   ] = useState(false);
   const { t } = useTranslation();
-  const {
-    connectionStatus,
-    deviceOnline,
-    dbReadingFresh,
-    monitoring,
-  } = useMonitoringContext();
 
   // Signed-in username, served synchronously from the
   // AuthContext session cache — no per-mount fetch, so the
@@ -264,59 +261,6 @@ export default function NavBar({
     );
   };
 
-  // ==========================================================
-  // DEVICE STATUS
-  // ==========================================================
-
-  const isDeviceOnline =
-    Boolean(deviceOnline) && dbReadingFresh;
-
-  const isDeviceOffline =
-    monitoring !== null && !isDeviceOnline;
-
-  const deviceStatusLabel = isDeviceOnline
-    ? "Online"
-    : isDeviceOffline
-      ? "Offline"
-      : connectionStatus === "error"
-        ? "Unavailable"
-        : "Connecting…";
-
-  const blinkOpacity = useMemo(
-    () => new Animated.Value(1),
-    [],
-  );
-
-  useEffect(() => {
-    if (!isDeviceOnline) {
-      blinkOpacity.setValue(1);
-      return;
-    }
-
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(blinkOpacity, {
-          toValue: 0.25,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-        Animated.timing(blinkOpacity, {
-          toValue: 1,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-
-    loop.start();
-
-    return () => {
-      loop.stop();
-      blinkOpacity.setValue(1);
-    };
-  }, [blinkOpacity, isDeviceOnline]);
-
-  const colors = useAppColors();
 
   // Viewport width so the bar background spans edge to
   // edge like NavBarBottom, even though NavBar renders
@@ -326,6 +270,8 @@ export default function NavBar({
     useWindowDimensions();
 
   const showUsername = screenWidth >= 380;
+
+  const colors = useAppColors();
 
   // Status-bar inset: bar itself stays 56 high, the
   // wrapper absorbs the device cutout above it (never a
@@ -357,9 +303,7 @@ export default function NavBar({
           navBarStyles.container
         }
       >
-        {/* ====================================================
-            DEVICE STATUS
-            ==================================================== */}
+        {/* LOGO */}
 
         <View style={navBarStyles.leftCluster}>
           <Image
@@ -368,37 +312,6 @@ export default function NavBar({
             resizeMode="contain"
             accessibilityIgnoresInvertColors
           />
-
-          <View
-            style={
-              navBarStyles.deviceStatus
-            }
-          >
-            <Animated.View
-              style={[
-                navBarStyles.statusDot,
-                isDeviceOnline
-                  ? navBarStyles.onlineDot
-                  : isDeviceOffline
-                    ? navBarStyles.offlineDot
-                    : navBarStyles.loadingDot,
-                {
-                  opacity: isDeviceOnline
-                    ? blinkOpacity
-                    : 1,
-                },
-              ]}
-            />
-
-            <AppText
-              variant="caption"
-              style={
-                navBarStyles.statusText
-              }
-            >
-              {deviceStatusLabel}
-            </AppText>
-          </View>
         </View>
 
         {/* ====================================================
@@ -418,7 +331,7 @@ export default function NavBar({
               })}
             >
               <AppText
-                variant="body"
+                variant="caption"
                 style={navBarStyles.usernameText}
                 numberOfLines={1}
                 ellipsizeMode="tail"
@@ -429,7 +342,7 @@ export default function NavBar({
               <UserAvatar
                 username={username}
                 photoUrl={photoUrl}
-                size={30}
+                size={40}
               />
             </View>
           ) : null}
@@ -450,9 +363,7 @@ export default function NavBar({
           >
             <Ionicons
               name="notifications-outline"
-              size={
-                navBarDimensions.notificationIconSize
-              }
+              size={Touch.icon}
               color={colors.bar.text}
             />
 
@@ -481,24 +392,10 @@ export default function NavBar({
 }
 
 const navBarDimensions = {
-  height: Bar.appBar,
-  horizontalPadding: 16,
-  iconButtonWidth: Touch.target,
-  iconButtonHeight: Touch.target,
-  notificationIconSize: Touch.icon,
   notificationDotSize: 8,
   accentHeight: 3,
-
-  // Device status capsule: flexible width (min + padding)
-  // so 320dp phones never overflow; text truncates inside.
-  deviceStatusMinWidth: 64,
-  deviceStatusMaxWidth: 96,
-  deviceStatusHeight: 29,
-  deviceStatusRadius: 20,
-  statusDotSize: 9,
-  statusDotMargin: 8,
-  logoWidth: 30,
-  logoHeight: 26,
+  logoWidth: 36,
+  logoHeight: 32,
 };
 const getNavBarStyles = (colors: AppColors) =>
   StyleSheet.create({
@@ -510,13 +407,12 @@ const getNavBarStyles = (colors: AppColors) =>
   },
 
   container: {
-    height: navBarDimensions.height,
+    height: Bar.appBar,
     width: "100%",
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between", // ← changed
-    paddingHorizontal:
-      navBarDimensions.horizontalPadding,
+    justifyContent: "space-between",
+    paddingHorizontal: Card.padding,
     backgroundColor: colors.bar.background,
   },
 
@@ -541,7 +437,7 @@ const getNavBarStyles = (colors: AppColors) =>
 
   usernameText: {
     color: colors.bar.text,
-    fontSize: 14,
+    fontSize: Type.caption,
     fontWeight: "600",
     // 320dp-safe: truncates with ellipsis via flexShrink.
     maxWidth: 100,
@@ -549,8 +445,8 @@ const getNavBarStyles = (colors: AppColors) =>
   },
 
   iconButton: {
-    width: navBarDimensions.iconButtonWidth,
-    height: navBarDimensions.iconButtonHeight,
+    width: Touch.target,
+    height: Touch.target,
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
@@ -586,47 +482,4 @@ const getNavBarStyles = (colors: AppColors) =>
     height: navBarDimensions.logoHeight,
   },
 
-  // Device status capsule
-  deviceStatus: {
-    minWidth:
-      navBarDimensions.deviceStatusMinWidth,
-    maxWidth:
-      navBarDimensions.deviceStatusMaxWidth,
-    height: navBarDimensions.deviceStatusHeight,
-    borderRadius: navBarDimensions.deviceStatusRadius,
-    backgroundColor: colors.bar.capsule,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 10,
-    flexShrink: 1,
-  },
-
-  statusDot: {
-    width: navBarDimensions.statusDotSize,
-    height: navBarDimensions.statusDotSize,
-    borderRadius: navBarDimensions.statusDotSize / 2,
-    marginRight: navBarDimensions.statusDotMargin,
-  },
-
-  onlineDot: {
-    backgroundColor: colors.bar.online,
-  },
-
-  offlineDot: {
-    backgroundColor: colors.error,
-  },
-
-  loadingDot: {
-    backgroundColor: colors.textSecondary,
-  },
-
-  statusText: {
-    // Theme text (not bar.text): light #1C1B1F on cream
-    // capsule for legibility; dark stays #E3E3E3.
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: "600",
-    marginBottom: 2,
-  },
 });

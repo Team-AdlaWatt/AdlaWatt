@@ -4,8 +4,6 @@ import {
   DEFAULT_RECOMMENDATION_CONFIG,
 } from "@/services/recommendation";
 
-export type FlowNode = "pv" | "battery" | "load";
-
 export interface SystemFlowMetricsInput {
   soc: number | null | undefined;
   loadW: number | null | undefined;

@@ -198,21 +198,6 @@ export default function WeatherCard({
     ? d.batPillTextOffline
     : weatherBadge.text;
 
-  const headerPillBg = hasWeatherError
-    ? d.batPillBgOffline
-    : weatherBadge.bg;
-  const headerPillBorder = hasWeatherError
-    ? d.gridBorder
-    : weatherBadge.border;
-  const headerPillText = hasWeatherError
-    ? d.batPillTextOffline
-    : weatherBadge.text;
-  const headerPillLabel = hasWeatherError
-    ? isLocationError
-      ? "Location Needed"
-      : "Unavailable"
-    : description;
-
   return (
     <View
       style={[
@@ -265,26 +250,6 @@ export default function WeatherCard({
               ) : null}
             </View>
           </View>
-        </View>
-
-        <View
-          style={[
-            styles.statusPill,
-            {
-              backgroundColor: headerPillBg,
-              borderColor: headerPillBorder,
-            },
-          ]}
-        >
-          <AppText
-            numberOfLines={1}
-            style={[
-              styles.statusText,
-              { color: headerPillText },
-            ]}
-          >
-            {headerPillLabel}
-          </AppText>
         </View>
       </View>
 
@@ -527,20 +492,6 @@ export default function WeatherCard({
             forecast.upcoming.slice(0, 4).map((day) => {
               const peak = isPeakDay(day.solarOutlook);
 
-              const pillStyle =
-                day.solarOutlook === "High"
-                  ? styles.forecastPillHigh
-                  : day.solarOutlook === "Moderate"
-                    ? styles.forecastPillModerate
-                    : styles.forecastPillLow;
-
-              const pillTextStyle =
-                day.solarOutlook === "High"
-                  ? styles.forecastPillTextHigh
-                  : day.solarOutlook === "Moderate"
-                    ? styles.forecastPillTextModerate
-                    : styles.forecastPillTextLow;
-
               const dayBadge = getWeatherBadgePalette(
                 day.peakSeverity,
                 day.peakDescription,
@@ -629,53 +580,6 @@ export default function WeatherCard({
                       >
                         {day.peakSubtext}
                       </AppText>
-                    ) : null}
-                  </View>
-
-                  <View style={styles.forecastRightPills}>
-                    <View style={[styles.statusPill, pillStyle]}>
-                      <AppText
-                        style={[styles.statusText, pillTextStyle]}
-                      >
-                        {day.solarOutlook}
-                      </AppText>
-                    </View>
-
-                    {day.tempFlag ? (
-                      <View style={styles.tempFlagRow}>
-                        {day.tempFlag === "hot" ||
-                        day.tempFlag === "both" ? (
-                          <View
-                            style={[
-                              styles.tempFlagPill,
-                              styles.tempFlagHot,
-                            ]}
-                          >
-                            <AppText style={styles.tempFlagHotText}>
-                              HOT
-                            </AppText>
-                          </View>
-                        ) : null}
-
-                        {day.tempFlag === "cold" ||
-                        day.tempFlag === "both" ? (
-                          <View
-                            style={[
-                              styles.tempFlagPill,
-                              styles.tempFlagCool,
-                            ]}
-                          >
-                            <AppText
-                              style={[
-                                styles.tempFlagCoolText,
-                                { color: d.metricLabel },
-                              ]}
-                            >
-                              COLD
-                            </AppText>
-                          </View>
-                        ) : null}
-                      </View>
                     ) : null}
                   </View>
                 </View>
@@ -826,20 +730,6 @@ const createStyles = (colors: AppColors) =>
       fontSize: 12,
       fontWeight: "600",
       flexShrink: 1,
-    },
-    statusPill: {
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: "transparent",
-      flexShrink: 0,
-      maxWidth: "44%",
-    },
-    statusText: {
-      fontSize: 11,
-      fontWeight: "700",
-      textTransform: "capitalize",
     },
     sectionBlock: {
       borderTopWidth: 1,
@@ -1027,57 +917,6 @@ const createStyles = (colors: AppColors) =>
       fontSize: 10,
       fontWeight: "500",
       opacity: 0.85,
-    },
-    forecastRightPills: {
-      alignItems: "flex-end",
-      flexShrink: 0,
-      gap: 4,
-    },
-    forecastPillHigh: {
-      backgroundColor: colors.primary,
-    },
-    forecastPillModerate: {
-      backgroundColor: colors.secondary,
-    },
-    forecastPillLow: {
-      backgroundColor: colors.error,
-    },
-    forecastPillTextHigh: {
-      color: colors.onPrimary,
-    },
-    forecastPillTextModerate: {
-      color: colors.text,
-    },
-    forecastPillTextLow: {
-      color: colors.onPrimary,
-    },
-    tempFlagRow: {
-      flexDirection: "row",
-      gap: 4,
-    },
-    tempFlagPill: {
-      borderRadius: 999,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    tempFlagHot: {
-      backgroundColor: colors.warning,
-    },
-    tempFlagCool: {
-      backgroundColor: "transparent",
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    tempFlagHotText: {
-      color: colors.text,
-      fontSize: 10,
-      fontWeight: "700",
-    },
-    tempFlagCoolText: {
-      fontSize: 10,
-      fontWeight: "700",
     },
     forecastErrorRow: {
       width: "100%",
