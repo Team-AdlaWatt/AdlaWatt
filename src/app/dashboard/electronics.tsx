@@ -19,8 +19,9 @@ import ElectronicsModal from "@/components/forms/ElectronicsModal";
 import PlugInLoadModal from "@/components/forms/PlugInLoadModal";
 import UnpluggedPopupModal from "@/components/forms/UnpluggedPopupModal";
 import NavBar from "@/components/layout/Navbar";
-import PullRefreshScroll from "@/components/PullRefreshScroll";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
+import PullRefreshScroll from "@/components/PullRefreshScroll";
 import Copyright from "@/components/ui/Copyright";
 import AppText from "@/components/ui/AppText";
 import { useScrollToTopController } from "@/hooks/useScrollToTopController";
@@ -293,6 +294,12 @@ export default function ElectronicsScreen() {
         refreshTint={colors.primary}
         testID="pull-scroll"
       >
+        {/* TOP TITLE CARD */}
+        <ScreenHeaderCard
+          title={t("dashboard.home.electronicsRecommendation")}
+          subtitle={t("dashboard.home.electronicsSubtitle")}
+        />
+
         {/* 1. RECOMMENDATION */}
         <View
           style={[

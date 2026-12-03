@@ -22,6 +22,7 @@ import { router } from "expo-router";
 import Copyright from "@/components/ui/Copyright";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import AppText from "@/components/ui/AppText";
 import { DropdownModal } from "@/components/ui/DropdownModal";
 
@@ -580,21 +581,10 @@ export default function SettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Settings Header */}
-        <View style={styles.headerCard}>
-          <AppText
-            variant="heading"
-            style={styles.headerTitle}
-          >
-            {tMenu("menu.title")}
-          </AppText>
-
-          <AppText
-            variant="caption"
-            style={styles.headerSubtitle}
-          >
-            {tMenu("menu.subtitle")}
-          </AppText>
-        </View>
+        <ScreenHeaderCard
+          title={tMenu("menu.title")}
+          subtitle={tMenu("menu.subtitle")}
+        />
 
         {/* ================= MENU BOXES ================= */}
 
@@ -1251,17 +1241,6 @@ const getStyles = (colors: AppColors) =>
     borderRadius: settingsDimensions.borderRadius,
     padding: 18,
     marginBottom: settingsDimensions.sectionSpacing,
-  },
-
-  headerTitle: {
-    color: colors.text,
-    fontWeight: "700",
-  },
-
-  headerSubtitle: {
-    color: colors.textSecondary,
-    marginTop: 6,
-    lineHeight: 20,
   },
 
   /* ================= MENU BOXES ================= */

@@ -21,9 +21,9 @@ import Copyright from "@/components/ui/Copyright";
 
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import { useScreenPadding } from "@/constants/sizing";
 
-import AppText from "@/components/ui/AppText";
 import EmptyState from "@/components/ui/EmptyState";
 import { useScrollToTopController } from "@/hooks/useScrollToTopController";
 import { useTranslation } from "react-i18next";
@@ -408,22 +408,10 @@ export default function ComponentsScreen() {
         scrollEventThrottle={16}
       >
         {/* Header */}
-
-        <View style={styles.card}>
-          <AppText
-            variant="heading"
-            style={styles.title}
-          >
-            {t("dashboard.components.title")}
-          </AppText>
-
-          <AppText
-            variant="caption"
-            style={styles.subtitle}
-          >
-            {t("dashboard.components.subtitle")}
-          </AppText>
-        </View>
+        <ScreenHeaderCard
+          title={t("dashboard.components.title")}
+          subtitle={t("dashboard.components.subtitle")}
+        />
 
         {/* STATUS FILTER (only segments with content) */}
 

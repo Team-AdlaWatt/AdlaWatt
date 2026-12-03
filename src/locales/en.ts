@@ -521,6 +521,7 @@ const en = {
       title: "Dashboard",
       subtitle: "Monitor your AdlaWatt system in real time.",
       electronicsRecommendation: "Electronics Recommendation",
+      electronicsSubtitle: "Manage and monitor your plugged-in electronics.",
       realtimeMonitoring: "Real-Time Monitoring",
       offlineBanner:
         "You're offline — showing last readings.",

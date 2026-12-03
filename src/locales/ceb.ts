@@ -541,6 +541,7 @@ const ceb = {
       title: "Dashboard",
       subtitle: "I-monitor ang imong AdlaWatt system nga real time.",
       electronicsRecommendation: "Electronics Recommendation",
+      electronicsSubtitle: "Pamahal ug monitora ang mga electronics na naka-plug in.",
       realtimeMonitoring: "Real-Time Monitoring",
       goToElectronicsRecommendation: "Adto sa Electronics Recommendation",
       offlineBanner:

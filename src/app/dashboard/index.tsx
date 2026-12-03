@@ -37,6 +37,7 @@ import Copyright from "@/components/ui/Copyright";
 import AppText from "@/components/ui/AppText";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import PlugInLoadModal from "@/components/forms/PlugInLoadModal";
 import UnpluggedPopupModal from "@/components/forms/UnpluggedPopupModal";
 import {
@@ -809,27 +810,11 @@ export default function DashboardScreen() {
         refreshTint={colors.primary}
         testID="pull-scroll"
       >
-        {/* TOP QUICK ACTION BAR */}
-        <View style={styles.quickActionBar}>
-          <View style={styles.quickActionLeft}>
-            <View style={styles.onlineDotWrap}>
-              <View
-                style={[
-                  styles.onlineDot,
-                  isOnline && styles.onlineDotActive,
-                ]}
-              />
-            </View>
-            <View style={styles.quickActionTextWrap}>
-              <AppText variant="body" style={styles.quickActionTitle}>
-                {t("dashboard.home.title")}
-              </AppText>
-              <AppText variant="caption" style={styles.quickActionSubtitle}>
-                {t("dashboard.home.subtitle")}
-              </AppText>
-            </View>
-          </View>
-        </View>
+        {/* TOP TITLE CARD */}
+        <ScreenHeaderCard
+          title={t("dashboard.home.title")}
+          subtitle={t("dashboard.home.subtitle")}
+        />
 
         {/* BATTERY CUTOFF WARNING (pulsing, red) */}
         {isCutoff && (
@@ -1027,50 +1012,6 @@ const getStyles = (colors: AppColors) =>
       paddingHorizontal: dashboardDimensions.horizontalPadding,
       paddingTop: 20,
       paddingBottom: 24,
-    },
-
-    quickActionBar: {
-      backgroundColor: colors.glass.white,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      borderRadius: dashboardDimensions.cardRadius,
-      padding: 12,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      marginBottom: 14,
-    },
-
-    quickActionLeft: {
-      flex: 1,
-      minWidth: 0,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-    },
-
-    quickActionTextWrap: {
-      flex: 1,
-      minWidth: 0,
-    },
-
-    onlineDotWrap: {
-      width: 10,
-      height: 10,
-      borderRadius: 5,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-
-    onlineDot: {
-      width: 10,
-      height: 10,
-      borderRadius: 5,
-      backgroundColor: "#9CA3AF",
-    },
-
-    onlineDotActive: {
-      backgroundColor: "#0B7A4B",
     },
 
     quickActionTitle: {

@@ -32,6 +32,7 @@ import LazyMount, {
 } from "@/components/LazyMount";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
 import AppText from "@/components/ui/AppText";
 import Copyright from "@/components/ui/Copyright";
@@ -613,14 +614,10 @@ export default function AnalyticsScreen() {
         testID="pull-scroll"
       >
         <ScrollVisibilityProvider visibility={scrollVisibility}>
-          <View style={styles.headerCard}>
-            <AppText variant="body" style={styles.headerTitle}>
-              {t("dashboard.analytics.title")}
-            </AppText>
-            <AppText variant="caption" style={styles.headerSubtitle}>
-              {t("dashboard.analytics.subtitle")}
-            </AppText>
-          </View>
+          <ScreenHeaderCard
+            title={t("dashboard.analytics.title")}
+            subtitle={t("dashboard.analytics.subtitle")}
+          />
 
           <View style={styles.rangeCard}>
             <AppText variant="body" style={styles.rangeTitle}>
@@ -812,23 +809,6 @@ const getStyles = (colors: AppColors) =>
       paddingHorizontal: analyticsDimensions.horizontalPadding,
       paddingTop: analyticsDimensions.sectionSpacing,
       paddingBottom: analyticsDimensions.contentBottomPadding,
-    },
-    headerCard: {
-      backgroundColor: colors.glass.white,
-      borderWidth: analyticsDimensions.headerBorderWidth,
-      borderColor: colors.cardBorder,
-      borderRadius: analyticsDimensions.headerRadius,
-      padding: 18,
-      marginBottom: 20,
-    },
-    headerTitle: {
-      color: colors.text,
-      fontWeight: "700",
-    },
-    headerSubtitle: {
-      color: colors.textSecondary,
-      marginTop: 6,
-      lineHeight: 20,
     },
     rangeCard: {
       backgroundColor: colors.glass.white,

@@ -541,6 +541,7 @@ const fil = {
       title: "Dashboard",
       subtitle: "I-monitor ang iyong AdlaWatt system nang real time.",
       electronicsRecommendation: "Electronics Recommendation",
+      electronicsSubtitle: "Pamahalaga at i-monitor ang mga electronics na naka-plug in.",
       realtimeMonitoring: "Real-Time Monitoring",
       goToElectronicsRecommendation: "Pumunta sa Electronics Recommendation",
       offlineBanner:
