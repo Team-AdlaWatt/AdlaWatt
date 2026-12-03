@@ -719,7 +719,9 @@ export default function DashboardScreen() {
   useEffect(() => {
     screenMounted.current = true;
 
-    void fetchFreshWeatherSession();
+    void (async () => {
+      await fetchFreshWeatherSession();
+    })();
 
     const refreshInterval = setInterval(() => {
       loadWeather();
@@ -853,7 +855,7 @@ export default function DashboardScreen() {
                 {t("dashboard.home.earlyWarningTitle", { defaultValue: "Battery Low (30-40%)" })}
               </AppText>
               <AppText variant="caption" style={styles.warningSubtitle}>
-                {t("dashboard.home.earlyWarningSubtitle", { defaultValue: "Safe limit reduced — add loads carefully." })}
+                {t("dashboard.home.earlyWarningSubtitle", { defaultValue: "Safe limit reduced â€” add loads carefully." })}
               </AppText>
             </View>
           </View>
