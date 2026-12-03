@@ -42,11 +42,17 @@ function resolveBatLabel(
   cutoff: boolean,
   status: string | null | undefined,
 ): string {
+  // Priority 1: If not online, show Offline
   if (!online) return "Offline";
+  // Priority 2: If at cutoff, always show "Charge Needed" regardless of status
   if (cutoff) return "Charge Needed";
+  // Priority 3: Show charging status
   if (status === "Charging" || status === "Cycle") return "Charging";
+  // Priority 4: Show discharging status
   if (status === "Discharging") return "Discharging";
+  // Priority 5: Show idle status
   if (status === "Idle") return "Standby";
+  // Priority 6: Show reading error status
   if (status === "Reading Error") return "Reading Error";
   return "—";
 }
