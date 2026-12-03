@@ -161,7 +161,7 @@ export default function AcLoadCard({
           </View>
         </View>
         <View style={[styles.outletPill, { backgroundColor: d.loadPillBg, borderColor: d.loadPillBorder }]}>
-          <AppText style={[styles.outletText, { color: d.loadPillText }]}>Outlet Sensor</AppText>
+          <AppText numberOfLines={1} style={[styles.outletText, { color: d.loadPillText }]}>Outlet Sensor</AppText>
         </View>
       </View>
 
@@ -181,7 +181,7 @@ export default function AcLoadCard({
       </View>
 
       <View style={[styles.footer, { backgroundColor: d.loadFooterBg, borderColor: d.loadFooterBorder }]}>
-        <AppText style={[styles.footerText, { color: colors.text }]} numberOfLines={2}>
+        <AppText style={[styles.footerText, { color: colors.text }]}>
           Inverter: <AppText style={styles.footerBold}>{online ? `${inverterW}W` : "—"}</AppText> (Exempt idle) • Devices:{" "}
           <AppText style={styles.footerBold}>{online ? `${applianceW}W` : "—"}</AppText>
         </AppText>
@@ -222,7 +222,7 @@ const createStyles = (colors: AppColors) =>
     value: { fontSize: 18, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
     unit: { fontSize: 12, fontWeight: "600" },
     rate: { fontSize: 12, fontWeight: "600", flexShrink: 1 },
-    outletPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, flexShrink: 0 },
+    outletPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, flexShrink: 0, maxWidth: "42%" },
     outletText: { fontSize: 10, fontWeight: "700" },
     grid: { flexDirection: "row", borderTopWidth: 1, paddingTop: 8, gap: 8 },
     gridCell: { flex: 1, alignItems: "center", minWidth: 0 },
@@ -230,6 +230,7 @@ const createStyles = (colors: AppColors) =>
     gridValue: { fontSize: 12, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"], textAlign: "center" },
     footer: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
       borderRadius: 12,
@@ -238,7 +239,7 @@ const createStyles = (colors: AppColors) =>
       paddingVertical: 8,
       gap: 8,
     },
-    footerText: { fontSize: 11, flex: 1 },
+    footerText: { fontSize: 11, flex: 1, minWidth: 160 },
     footerBold: { fontWeight: "700" },
     viewBtn: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "flex-end" },
     viewText: { fontSize: 11, fontWeight: "700", textDecorationLine: "underline" },

@@ -91,6 +91,7 @@ const createStyles = (colors: AppColors) =>
       borderRadius: 16,
       borderWidth: 2,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 10,
       marginBottom: 12,
       minHeight: Touch.target,
@@ -101,7 +102,7 @@ const createStyles = (colors: AppColors) =>
     textWrap: {
       flex: 1,
       gap: 2,
-      minWidth: 0,
+      minWidth: 160,
     },
     title: {
       fontSize: 11,

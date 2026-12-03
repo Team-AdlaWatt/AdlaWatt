@@ -18,6 +18,7 @@ import {
   Pressable,
   type ScrollViewInstance,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 
@@ -128,6 +129,8 @@ export default function DashboardScreen() {
     useNavigation() as unknown as BeforeRemoveNavigation;
 
   const screenPadding = useScreenPadding();
+  const { width: windowWidth } = useWindowDimensions();
+  const isTablet = windowWidth >= 640;
 
   const styles = useMemo(
     () => getStyles(colors),
@@ -815,7 +818,7 @@ export default function DashboardScreen() {
                 ]}
               />
             </View>
-            <View>
+            <View style={styles.quickActionTextWrap}>
               <AppText variant="body" style={styles.quickActionTitle}>
                 {t("dashboard.home.title")}
               </AppText>
@@ -829,7 +832,7 @@ export default function DashboardScreen() {
         {/* BATTERY CUTOFF WARNING (pulsing, red) */}
         {isCutoff && (
           <View style={[styles.warningBanner, styles.warningBannerCutoff]}>
-            <Ionicons name="alert-circle-outline" size={18} color="#FFFFFF" />
+            <Ionicons name="alert-circle-outline" size={20} color="#7F1D1D" />
             <View style={styles.warningTextWrap}>
               <AppText variant="body" style={styles.warningTitle}>
                 {t("dashboard.home.batteryCutoffTitle", { defaultValue: "Battery at 20% Reserve Cutoff" })}
@@ -844,7 +847,7 @@ export default function DashboardScreen() {
         {/* EARLY WARNING BANNER (amber, 30-40%) */}
         {isEarlyWarning && (
           <View style={[styles.warningBanner, styles.warningBannerEarly]}>
-            <Ionicons name="warning-outline" size={18} color="#FFFFFF" />
+            <Ionicons name="warning-outline" size={20} color="#92400E" />
             <View style={styles.warningTextWrap}>
               <AppText variant="body" style={styles.warningTitle}>
                 {t("dashboard.home.earlyWarningTitle", { defaultValue: "Battery Low (30-40%)" })}
@@ -890,11 +893,17 @@ export default function DashboardScreen() {
             {t("dashboard.home.realtimeMonitoring")}
           </AppText>
 
-          <View style={styles.metricRow}>
+          <View
+            style={[
+              styles.metricRow,
+              isTablet && styles.metricRowTablet,
+            ]}
+          >
             <PvCard
               monitoring={monitoring}
               online={isOnline}
               highlighted={focusedNode === "pv"}
+              style={isTablet ? styles.metricHalfCard : undefined}
             />
 
             <BatteryStatusCard
@@ -904,6 +913,7 @@ export default function DashboardScreen() {
               usableWh={batteryEnergy.usableWh}
               cutoff={systemFlow.cutoff}
               warning={systemFlow.warning}
+              style={isTablet ? styles.metricHalfCard : undefined}
             />
 
             <AcLoadCard
@@ -947,16 +957,18 @@ export default function DashboardScreen() {
         />
 
         {/* WEATHER */}
-        <WeatherCard
-          weather={weather}
-          weatherError={weatherError}
-          loading={weatherLoading}
-          forecast={forecast}
-          forecastLoading={forecastLoading}
-          forecastError={forecastError}
-          onRefreshToday={refreshToday}
-          todayRefreshing={todayRefreshing}
-        />
+        <View style={styles.section}>
+          <WeatherCard
+            weather={weather}
+            weatherError={weatherError}
+            loading={weatherLoading}
+            forecast={forecast}
+            forecastLoading={forecastLoading}
+            forecastError={forecastError}
+            onRefreshToday={refreshToday}
+            todayRefreshing={todayRefreshing}
+          />
+        </View>
 
         {/* RECENT ACTIVITY */}
         <View style={styles.section}>
@@ -1028,9 +1040,16 @@ const getStyles = (colors: AppColors) =>
     },
 
     quickActionLeft: {
+      flex: 1,
+      minWidth: 0,
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
+      gap: 10,
+    },
+
+    quickActionTextWrap: {
+      flex: 1,
+      minWidth: 0,
     },
 
     onlineDotWrap: {
@@ -1085,6 +1104,7 @@ const getStyles = (colors: AppColors) =>
 
     warningTextWrap: {
       flex: 1,
+      minWidth: 0,
     },
 
     warningTitle: {
@@ -1115,6 +1135,18 @@ const getStyles = (colors: AppColors) =>
       width: "100%",
       flexDirection: "column",
       gap: dashboardDimensions.monitorGap,
+    },
+
+    metricRowTablet: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "stretch",
+    },
+
+    metricHalfCard: {
+      width: "auto",
+      flexBasis: "48%",
+      flexGrow: 1,
     },
   });
 

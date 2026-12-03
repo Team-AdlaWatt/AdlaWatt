@@ -148,7 +148,7 @@ export default function PvCard({
           </View>
         </View>
         <View style={[styles.statusPill, { backgroundColor: pillBg }]}>
-          <AppText style={[styles.statusText, { color: pillText }]}>{status}</AppText>
+          <AppText numberOfLines={1} style={[styles.statusText, { color: pillText }]}>{status}</AppText>
         </View>
       </View>
 
@@ -230,7 +230,7 @@ const createStyles = (colors: AppColors) =>
     value: { fontSize: 18, fontWeight: "800", color: colors.text, fontVariant: ["tabular-nums"] },
     unit: { fontSize: 12, fontWeight: "600" },
     rate: { fontSize: 12, fontWeight: "600" },
-    statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, flexShrink: 0 },
+    statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, flexShrink: 0, maxWidth: "42%" },
     statusText: { fontSize: 11, fontWeight: "700" },
     grid: {
       flexDirection: "row",
@@ -249,6 +249,7 @@ const createStyles = (colors: AppColors) =>
     },
     tempRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
       borderRadius: 12,
@@ -258,5 +259,5 @@ const createStyles = (colors: AppColors) =>
       gap: 8,
     },
     tempLabel: { fontSize: 11, fontWeight: "600", flexShrink: 1 },
-    tempValue: { fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"] },
+    tempValue: { fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"], flexShrink: 1 },
   });

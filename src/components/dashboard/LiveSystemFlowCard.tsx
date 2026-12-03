@@ -3,6 +3,7 @@ import React, { useMemo } from "react";
 import {
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
   type StyleProp,
   type ViewStyle,
@@ -48,6 +49,8 @@ export default function LiveSystemFlowCard({
   style,
 }: LiveSystemFlowCardProps) {
   const colors = useAppColors();
+  const { width } = useWindowDimensions();
+  const isNarrow = width < 360;
   const styles = useMemo(
     () => createStyles(colors),
     [colors],
@@ -140,7 +143,7 @@ export default function LiveSystemFlowCard({
         </View>
       </View>
 
-      <View style={styles.row}>
+      <View style={[styles.row, isNarrow && styles.rowNarrow]}>
         {nodes.map((node, index) => (
           <React.Fragment key={node.key}>
             <Pressable
@@ -164,19 +167,22 @@ export default function LiveSystemFlowCard({
             >
               <Ionicons
                 name={node.icon}
-                size={Touch.icon}
+                size={isNarrow ? 20 : Touch.icon}
                 color={node.color}
               />
               <AppText
                 variant="caption"
-                style={styles.nodeLabel}
+                numberOfLines={1}
+                style={[styles.nodeLabel, isNarrow && styles.nodeLabelNarrow]}
               >
                 {node.label}
               </AppText>
               <AppText
                 variant="body"
+                numberOfLines={1}
                 style={[
                   styles.nodeValue,
+                  isNarrow && styles.nodeValueNarrow,
                   { color: node.color },
                 ]}
               >
@@ -187,7 +193,7 @@ export default function LiveSystemFlowCard({
             {index < nodes.length - 1 ? (
               <Ionicons
                 name="arrow-forward"
-                size={Touch.iconCompact}
+                size={isNarrow ? 14 : Touch.iconCompact}
                 color={colors.textSecondary}
               />
             ) : null}
@@ -212,12 +218,16 @@ const createStyles = (colors: AppColors) =>
     header: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
       justifyContent: "space-between",
       marginBottom: 10,
     },
     title: {
       color: colors.text,
+      flexShrink: 1,
       fontWeight: "700",
+      minWidth: 0,
     },
     pill: {
       alignItems: "center",
@@ -243,11 +253,15 @@ const createStyles = (colors: AppColors) =>
       flexDirection: "row",
       gap: 4,
     },
+    rowNarrow: {
+      gap: 2,
+    },
     node: {
       alignItems: "center",
       borderWidth: 2,
       borderRadius: 12,
       flex: 1,
+      minWidth: 0,
       gap: 2,
       justifyContent: "center",
       minHeight: 64,
@@ -259,9 +273,15 @@ const createStyles = (colors: AppColors) =>
       fontSize: 12,
       fontWeight: "600",
     },
+    nodeLabelNarrow: {
+      fontSize: 11,
+    },
     nodeValue: {
       fontSize: 16,
       fontWeight: "700",
+    },
+    nodeValueNarrow: {
+      fontSize: 14,
     },
     pressed: {
       opacity: 0.7,
