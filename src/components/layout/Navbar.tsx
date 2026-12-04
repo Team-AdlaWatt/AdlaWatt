@@ -391,8 +391,8 @@ export default function NavBar({
   );
 }
 
-// Trimmed artwork aspect (600x263); preserved, never stretched.
-const LOGO_ASPECT = 600 / 263;
+// Trimmed artwork aspect (936x472; artwork 876x365); preserved, never stretched.
+const LOGO_ASPECT = 936 / 472;
 
 const navBarDimensions = {
   notificationDotSize: 8,
