@@ -279,8 +279,8 @@ export default function NavBar({
   const insets = useSafeAreaInsets();
 
   const navBarStyles = useMemo(
-    () => getNavBarStyles(colors),
-    [colors],
+    () => getNavBarStyles(colors, screenWidth),
+    [colors, screenWidth],
   );
 
   // ==========================================================
@@ -307,7 +307,7 @@ export default function NavBar({
 
         <View style={navBarStyles.leftCluster}>
           <Image
-            source={require("@/assets/images/adlawatt-logo-header.png")}
+            source={require("@/assets/images/adlawatt-logo-header.trimmed.png")}
             style={navBarStyles.logo}
             resizeMode="contain"
             accessibilityIgnoresInvertColors
@@ -391,13 +391,43 @@ export default function NavBar({
   );
 }
 
+// Trimmed artwork aspect (600x263); preserved, never stretched.
+const LOGO_ASPECT = 600 / 263;
+
 const navBarDimensions = {
   notificationDotSize: 8,
   accentHeight: 3,
-  logoWidth: 48,
-  logoHeight: 44,
+  // Horizontal safe gap between logo and surrounding navbar content.
+  logoHorizontalGap: 8,
+  // Vertical breathing room inside the fixed app bar.
+  logoVerticalPad: 4,
+  // Reserved space on the right (notification target + gap).
+  logoReservedRight: 48 + 8,
 };
-const getNavBarStyles = (colors: AppColors) =>
+function logoSize(screenWidth: number): { width: number; height: number } {
+  const appBar = Bar.appBar;
+  // Fixed app bar preserved; vertical centering handled by container alignItems.
+  let height =
+    appBar - navBarDimensions.accentHeight - 2 * navBarDimensions.logoVerticalPad;
+  // Desired width at that height for a wide aspect logo...
+  let width = height * LOGO_ASPECT;
+  // ...clamped to available horizontal space (never overflow on small screens).
+  const maxWidth = Math.max(
+    1,
+    screenWidth -
+      2 * Card.padding -
+      navBarDimensions.logoReservedRight -
+      navBarDimensions.logoHorizontalGap,
+  );
+  if (width > maxWidth) {
+    width = maxWidth;
+    // Re-derive height to preserve aspect under contain; keep within bar.
+    height = Math.min(height, width / LOGO_ASPECT);
+  }
+  return { width, height };
+}
+
+const getNavBarStyles = (colors: AppColors, screenWidth: number) =>
   StyleSheet.create({
   wrapper: {
     width: "100%",
@@ -477,9 +507,6 @@ const getNavBarStyles = (colors: AppColors) =>
     minWidth: 0,
   },
 
-  logo: {
-    width: navBarDimensions.logoWidth,
-    height: navBarDimensions.logoHeight,
-  },
+  logo: logoSize(screenWidth),
 
 });
