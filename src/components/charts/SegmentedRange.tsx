@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import AppText from "@/components/ui/AppText";
 import { FREQUENCIES, type ChartFrequency } from "@/services/analyticsService";
+import { Control } from "@/constants/sizing";
 
 // ============================================================
 // SEGMENTED RANGE (prototype `renderSegmentedRange` port)
@@ -67,11 +68,11 @@ const createStyles = () =>
     track: {
       flexDirection: "row",
       gap: 4,
-      padding: 4,
+      padding: 3,
       borderRadius: 12,
       backgroundColor: TRACK,
     },
-    segment: { paddingVertical: 6, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+    segment: { paddingVertical: 4, minHeight: Control.buttonCompact, borderRadius: 8, alignItems: "center", justifyContent: "center" },
     active: { backgroundColor: ACTIVE },
     pressed: { opacity: 0.85 },
     label: { fontSize: 12, fontWeight: "800" },

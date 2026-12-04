@@ -7,7 +7,7 @@ import { CalendarModal } from "@/components/ui/CalendarModal";
 import ReportSavedModal, {
   type SavedReport,
 } from "@/components/ui/ReportSavedModal";
-import { Control, OptionRow, Type } from "@/constants/sizing";
+import { Control, Type } from "@/constants/sizing";
 import SegmentedRange from "@/components/charts/SegmentedRange";
 import {
   FREQUENCIES,
@@ -52,7 +52,7 @@ function DatePickerField({
         </AppText>
         <Ionicons
           name="calendar-outline"
-          size={16}
+          size={14}
           color={colors.accentContent}
         />
       </Pressable>
@@ -140,11 +140,6 @@ export default function AnalyticsCards({
         </View>
 
         <View style={styles.reportBody}>
-          <AppText variant="caption" style={styles.reportSubtitle}>
-            Choose a Daily, Weekly, Monthly, or Yearly view and pick a
-            custom from/to date range for the report export.
-          </AppText>
-
           <SegmentedRange
             cardKey="overall-report"
             value={frequency}
@@ -185,8 +180,8 @@ export default function AnalyticsCards({
                 exportingType === "CSV" &&
                 (exportingScope === "all" ||
                   exportingScope === null)
-                  ? "Preparing all CSV report"
-                  : "Export All CSV"
+                  ? "Preparing CSV report"
+                  : "Export CSV"
               }
               onPress={() =>
                 generateReport("CSV", "all")
@@ -194,7 +189,7 @@ export default function AnalyticsCards({
             >
               <Ionicons
                 name="download-outline"
-                size={17}
+                size={14}
                 color={colors.onPrimary}
               />
               <AppText
@@ -205,7 +200,7 @@ export default function AnalyticsCards({
                 (exportingScope === "all" ||
                   exportingScope === null)
                   ? "Preparing..."
-                  : "Export All (CSV)"}
+                  : "Export CSV"}
               </AppText>
             </Pressable>
 
@@ -228,16 +223,16 @@ export default function AnalyticsCards({
                 exportingType === "PDF" &&
                 (exportingScope === "all" ||
                   exportingScope === null)
-                  ? "Preparing all PDF report"
-                  : "Export All PDF"
+                  ? "Preparing PDF report"
+                  : "EXPORT PDF"
               }
               onPress={() =>
                 generateReport("PDF", "all")
               }
             >
               <Ionicons
-                name="document-outline"
-                size={17}
+                name="download-outline"
+                size={14}
                 color={colors.onPrimary}
               />
               <AppText
@@ -248,7 +243,7 @@ export default function AnalyticsCards({
                 (exportingScope === "all" ||
                   exportingScope === null)
                   ? "Preparing..."
-                  : "Export All (PDF)"}
+                  : "EXPORT PDF"}
               </AppText>
             </Pressable>
           </View>
@@ -322,8 +317,8 @@ const getStyles = (colors: AppColors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      gap: 8,
-      paddingHorizontal: 16,
+      gap: 10,
+      paddingHorizontal: 14,
       paddingVertical: 9,
     },
     reportHeaderLeft: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", flexShrink: 1, minWidth: 0, gap: 10 },
@@ -337,16 +332,15 @@ const getStyles = (colors: AppColors) =>
       flexShrink: 1,
     },
     reportBody: {
-      padding: 16,
-    },
-    reportSubtitle: {
-      color: colors.textSecondary,
-      lineHeight: 19,
+      padding: 14,
+      paddingTop: 8,
+      borderTopWidth: 1,
+      borderTopColor: colors.dashboard.gridBorder,
     },
     reportControls: {
       width: "100%",
-      marginTop: 14,
-      gap: 10,
+      marginTop: 10,
+      gap: 8,
     },
     reportControl: {
       width: "100%",
@@ -358,12 +352,13 @@ const getStyles = (colors: AppColors) =>
     },
     dateFieldButton: {
       width: "100%",
-      minHeight: OptionRow.minHeight,
+      minHeight: Control.buttonCompact,
       backgroundColor: colors.selectedWash,
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 12,
       paddingHorizontal: 12,
+      paddingVertical: 6,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
@@ -375,18 +370,18 @@ const getStyles = (colors: AppColors) =>
     exportRow: {
       width: "100%",
       flexDirection: "row",
-      gap: 9,
-      marginTop: 13,
+      gap: 8,
+      marginTop: 10,
     },
     exportPrimaryButton: {
       flex: 1,
-      minHeight: Control.button,
+      minHeight: Control.buttonCompact,
       backgroundColor: colors.primary,
       borderRadius: 12,
       alignItems: "center",
       justifyContent: "center",
       flexDirection: "row",
-      gap: 7,
+      gap: 6,
       paddingHorizontal: 10,
     },
     exportPrimaryText: {
