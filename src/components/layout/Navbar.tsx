@@ -307,7 +307,7 @@ export default function NavBar({
 
         <View style={navBarStyles.leftCluster}>
           <Image
-            source={require("@/assets/images/adlawatt-logo.png")}
+            source={require("@/assets/images/adlawatt-logo-header.png")}
             style={navBarStyles.logo}
             resizeMode="contain"
             accessibilityIgnoresInvertColors

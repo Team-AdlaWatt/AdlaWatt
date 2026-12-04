@@ -526,7 +526,7 @@ const en = {
       offlineBanner:
         "You're offline — showing last readings.",
       deviceOfflineBanner:
-        "🔴 Device Offline — Paused",
+        "Device Offline — Paused",
       lastUpdated:
         "Last updated {{time}}.",
       deviceLastSeen:

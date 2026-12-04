@@ -232,23 +232,6 @@ export default function WeatherCard({
                 Weather Monitoring
               </AppText>
             </View>
-
-            <View style={styles.valueRow}>
-              <AppText style={styles.value}>
-                {hasWeatherError
-                  ? weatherErrorTitle
-                  : todayBusy
-                    ? "…"
-                    : tempValue}
-              </AppText>
-              {!hasWeatherError ? (
-                <AppText
-                  style={[styles.subValue, { color: d.metricLabel }]}
-                >
-                  {` • ${todayLabel.weekday}, ${todayLabel.date}`}
-                </AppText>
-              ) : null}
-            </View>
           </View>
         </View>
       </View>
@@ -714,22 +697,6 @@ const createStyles = (colors: AppColors) =>
     title: {
       fontSize: 12,
       fontWeight: "800",
-    },
-    valueRow: {
-      flexDirection: "row",
-      alignItems: "baseline",
-      flexWrap: "wrap",
-    },
-    value: {
-      fontSize: 18,
-      fontWeight: "800",
-      color: colors.text,
-      fontVariant: ["tabular-nums"],
-    },
-    subValue: {
-      fontSize: 12,
-      fontWeight: "600",
-      flexShrink: 1,
     },
     sectionBlock: {
       borderTopWidth: 1,
