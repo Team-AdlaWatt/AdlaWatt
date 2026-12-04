@@ -12,9 +12,9 @@ jest.mock("@/hooks/useAppColors", () => ({
   useAppColors: () => ({
     border: "#D8D2C2",
     cardBorder: "#D8D2C2",
+    dashboard: { cardBorder: "#0B7A4B", pvIconBg: "#FEF3C7" },
+    surface: "#FFFFFF",
     glass: { white: "#FFFFFF" },
-    headerBackground: "#0B7A55",
-    headerContent: "#FFFFFF",
     primary: "#00805A",
     scrimFaint: "rgba(0, 0, 0, 0.04)",
     textSecondary: "#6B7280",

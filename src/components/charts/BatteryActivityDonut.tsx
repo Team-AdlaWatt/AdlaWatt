@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import Svg, { Circle, Text as SvgText } from "react-native-svg";
+import Svg, { Circle } from "react-native-svg";
 
 import AppText from "@/components/ui/AppText";
 import type { BatteryActivityKey, BatteryActivitySlice } from "@/services/analyticsService";
@@ -13,7 +13,7 @@ import type { BatteryActivityKey, BatteryActivitySlice } from "@/services/analyt
 //   base #E5484D; Charging #0B7A4B; Discharging #E59400;
 //   Cycle #EA580C; circ = 2*PI*36; rotate(-90 50 50);
 //   rotDis = -90 + chg/100*360; rotCyc = rotDis + dis/100*360
-//   center `samples`, legend text-[11px], swatch w-2.5 h-2.5 rounded-sm
+//   no center sample count/`samples`, legend text-[11px], swatch w-2.5 h-2.5 rounded-sm
 // ============================================================
 
 const CX = 50;
@@ -31,7 +31,6 @@ const COLORS: Record<BatteryActivityKey, string> = {
 
 const BASE = "#E5484D";
 const BORDER = "#E5DFC8";
-const LABEL = "#636E66";
 
 const pctOf = (slices: BatteryActivitySlice[], key: BatteryActivityKey, total: number): number => {
   if (total <= 0) return 0;
@@ -103,14 +102,8 @@ export default function BatteryActivityDonut({ slices }: { slices: BatteryActivi
           strokeDasharray={`${model.segCyc.toFixed(1)} ${CIRC.toFixed(1)}`}
           transform={`rotate(${model.rotCyc.toFixed(1)} ${CX} ${CY})`}
         />
-        <SvgText x={50} y={49} textAnchor="middle" fontSize={12} fontWeight="800" fill="#1B241E">
-          {model.total}
-        </SvgText>
-        <SvgText x={50} y={60} textAnchor="middle" fontSize={12} fill={LABEL}>
-          samples
-        </SvgText>
-      </Svg>
 
+      </Svg>
       <View style={styles.legend}>
         <LegendRow color={COLORS.charging} label={`Charging (${model.chg}%)`} />
         <LegendRow color={COLORS.discharging} label={`Discharging (${model.dis}%)`} />

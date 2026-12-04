@@ -13,13 +13,13 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  TextInput,
   View,
   type LayoutChangeEvent,
   type ScrollViewInstance,
 } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import AnalyticsCard from "@/components/AnalyticsCard";
 import AnalyticsPrototypeCard from "@/components/AnalyticsPrototypeCard";
 import BatteryActivityDonut from "@/components/charts/BatteryActivityDonut";
 import ScaledAreaChart from "@/components/charts/ScaledAreaChart";
@@ -31,8 +31,8 @@ import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
 import AppText from "@/components/ui/AppText";
 import Copyright from "@/components/ui/Copyright";
-import ReportSavedModal, { type SavedReport } from "@/components/ui/ReportSavedModal";
-import { Control, useScreenPadding } from "@/constants/sizing";
+import type { SavedReport } from "@/components/ui/ReportSavedModal";
+import { useScreenPadding } from "@/constants/sizing";
 import { DashboardMedium } from "@/constants/dashboardMedium";
 import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
@@ -52,6 +52,7 @@ import {
   type AnalyticsRange,
   type ChartFrequency,
   type MonitoringHistoryRow,
+  type ReportFrequency,
   type ReportScope,
   type ReportType,
 } from "@/services/analyticsService";
@@ -76,6 +77,10 @@ type AnalyticsView = {
 };
 
 type AnalyticsViews = Record<AnalyticsViewKey, AnalyticsView>;
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
 
 function createFrequencyRange(frequency: ChartFrequency, anchor: Date): AnalyticsRange {
   const end = new Date(anchor);
@@ -136,16 +141,11 @@ export default function AnalyticsScreen() {
 
   const [monitoringHistory, setMonitoringHistory] = useState<MonitoringHistoryRow[]>([]);
 
-  const [fromDate, setFromDate] = useState<string>("");
-  const [toDate, setToDate] = useState<string>("");
   const [reportRange, setReportRange] = useState<AnalyticsRange>(() => ({
     start: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
     end: new Date(),
   }));
-  const [reportFrequency] = useState<ChartFrequency>("Daily");
-
-  const [fetchStartMs, setFetchStartMs] = useState<number>(() => Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const [fetchEndMs, setFetchEndMs] = useState<number>(() => Date.now());
+  const [reportFrequency, setReportFrequency] = useState<ReportFrequency>("Daily");
 
   const [exportingReport, setExportingReport] = useState<ReportType | null>(null);
   const [exportingScope, setExportingScope] = useState<ReportScope>("all");
@@ -177,14 +177,11 @@ export default function AnalyticsScreen() {
 
   const loadAnalytics = useCallback(async () => {
     const requestId = ++analyticsRequestRef.current;
-    const { monitoringHistory: monitoringRows } = await loadAnalyticsData({
-      start: new Date(fetchStartMs),
-      end: new Date(fetchEndMs),
-    });
+    const { monitoringHistory: monitoringRows } = await loadAnalyticsData(reportRange);
     if (requestId === analyticsRequestRef.current) {
       setMonitoringHistory(monitoringRows);
     }
-  }, [fetchStartMs, fetchEndMs]);
+  }, [reportRange.start.getTime(), reportRange.end.getTime()]);
 
   useEffect(() => {
     void loadAnalytics();
@@ -366,22 +363,20 @@ export default function AnalyticsScreen() {
     }));
   }, []);
 
-  const handleFromDateChange = useCallback((text: string) => {
-    setFromDate(text);
-    const d = new Date(text);
-    if (!Number.isNaN(d.getTime())) {
-      setReportRange((prev) => ({ ...prev, start: d }));
-      setFetchStartMs(d.getTime());
-    }
+  const handleFromDateChange = useCallback((date: Date) => {
+    const start = startOfDay(date);
+    setReportRange((prev) => ({
+      start,
+      end: start.getTime() > startOfDay(prev.end).getTime() ? start : prev.end,
+    }));
   }, []);
 
-  const handleToDateChange = useCallback((text: string) => {
-    setToDate(text);
-    const d = new Date(text);
-    if (!Number.isNaN(d.getTime())) {
-      setReportRange((prev) => ({ ...prev, end: d }));
-      setFetchEndMs(d.getTime());
-    }
+  const handleToDateChange = useCallback((date: Date) => {
+    const end = startOfDay(date);
+    setReportRange((prev) => ({
+      start: end.getTime() < startOfDay(prev.start).getTime() ? end : prev.start,
+      end,
+    }));
   }, []);
 
   /* ---------------- PROTOTYPE CARD DATA ---------------- */
@@ -467,67 +462,26 @@ export default function AnalyticsScreen() {
             subtitle={t("dashboard.analytics.subtitle")}
           />
 
-          {/* KEEP: Overall generate-report card (dashboard header + border) */}
-          <View style={styles.rangeCard}>
-            <View style={styles.rangeHeader}>
-              <Ionicons name="calendar-outline" size={24} color={colors.headerContent} />
-              <AppText variant="body" style={styles.rangeTitle}>Overall Report Date Range</AppText>
-            </View>
-            <View style={styles.rangeBody}>
-            <View style={styles.rangeRow}>
-              <TextInput
-                style={[styles.dateInput, { color: colors.text, borderColor: colors.cardBorder, backgroundColor: colors.surface }]}
-                value={fromDate}
-                onChangeText={handleFromDateChange}
-                placeholder="From (YYYY-MM-DD)"
-                placeholderTextColor={colors.textSecondary}
-              />
-              <TextInput
-                style={[styles.dateInput, { color: colors.text, borderColor: colors.cardBorder, backgroundColor: colors.surface }]}
-                value={toDate}
-                onChangeText={handleToDateChange}
-                placeholder="To (YYYY-MM-DD)"
-                placeholderTextColor={colors.textSecondary}
-              />
-            </View>
-            <View style={styles.rangeActions}>
-              <Pressable
-                onPress={() => void generateReport("CSV", "all")}
-                style={({ pressed }) => [styles.exportButton, styles.exportButtonCsv, pressed && styles.pressed, exportingReport !== null && styles.disabled]}
-                disabled={exportingReport !== null}
-                accessibilityRole="button"
-                accessibilityLabel="Export all CSV"
-              >
-                <Ionicons name="download-outline" size={16} color={colors.onPrimary} />
-                <AppText variant="caption" style={[styles.exportButtonText, { color: colors.onPrimary }]}>
-                  {exportingReport === "CSV" && exportingScope === "all" ? "Preparing..." : "Export All (CSV)"}
-                </AppText>
-              </Pressable>
-              <Pressable
-                onPress={() => void generateReport("PDF", "all")}
-                style={({ pressed }) => [styles.exportButton, styles.exportButtonPdf, pressed && styles.pressed, exportingReport !== null && styles.disabled]}
-                disabled={exportingReport !== null}
-                accessibilityRole="button"
-                accessibilityLabel="Export all PDF"
-              >
-                <Ionicons name="document-outline" size={16} color={colors.primary} />
-                <AppText variant="caption" style={[styles.exportButtonText, { color: colors.primary }]}>
-                  {exportingReport === "PDF" && exportingScope === "all" ? "Preparing..." : "Print All (PDF)"}
-                </AppText>
-              </Pressable>
-            </View>
-            {exportStatus ? (
-              <View style={[styles.statusRow, exportStatus.kind === "error" ? styles.statusError : exportStatus.kind === "success" ? styles.statusSuccess : styles.statusInfo]}>
-                <AppText variant="caption" style={{ color: exportStatus.kind === "error" ? colors.error : exportStatus.kind === "success" ? colors.primary : colors.textSecondary }}>
-                  {exportStatus.message}
-                </AppText>
-              </View>
-            ) : null}
-            </View>
-          </View>
+          {/* Overall report — old Generate Report card + dashboard shell */}
+          <AnalyticsCard
+            frequency={reportFrequency}
+            onFrequencyChange={setReportFrequency}
+            range={reportRange}
+            onFromDateChange={handleFromDateChange}
+            onToDateChange={handleToDateChange}
+            generateReport={generateReport}
+            exporting={exportingReport !== null}
+            exportingType={exportingReport}
+            exportingScope={exportingScope}
+            status={exportStatus}
+            exportResult={exportResult}
+            exportSheetVisible={exportSheetVisible}
+            onOpenExportedReport={() => void openExportedReport()}
+            onDismissExportResult={() => setExportSheetVisible(false)}
+          />
 
           {/* 1. SOLAR YIELD (PV ENERGY) */}
-          <AnalyticsPrototypeCard icon="sunny-outline" title="Solar Yield (PV Energy)" rangeLabel={views.solar.frequency}>
+          <AnalyticsPrototypeCard icon="sunny-outline" title="Solar Yield (PV Energy)">
             <SegmentedRange cardKey="solar" value={views.solar.frequency} onChange={(n) => updateViewFrequency("solar", n)} />
             <View style={styles.metricGrid3}>
               <MetricTile label="Solar Yield" value={solarMetrics.collected} />
@@ -545,7 +499,7 @@ export default function AnalyticsScreen() {
           </AnalyticsPrototypeCard>
 
           {/* 2. LOAD CONSUMPTION */}
-          <AnalyticsPrototypeCard icon="bulb-outline" title="Load Consumption" rangeLabel={views.load.frequency}>
+          <AnalyticsPrototypeCard icon="bulb-outline" title="Load Consumption">
             <SegmentedRange cardKey="load" value={views.load.frequency} onChange={(n) => updateViewFrequency("load", n)} />
             <View style={styles.metricGrid3}>
               <MetricTile label="Consumed" value={loadMetrics.consumed} />
@@ -563,7 +517,7 @@ export default function AnalyticsScreen() {
           </AnalyticsPrototypeCard>
 
           {/* 3. BATTERY ACTIVITY (SOC STATES) */}
-          <AnalyticsPrototypeCard icon="battery-half-outline" title="Battery Activity (SoC States)" rangeLabel={views.activity.frequency}>
+          <AnalyticsPrototypeCard icon="battery-half-outline" title="Battery Activity (SoC States)">
             <SegmentedRange cardKey="battery" value={views.activity.frequency} onChange={(n) => updateViewFrequency("activity", n)} />
             <View style={styles.metricGrid4}>
               <MetricTile label="Charging" value={activityMetrics.charging} />
@@ -577,13 +531,6 @@ export default function AnalyticsScreen() {
           <Copyright />
         </ScrollVisibilityProvider>
       </PullRefreshScroll>
-
-      <ReportSavedModal
-        visible={exportSheetVisible}
-        result={exportResult}
-        onOpen={() => void openExportedReport()}
-        onClose={() => setExportSheetVisible(false)}
-      />
     </ScreenContainer2>
   );
 }
@@ -611,42 +558,6 @@ const getStyles = (colors: AppColors) =>
       paddingTop: DashboardMedium.dashboard.sectionSpacing,
       paddingBottom: 24,
     },
-    // KEEP: Overall generate-report card (dashboard header + border)
-    rangeCard: {
-      width: "100%",
-      backgroundColor: colors.glass.white,
-      borderWidth: 3,
-      borderColor: colors.cardBorder,
-      borderRadius: 15,
-      overflow: "hidden",
-      marginBottom: 18,
-    },
-    rangeHeader: {
-      width: "100%",
-      backgroundColor: colors.headerBackground,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "flex-start",
-      gap: 8,
-      paddingHorizontal: 14,
-      paddingVertical: 9,
-    },
-    rangeTitle: { color: colors.headerContent, fontWeight: "600", fontSize: 16, flexShrink: 1 },
-    rangeBody: { padding: 16 },
-    rangeRow: { flexDirection: "row", gap: 10, marginBottom: 12 },
-    dateInput: { flex: 1, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
-    rangeActions: { flexDirection: "row", gap: 8 },
-    exportButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: 2, borderRadius: 12, minHeight: Control.button, paddingHorizontal: 10 },
-    exportButtonCsv: { backgroundColor: colors.primary, borderColor: colors.primary },
-    exportButtonPdf: { backgroundColor: colors.surface, borderColor: colors.primary },
-    exportButtonText: { fontWeight: "700" },
-    statusRow: { marginTop: 10, borderRadius: 10, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8 },
-    statusInfo: { backgroundColor: colors.selectedWash, borderColor: colors.border },
-    statusSuccess: { backgroundColor: colors.selectedWash, borderColor: colors.primary },
-    statusError: { backgroundColor: colors.selectedWash, borderColor: colors.error },
-    pressed: { opacity: 0.72 },
-    disabled: { opacity: 0.55 },
-
     metricGrid3: { flexDirection: "row", gap: 8 },
     metricGrid4: { flexDirection: "row", gap: 4 },
   });
