@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -6,27 +7,31 @@ import { Card } from "@/constants/sizing";
 import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 
 // ============================================================
-// ANALYTICS CARD (dashboard-sized, no green header, no thick border)
+// ANALYTICS CARD (dashboard `AnalyticsChartCard` shell + header)
 //
-// Shell matches dashboard cards (ScreenHeaderCard + WeatherCard):
-//   width 100%, colors.surface / colors.glass.white,
-//   borderWidth 2, borderRadius 16, colors.dashboard.cardBorder,
-//   padding Card.padding (16), gap, marginBottom Card.gap,
-//   NO separate green header bar / no borderWidth 3.
-// Title is a normal (non-green) heading inside; content = graph only.
+// Header = dashboard card header:
+//   width 100%, colors.headerBackground, paddingH14 / V9,
+//   flexDirection row, alignItems center, justifyContent flex-start,
+//   <Ionicons size=30 color=colors.headerContent>, title 16/600, range text-[10px]
+// Card = dashboard sizing:
+//   colors.glass.white, borderWidth 3, borderRadius 15,
+//   colors.cardBorder, overflow hidden, marginBottom 18, body pad16
+// No emoji; icons are Ionicons like dashboard cards.
 // ============================================================
 
 export type AnalyticsPrototypeCardProps = {
-  /** Non-green card title, e.g. "Solar Yield (PV Energy)". */
   title: string;
-  /** Optional leading emoji kept (☀️ / 💡 / 🔋); not on a green bar. */
-  emoji?: string;
+  /** Ionicons name (dashboard-style), NOT emoji. */
+  icon: keyof typeof Ionicons.glyphMap;
+  /** Current range badge (Daily / Weekly / Monthly / Yearly). */
+  rangeLabel?: string;
   children: React.ReactNode;
 };
 
 export default function AnalyticsPrototypeCard({
   title,
-  emoji,
+  icon,
+  rangeLabel,
   children,
 }: AnalyticsPrototypeCardProps) {
   const colors = useAppColors();
@@ -34,11 +39,18 @@ export default function AnalyticsPrototypeCard({
 
   return (
     <View style={styles.card}>
-      <View style={styles.titleRow}>
-        {emoji ? <AppText style={styles.emoji}>{emoji}</AppText> : null}
-        <AppText variant="body" style={styles.title} numberOfLines={1}>
-          {title}
-        </AppText>
+      <View style={styles.headerPanel}>
+        <View style={styles.headerLeft}>
+          <Ionicons name={icon} size={30} color={colors.headerContent} />
+          <AppText variant="heading" style={styles.headerTitle} numberOfLines={1}>
+            {title}
+          </AppText>
+        </View>
+        {rangeLabel ? (
+          <AppText variant="caption" style={styles.rangeBadge} numberOfLines={1}>
+            {rangeLabel}
+          </AppText>
+        ) : null}
       </View>
       <View style={styles.body}>{children}</View>
     </View>
@@ -49,16 +61,25 @@ const getStyles = (colors: AppColors) =>
   StyleSheet.create({
     card: {
       width: "100%",
-      backgroundColor: colors.surface,
-      borderWidth: 2,
-      borderColor: colors.dashboard.cardBorder,
-      borderRadius: 16,
-      padding: Card.padding,
-      gap: 10,
-      marginBottom: Card.gap,
+      backgroundColor: colors.glass.white,
+      borderWidth: 3,
+      borderColor: colors.cardBorder,
+      borderRadius: 15,
+      overflow: "hidden",
+      marginBottom: 18,
     },
-    titleRow: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 },
-    emoji: { fontSize: 18 },
-    title: { color: colors.text, fontWeight: "700", flexShrink: 1 },
-    body: { gap: 10 },
+    headerPanel: {
+      width: "100%",
+      backgroundColor: colors.headerBackground,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+    },
+    headerLeft: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", flexShrink: 1, minWidth: 0 },
+    headerTitle: { color: colors.headerContent, fontSize: 16, fontWeight: "600", marginLeft: 8, flexShrink: 1 },
+    rangeBadge: { color: colors.headerContent, fontSize: 10, opacity: 0.9, flexShrink: 0 },
+    body: { padding: Card.padding, gap: 10 },
   });
