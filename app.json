@@ -11,7 +11,9 @@
       "policy": "fingerprint"
     },
     "updates": {
-      "url": "https://u.expo.dev/ba375929-16f4-4a21-b339-8b43e93ecfd2"
+      "url": "https://u.expo.dev/ba375929-16f4-4a21-b339-8b43e93ecfd2",
+      "fallbackToCacheTimeout": 3000,
+      "checkAutomatically": "ON_LOAD"
     },
     "ios": {
       "icon": "./assets/images/adlawatt-icon.png",
