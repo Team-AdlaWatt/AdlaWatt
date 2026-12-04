@@ -401,6 +401,8 @@ const navBarDimensions = {
   logoHorizontalGap: 8,
   // Vertical breathing room inside the fixed app bar.
   logoVerticalPad: 4,
+  // Zoom-out (dp reduction in height; aspect preserved).
+  logoZoomOut: 5,
   // Reserved space on the right (notification target + gap).
   logoReservedRight: 48 + 8,
 };
@@ -408,7 +410,10 @@ function logoSize(screenWidth: number): { width: number; height: number } {
   const appBar = Bar.appBar;
   // Fixed app bar preserved; vertical centering handled by container alignItems.
   let height =
-    appBar - navBarDimensions.accentHeight - 2 * navBarDimensions.logoVerticalPad;
+    appBar -
+    navBarDimensions.accentHeight -
+    2 * navBarDimensions.logoVerticalPad -
+    navBarDimensions.logoZoomOut;
   // Desired width at that height for a wide aspect logo...
   let width = height * LOGO_ASPECT;
   // ...clamped to available horizontal space (never overflow on small screens).
