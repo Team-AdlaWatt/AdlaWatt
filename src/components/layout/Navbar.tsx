@@ -394,8 +394,8 @@ export default function NavBar({
 const navBarDimensions = {
   notificationDotSize: 8,
   accentHeight: 3,
-  logoWidth: 36,
-  logoHeight: 32,
+  logoWidth: 48,
+  logoHeight: 44,
 };
 const getNavBarStyles = (colors: AppColors) =>
   StyleSheet.create({
