@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import React, { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -5,7 +6,6 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 
@@ -50,7 +50,7 @@ export default function UnpluggedPopupModal({
       <View style={styles.backdrop}>
         <View style={styles.container}>
           <View style={styles.iconWrap}>
-            <Text style={styles.icon}>🔌</Text>
+            <Ionicons name="power-outline" size={30} color={colors.primary} />
           </View>
           <AppText style={styles.title}>
             {t("dashboard.unpluggedModal.title", {

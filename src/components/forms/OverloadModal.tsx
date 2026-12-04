@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import React, { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -103,7 +104,7 @@ export default function OverloadModal({
                 })}
               </AppText>
               <AppText style={styles.title}>
-                🚨 {t("dashboard.overloadModal.title", { defaultValue: "Please Unplug Immediately!" })}
+                {t("dashboard.overloadModal.title", { defaultValue: "Please Unplug Immediately!" })}
               </AppText>
             </View>
             <View style={styles.wattsBadge}>
@@ -125,18 +126,18 @@ export default function OverloadModal({
               <AppText style={styles.consequenceItem}>
                 {consequence1 ??
                   t("dashboard.overloadModal.consequence1", {
-                    defaultValue: "⏱️ Battery hits 20% cutoff in minutes!",
+                    defaultValue: "Battery hits 20% cutoff in minutes!",
                   })}
               </AppText>
               <AppText style={styles.consequenceItem}>
                 {consequence2 ??
                   t("dashboard.overloadModal.consequence2", {
-                    defaultValue: "⚡ High discharge current stresses battery cells & inverter.",
+                    defaultValue: "High discharge current stresses battery cells & inverter.",
                   })}
               </AppText>
               <AppText style={styles.consequenceItem}>
                 {t("dashboard.overloadModal.consequence3", {
-                  defaultValue: "🌧️ Rainy forecast ahead — you will lose lights & Wi-Fi tonight!",
+                  defaultValue: "Rainy forecast ahead — you will lose lights & Wi-Fi tonight!",
                 })}
               </AppText>
             </View>
@@ -152,7 +153,7 @@ export default function OverloadModal({
                 })}
               >
                 <AppText style={styles.unplugText}>
-                  ✓ {t("dashboard.overloadModal.unplug", { defaultValue: "I Unplugged It (Verify Load Dropped)" })}
+                  <Ionicons name="checkmark-outline" size={14} color="#FFFFFF" /> {t("dashboard.overloadModal.unplug", { defaultValue: "I Unplugged It (Verify Load Dropped)" })}
                 </AppText>
               </Pressable>
               <Pressable
@@ -164,7 +165,7 @@ export default function OverloadModal({
                 })}
               >
                 <AppText style={styles.cutoffText}>
-                  ⚡ {t("dashboard.overloadModal.cutoff", { defaultValue: "Trigger Smart Relay Auto-Cutoff" })}
+                  <Ionicons name="flash-outline" size={14} color={RED} /> {t("dashboard.overloadModal.cutoff", { defaultValue: "Trigger Smart Relay Auto-Cutoff" })}
                 </AppText>
               </Pressable>
             </View>
@@ -206,7 +207,7 @@ const createStyles = (_colors: AppColors) =>
     headerText: { flex: 1, minWidth: 0 },
     headerEyebrow: {
       color: "rgba(255,255,255,0.9)",
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: "800",
       textTransform: "uppercase",
       letterSpacing: 0.4,
@@ -228,7 +229,7 @@ const createStyles = (_colors: AppColors) =>
       padding: 12,
       gap: 6,
     },
-    consequencesTitle: { color: CONSEQ_TEXT, fontSize: 11, fontWeight: "800", textTransform: "uppercase" },
+    consequencesTitle: { color: CONSEQ_TEXT, fontSize: 12, fontWeight: "800", textTransform: "uppercase" },
     consequenceItem: { color: CONSEQ_TEXT, fontSize: 12, lineHeight: 17 },
 
     actions: { gap: 8, paddingTop: 4 },

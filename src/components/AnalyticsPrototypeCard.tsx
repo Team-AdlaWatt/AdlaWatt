@@ -80,6 +80,6 @@ const getStyles = (colors: AppColors) =>
     },
     headerLeft: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", flexShrink: 1, minWidth: 0 },
     headerTitle: { color: colors.headerContent, fontSize: 16, fontWeight: "600", marginLeft: 8, flexShrink: 1 },
-    rangeBadge: { color: colors.headerContent, fontSize: 10, opacity: 0.9, flexShrink: 0 },
+    rangeBadge: { color: colors.headerContent, fontSize: 12, opacity: 0.9, flexShrink: 0 },
     body: { padding: Card.padding, gap: 10 },
   });

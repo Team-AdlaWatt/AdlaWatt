@@ -113,7 +113,7 @@ export default function ScaledAreaChart({
               x={PAD_L - 5}
               y={g.y + 3}
               textAnchor="end"
-              fontSize={9}
+              fontSize={12}
               fontWeight="600"
               fill={TICK}
             >
@@ -141,7 +141,7 @@ export default function ScaledAreaChart({
 
         {/* x labels */}
         {model.xLabels.map((x) => (
-          <SvgText key={x.key} x={x.x} y={SVG_H - 7} textAnchor="middle" fontSize={9} fontWeight="600" fill={TICK}>
+          <SvgText key={x.key} x={x.x} y={SVG_H - 7} textAnchor="middle" fontSize={12} fontWeight="600" fill={TICK}>
             {x.label}
           </SvgText>
         ))}
@@ -174,5 +174,5 @@ const styles = StyleSheet.create({
   },
   legend: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 2 },
   swatch: { width: 10, height: 10, borderRadius: 2 },
-  legendText: { fontSize: 10, fontWeight: "600" },
+  legendText: { fontSize: 12, fontWeight: "600" },
 });

@@ -34,6 +34,7 @@ import { useLoadDetection } from "@/hooks/useLoadDetection";
 import { BATTERY_RESERVE_WH, LOAD_BASELINE_W } from "@/constants/battery";
 import { CATALOG_IMAGES } from "@/constants/electronicsCatalog";
 import { useScreenPadding } from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import { useMonitoringContext } from "@/context/MonitoringContext";
 import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
@@ -433,9 +434,9 @@ export default function ElectronicsScreen() {
     soc != null ? ` at ${Math.round(soc)}% SoC` : ""
   })!`;
   const consequence1 = flowMetrics.cutoff
-    ? "🛑 Battery is ALREADY at 20% cutoff — cannot be used!"
-    : `⏱️ Battery will hit 20% cutoff in just ${minsLeft} minutes!`;
-  const consequence2 = `⚡ Drawing ${ampsFromBattery} A from battery bank — heats cells & inverter!`;
+    ? "Battery is ALREADY at 20% cutoff — cannot be used!"
+    : `Battery will hit 20% cutoff in just ${minsLeft} minutes!`;
+  const consequence2 = `Drawing ${ampsFromBattery} A from battery bank — heats cells & inverter!`;
 
   useEffect(() => {
     if (overloadVisible) {
@@ -531,7 +532,7 @@ export default function ElectronicsScreen() {
           ]}
         >
           <View style={styles.recHeader}>
-            <AppText style={styles.recTitle}>★ What Can I Run Now?</AppText>
+            <View style={styles.recTitleRow}><Ionicons name="star-outline" size={14} color="#FFFFFF" /><AppText style={styles.recTitle}>What Can I Run Now?</AppText></View>
             <View style={styles.recBadge}>
               <AppText style={[styles.recBadgeText, { color: flowMetrics.cutoff ? "#991B1B" : "#0B7A4B" }]}>
                 {!isOnline ? "Offline" : flowMetrics.cutoff ? "20% Cutoff" : `Cap: ${flowMetrics.safeMaxW} W`}
@@ -549,7 +550,7 @@ export default function ElectronicsScreen() {
             <View style={styles.safePicksRow}>
               {safePicks.map((p) => (
                 <View key={p.id} style={styles.safePickChip}>
-                  <AppText style={styles.safePickText}>✅ {p.name} ({p.watts}W)</AppText>
+                  <View style={styles.safePickInner}><Ionicons name="checkmark-circle-outline" size={12} color="#0B7A4B" /><AppText style={styles.safePickText}>{p.name} ({p.watts}W)</AppText></View>
                 </View>
               ))}
             </View>
@@ -560,7 +561,7 @@ export default function ElectronicsScreen() {
         <View style={styles.pluggedCard}>
           <View style={styles.pluggedHeaderRow}>
             <View style={{ flex: 1 }}>
-              <AppText style={styles.sectionTitle}>🔌 Currently Plugged In ({selectedElectronics.length})</AppText>
+              <View style={styles.sectionTitleRow}><Ionicons name="power-outline" size={14} color={colors.text} /><AppText style={styles.sectionTitle}>Currently Plugged In ({selectedElectronics.length})</AppText></View>
               <AppText style={styles.sectionSub}>
                 {isOnline && !flowMetrics.cutoff && totalLoadW > 0
                   ? `Remaining Runtime Together: ${sharedHours}`
@@ -606,9 +607,11 @@ export default function ElectronicsScreen() {
                         <AppText style={[styles.statusBadgeText, { color: meta.text }]}>{meta.label}</AppText>
                       </View>
                     </View>
-                    <AppText style={styles.pluggedWatts}>
-                      {item.watts} W • ⏱️ {sharedHours} left together
-                    </AppText>
+                    <View style={styles.pluggedWattsRow}>
+                      <AppText style={styles.pluggedWatts}>{item.watts} W</AppText>
+                      <Ionicons name="time-outline" size={12} color="#0B7A4B" />
+                      <AppText style={styles.pluggedWatts}>{sharedHours} left together</AppText>
+                    </View>
                     <AppText style={styles.pluggedMeta}>(or {soloHours} alone) • {item.area || "—"}</AppText>
                   </View>
                   <Pressable
@@ -766,23 +769,26 @@ export default function ElectronicsScreen() {
 const getStyles = (colors: AppColors) =>
   StyleSheet.create({
     scrollView: { flex: 1, backgroundColor: colors.background },
-    content: { paddingTop: 16, paddingBottom: 24, gap: 14 },
+    content: { paddingTop: DashboardMedium.dashboard.sectionSpacing, paddingBottom: 24, gap: DashboardMedium.dashboard.sectionSpacing },
     recCard: { borderRadius: 16, padding: 14, gap: 8 },
     recHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-    recTitle: { color: "#FFFFFF", fontSize: 12, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.3 },
+    recTitle: { color: "#FFFFFF", fontSize: 12, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.3, flexShrink: 1 },
+    recTitleRow: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 },
     recBadge: { backgroundColor: "#FAF8F0", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-    recBadgeText: { fontSize: 11, fontWeight: "800" },
+    recBadgeText: { fontSize: 12, fontWeight: "800" },
     recBody: { color: "rgba(255,255,255,0.95)", fontSize: 12, lineHeight: 18 },
     safePicksRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, paddingTop: 2 },
     safePickChip: { backgroundColor: "#FAF8F0", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-    safePickText: { color: "#0B7A4B", fontSize: 11, fontWeight: "800" },
+    safePickInner: { flexDirection: "row", alignItems: "center", gap: 4 },
+    safePickText: { color: "#0B7A4B", fontSize: 12, fontWeight: "800" },
 
     pluggedCard: { backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: "#0B7A4B", borderRadius: 16, padding: 14, gap: 10 },
     pluggedHeaderRow: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
-    sectionTitle: { color: colors.text, fontSize: 13, fontWeight: "800" },
-    sectionSub: { color: colors.textSecondary, fontSize: 11, marginTop: 2 },
+    sectionTitle: { color: colors.text, fontSize: 13, fontWeight: "800", flexShrink: 1 },
+    sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 },
+    sectionSub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
     autoDetectBadge: { backgroundColor: "#E6F4EA", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, alignSelf: "flex-start" },
-    autoDetectText: { color: "#0B7A4B", fontSize: 10, fontWeight: "800" },
+    autoDetectText: { color: "#0B7A4B", fontSize: 12, fontWeight: "800" },
     emptyPlugged: { backgroundColor: "#FAF8F0", borderRadius: 12, padding: 12 },
     emptyPluggedText: { color: colors.textSecondary, fontSize: 12, textAlign: "center" },
     pluggedItem: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#FAF8F0", borderWidth: 1, borderColor: "#D5CCA8", borderRadius: 12, padding: 10 },
@@ -791,23 +797,24 @@ const getStyles = (colors: AppColors) =>
     pluggedItemTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 },
     pluggedName: { color: colors.text, fontSize: 12, fontWeight: "800", flex: 1 },
     statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-    statusBadgeText: { fontSize: 10, fontWeight: "800" },
-    pluggedWatts: { color: "#0B7A4B", fontSize: 11, fontWeight: "700", marginTop: 2 },
-    pluggedMeta: { color: colors.textSecondary, fontSize: 10, marginTop: 1 },
+    statusBadgeText: { fontSize: 12, fontWeight: "800" },
+    pluggedWatts: { color: "#0B7A4B", fontSize: 12, fontWeight: "700" },
+    pluggedWattsRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+    pluggedMeta: { color: colors.textSecondary, fontSize: 12, marginTop: 1 },
     unplugBtn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: "#E5484D", backgroundColor: "#FFFFFF", minHeight: 36, justifyContent: "center" },
-    unplugBtnText: { color: "#E5484D", fontSize: 11, fontWeight: "800" },
+    unplugBtnText: { color: "#E5484D", fontSize: 12, fontWeight: "800" },
 
     guideSection: { gap: 8 },
     filterRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     filterChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
     filterChipActive: { backgroundColor: "#0B7A4B", borderColor: "#0B7A4B" },
     filterChipInactive: { backgroundColor: "#FFFFFF", borderColor: "#0B7A4B" },
-    filterChipText: { fontSize: 11, fontWeight: "800" },
+    filterChipText: { fontSize: 12, fontWeight: "800" },
     filterChipTextActive: { color: "#FFFFFF" },
     filterChipTextInactive: { color: colors.text },
     guideItem: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#FFFFFF", borderWidth: 2, borderRadius: 16, padding: 10 },
     guideImg: { width: 44, height: 44, borderRadius: 12 },
-    guideMeta: { color: colors.textSecondary, fontSize: 11, marginTop: 2 },
+    guideMeta: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
 
     // Mandatory pending queue banner (prototype parity)
     pendingBanner: {
@@ -830,7 +837,7 @@ const getStyles = (colors: AppColors) =>
     pendingLeft: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1, minWidth: 0 },
     pendingDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#DC2626" },
     pendingTitle: { color: "#92400E", fontSize: 12, fontWeight: "800" },
-    pendingSub: { color: "#92400E", fontSize: 11, fontWeight: "600", opacity: 0.95 },
+    pendingSub: { color: "#92400E", fontSize: 12, fontWeight: "600", opacity: 0.95 },
     pendingBtn: { backgroundColor: "#D97706", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-    pendingBtnText: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
+    pendingBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
   });

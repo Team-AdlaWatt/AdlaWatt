@@ -33,6 +33,7 @@ import AppText from "@/components/ui/AppText";
 import Copyright from "@/components/ui/Copyright";
 import ReportSavedModal, { type SavedReport } from "@/components/ui/ReportSavedModal";
 import { Control, useScreenPadding } from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useScrollToTopController } from "@/hooks/useScrollToTopController";
@@ -598,25 +599,17 @@ function MetricTile({ label, value }: { label: string; value: string }) {
 
 const metricTileStyles = StyleSheet.create({
   tile: { flex: 1, minWidth: 0, alignItems: "center" },
-  label: { fontSize: 10, color: "#636E66" },
+  label: { fontSize: 12, color: "#636E66" },
   value: { fontSize: 12, fontWeight: "800", color: "#1B241E", marginTop: 2, fontVariant: ["tabular-nums"] },
 });
-
-const analyticsDimensions = {
-  horizontalPadding: 16,
-  sectionSpacing: 18,
-  headerRadius: 16,
-  headerBorderWidth: 3,
-  contentBottomPadding: 24,
-};
 
 const getStyles = (colors: AppColors) =>
   StyleSheet.create({
     scrollView: { flex: 1, backgroundColor: colors.background },
     content: {
-      paddingHorizontal: analyticsDimensions.horizontalPadding,
-      paddingTop: analyticsDimensions.sectionSpacing,
-      paddingBottom: analyticsDimensions.contentBottomPadding,
+      paddingHorizontal: DashboardMedium.dashboard.horizontalPadding,
+      paddingTop: DashboardMedium.dashboard.sectionSpacing,
+      paddingBottom: 24,
     },
     // KEEP: Overall generate-report card (dashboard header + border)
     rangeCard: {

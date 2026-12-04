@@ -106,7 +106,7 @@ export default function BatteryActivityDonut({ slices }: { slices: BatteryActivi
         <SvgText x={50} y={49} textAnchor="middle" fontSize={12} fontWeight="800" fill="#1B241E">
           {model.total}
         </SvgText>
-        <SvgText x={50} y={60} textAnchor="middle" fontSize={8} fill={LABEL}>
+        <SvgText x={50} y={60} textAnchor="middle" fontSize={12} fill={LABEL}>
           samples
         </SvgText>
       </Svg>
@@ -143,6 +143,6 @@ const styles = StyleSheet.create({
   },
   legend: { gap: 4 },
   legendRow: { flexDirection: "row", alignItems: "center" },
-  swatch: { width: 10, height: 10, borderRadius: 2, marginRight: 6 },
-  legendText: { fontSize: 11, color: "#1B241E" },
+  swatch: { width: 12, height: 12, borderRadius: 2, marginRight: 6 },
+  legendText: { fontSize: 12, color: "#1B241E" },
 });

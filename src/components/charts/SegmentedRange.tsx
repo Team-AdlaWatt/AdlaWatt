@@ -74,5 +74,5 @@ const createStyles = () =>
     segment: { paddingVertical: 6, borderRadius: 8, alignItems: "center", justifyContent: "center" },
     active: { backgroundColor: ACTIVE },
     pressed: { opacity: 0.85 },
-    label: { fontSize: 11, fontWeight: "800" },
+    label: { fontSize: 12, fontWeight: "800" },
   });
