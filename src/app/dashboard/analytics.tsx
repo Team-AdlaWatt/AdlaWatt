@@ -20,29 +20,23 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import AnalyticsChartCard, {
-  type AnalyticsChartCardProps,
-} from "@/components/AnalyticsChartCard";
-import BatteryActivityChart from "@/components/charts/BatteryActivityChart";
-import LoadEnergyChart from "@/components/charts/LoadEnergyChart";
-import SolarEnergyChart from "@/components/charts/SolarEnergyChart";
-import LazyMount, {
-  ScrollVisibilityProvider,
-  createScrollVisibility,
-} from "@/components/LazyMount";
+import AnalyticsPrototypeCard from "@/components/AnalyticsPrototypeCard";
+import BatteryActivityDonut from "@/components/charts/BatteryActivityDonut";
+import ScaledAreaChart from "@/components/charts/ScaledAreaChart";
+import SegmentedRange from "@/components/charts/SegmentedRange";
+import { ScrollVisibilityProvider, createScrollVisibility } from "@/components/LazyMount";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
 import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
 import AppText from "@/components/ui/AppText";
 import Copyright from "@/components/ui/Copyright";
-import ReportSavedModal, {
-  type SavedReport,
-} from "@/components/ui/ReportSavedModal";
+import ReportSavedModal, { type SavedReport } from "@/components/ui/ReportSavedModal";
 import { Control, useScreenPadding } from "@/constants/sizing";
 import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useScrollToTopController } from "@/hooks/useScrollToTopController";
+import { niceCeil } from "@/services/chartMath";
 import {
   buildAnalyticsCardData,
   downloadCsvOnWeb,
@@ -82,10 +76,7 @@ type AnalyticsView = {
 
 type AnalyticsViews = Record<AnalyticsViewKey, AnalyticsView>;
 
-function createFrequencyRange(
-  frequency: ChartFrequency,
-  anchor: Date,
-): AnalyticsRange {
+function createFrequencyRange(frequency: ChartFrequency, anchor: Date): AnalyticsRange {
   const end = new Date(anchor);
   const start = new Date(anchor);
 
@@ -113,139 +104,13 @@ const QUICK_NAV_SCROLL_BOTTOM_MS = 650;
 const QUICK_NAV_CATCH_UP_MS = 420;
 const QUICK_NAV_BOTTOM_PIN_MS = 900;
 
-function LazyCard(props: AnalyticsChartCardProps) {
-  return (
-    <LazyMount estimatedHeight={320} style={{ marginBottom: 18 }}>
-      <AnalyticsChartCard {...props} />
-    </LazyMount>
-  );
-}
-
-function MetricTile({
-  label,
-  value,
-  colors,
-}: {
-  label: string;
-  value: string;
-  colors: AppColors;
-}) {
-  return (
-    <View
-      style={{
-        flex: 1,
-        minWidth: 90,
-        backgroundColor: colors.glass.white,
-        borderWidth: 1.5,
-        borderColor: colors.cardBorder,
-        borderRadius: 12,
-        paddingHorizontal: 10,
-        paddingVertical: 10,
-      }}
-    >
-      <AppText
-        variant="caption"
-        style={{ color: colors.textSecondary, fontSize: 11 }}
-        numberOfLines={1}
-      >
-        {label}
-      </AppText>
-      <AppText
-        variant="body"
-        style={{ color: colors.text, fontWeight: "700", marginTop: 2 }}
-        numberOfLines={1}
-      >
-        {value}
-      </AppText>
-    </View>
-  );
-}
-
-function DataTable({
-  headers,
-  rows,
-  colors,
-}: {
-  headers: string[];
-  rows: (string | number)[][];
-  colors: AppColors;
-}) {
-  return (
-    <View
-      style={{
-        marginTop: 12,
-        borderWidth: 1,
-        borderColor: colors.cardBorder,
-        borderRadius: 12,
-        overflow: "hidden",
-      }}
-    >
-      <View
-        style={{
-          flexDirection: "row",
-          backgroundColor: colors.selectedWash,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.cardBorder,
-        }}
-      >
-        {headers.map((h, i) => (
-          <View
-            key={`${h}-${i}`}
-            style={{
-              flex: 1,
-              paddingHorizontal: 8,
-              paddingVertical: 8,
-            }}
-          >
-            <AppText
-              variant="caption"
-              style={{ color: colors.text, fontWeight: "700", fontSize: 11 }}
-              numberOfLines={1}
-            >
-              {h}
-            </AppText>
-          </View>
-        ))}
-      </View>
-      {rows.length === 0 ? (
-        <View style={{ paddingHorizontal: 10, paddingVertical: 12 }}>
-          <AppText
-            variant="caption"
-            style={{ color: colors.textSecondary }}
-          >
-            No data available for the selected range.
-          </AppText>
-        </View>
-      ) : (
-        rows.slice(0, 8).map((row, ri) => (
-          <View
-            key={`row-${ri}`}
-            style={{
-              flexDirection: "row",
-              borderBottomWidth: ri < Math.min(rows.length, 8) - 1 ? 1 : 0,
-              borderBottomColor: colors.cardBorder,
-            }}
-          >
-            {row.map((cell, ci) => (
-              <View
-                key={`cell-${ri}-${ci}`}
-                style={{ flex: 1, paddingHorizontal: 8, paddingVertical: 7 }}
-              >
-                <AppText
-                  variant="caption"
-                  style={{ color: colors.textSecondary, fontSize: 11 }}
-                  numberOfLines={1}
-                >
-                  {String(cell)}
-                </AppText>
-              </View>
-            ))}
-          </View>
-        ))
-      )}
-    </View>
-  );
-}
+// Prototype palette (exact)
+const SOLAR = "#0B7A4B";
+const SOLAR_FILL = "rgba(11, 122, 75, 0.14)";
+const LOAD = "#EA580C";
+const LOAD_FILL = "rgba(234, 88, 12, 0.14)";
+const PDF_GREEN = "#14532D";
+const MUTED = "#636E66";
 
 /* ============================================================
    SCREEN
@@ -280,9 +145,7 @@ export default function AnalyticsScreen() {
   }));
   const [reportFrequency] = useState<ChartFrequency>("Daily");
 
-  const [fetchStartMs, setFetchStartMs] = useState<number>(
-    () => Date.now() - 7 * 24 * 60 * 60 * 1000,
-  );
+  const [fetchStartMs, setFetchStartMs] = useState<number>(() => Date.now() - 7 * 24 * 60 * 60 * 1000);
   const [fetchEndMs, setFetchEndMs] = useState<number>(() => Date.now());
 
   const [exportingReport, setExportingReport] = useState<ReportType | null>(null);
@@ -340,8 +203,7 @@ export default function AnalyticsScreen() {
     };
   }, [scrollOffset]);
 
-  const maxScrollOffset = () =>
-    Math.max(0, contentHeightRef.current - viewportHeightRef.current);
+  const maxScrollOffset = () => Math.max(0, contentHeightRef.current - viewportHeightRef.current);
 
   const scrollToBottom = ({ animated = true }: { animated?: boolean } = {}) => {
     if (!scrollRef.current) return;
@@ -481,10 +343,7 @@ export default function AnalyticsScreen() {
         }
 
         setExportFile(reportFile);
-        setExportResult({
-          filename: reportFile.filename,
-          folderLabel: "Device storage",
-        });
+        setExportResult({ filename: reportFile.filename, folderLabel: "Device storage" });
         setExportSheetVisible(true);
         setExportStatus({ kind: "success", message: `${scopeLabel} ${reportType} report ready.` });
       } catch {
@@ -504,10 +363,7 @@ export default function AnalyticsScreen() {
   const updateViewFrequency = useCallback((key: AnalyticsViewKey, next: ChartFrequency) => {
     setViews((current) => ({
       ...current,
-      [key]: {
-        ...current[key],
-        frequency: next,
-      },
+      [key]: { ...current[key], frequency: next },
     }));
   }, []);
 
@@ -529,69 +385,92 @@ export default function AnalyticsScreen() {
     }
   }, []);
 
+  /* ---------------- PROTOTYPE CARD DATA ---------------- */
+
   const solarMetrics = useMemo(() => {
     const pts = solarData.solar;
     const collected = pts.reduce((s, p) => s + (p.energyWh || 0), 0);
-    const peakGen = pts.reduce((m, p) => Math.max(m, p.peakW || 0), 0);
-    const chargeStart = pts.find((p) => p.chargeStart)?.chargeStart ?? "—";
+    const peakPV = pts.reduce((m, p) => Math.max(m, p.peakW || 0), 0);
+    const peakSun = pts.reduce((m, p) => Math.max(m, p.peakHours || 0), 0);
     return {
       collected: pts.length ? `${formatNumber(collected)} Wh` : "—",
-      peakGen: pts.length ? `${formatNumber(peakGen)} W` : "—",
-      peakTime: pts.length ? chargeStart : "—",
+      peakPV: pts.length ? `${formatNumber(peakPV)} W` : "—",
+      peakSun: pts.length ? `${formatNumber(peakSun)} h` : "—",
     };
+  }, [solarData.solar]);
+
+  const solarChart = useMemo(() => {
+    const pts = solarData.solar;
+    const values = pts.map((p) => p.solarInputW || 0);
+    const labels = pts.map((p) => p.label);
+    const maxScale = niceCeil(Math.max(1, ...values, 1));
+    return { values, labels, maxScale };
   }, [solarData.solar]);
 
   const loadMetrics = useMemo(() => {
     const pts = loadData.load;
     const consumed = pts.reduce((s, p) => s + (p.energyWh || 0), 0);
-    const peakLoad = pts.reduce((m, p) => Math.max(m, p.peakW || 0), 0);
+    const avg = pts.length ? pts.reduce((s, p) => s + (p.avgW || 0), 0) / pts.length : 0;
+    const peak = pts.reduce((m, p) => Math.max(m, p.peakW || 0), 0);
     return {
       consumed: pts.length ? `${formatNumber(consumed)} Wh` : "—",
-      peakLoad: pts.length ? `${formatNumber(peakLoad)} W` : "—",
-      runtime: "—",
+      average: pts.length ? `${formatNumber(avg)} W` : "—",
+      peakLoad: pts.length ? `${formatNumber(peak)} W` : "—",
     };
+  }, [loadData.load]);
+
+  const loadChart = useMemo(() => {
+    const pts = loadData.load;
+    const values = pts.map((p) => p.value || 0);
+    const labels = pts.map((p) => p.label);
+    const maxScale = niceCeil(Math.max(1, ...values, 1));
+    return { values, labels, maxScale };
   }, [loadData.load]);
 
   const activityMetrics = useMemo(() => {
     const slices = activityData.activity;
-    const total = slices.reduce((s, sl) => s + sl.value, 0);
-    const byKey = Object.fromEntries(slices.map((s) => [s.key, s])) as Record<string, { value: number; percent: number }>;
-    const fmt = (k: string) => (total > 0 ? `${byKey[k]?.value ?? 0}` : "—");
+    const total = slices.reduce((s, sl) => s + (Number.isFinite(sl.value) ? sl.value : 0), 0);
+    const pct = (key: string) => {
+      if (total <= 0) return "—";
+      const v = slices.find((s) => s.key === key)?.value ?? 0;
+      return `${Math.round((v / total) * 100)}%`;
+    };
     return {
-      charging: fmt("charging"),
-      discharging: fmt("discharging"),
-      cycle: fmt("cycle"),
-      idle: fmt("idle"),
-      samples: total > 0 ? String(total) : "—",
+      charging: pct("charging"),
+      discharging: pct("discharging"),
+      cycle: pct("cycle"),
+      idle: pct("idle"),
     };
   }, [activityData.activity]);
 
-  const solarRows = useMemo(
-    () =>
-      solarData.solar.map((p) => [
-        p.label,
-        `${formatNumber(p.energyWh)} Wh`,
-        `${formatNumber(p.peakW)} W`,
-        p.chargeStart ?? "—",
-      ]),
-    [solarData.solar],
-  );
+  /* ---------------- EXPORTS (prototype per-card) ---------------- */
 
-  const loadRows = useMemo(
-    () =>
-      loadData.load.map((p) => [
-        p.label,
-        `${formatNumber(p.energyWh)} Wh`,
-        `${formatNumber(p.peakW)} W`,
-        "—",
-      ]),
-    [loadData.load],
-  );
-
-  const activityRows = useMemo(
-    () =>
-      activityData.activity.map((s) => [s.label, String(s.value), `${s.percent}%`]),
-    [activityData.activity],
+  const renderExports = (scope: ReportScope, pdfColor: string, pdfFilled: boolean) => (
+    <View style={styles.exportRow}>
+      <Pressable
+        onPress={() => void generateReport("CSV", scope)}
+        disabled={exportingReport !== null}
+        style={({ pressed }) => [styles.exportBtn, styles.exportCsv, pressed && styles.pressed, exportingReport !== null && styles.disabled]}
+        accessibilityRole="button"
+        accessibilityLabel={`Export ${scope} CSV`}
+      >
+        <AppText style={[styles.exportBtnText, { color: "#FFFFFF" }]}>⬇ Export CSV</AppText>
+      </Pressable>
+      <Pressable
+        onPress={() => void generateReport("PDF", scope)}
+        disabled={exportingReport !== null}
+        style={({ pressed }) => [
+          styles.exportBtn,
+          pdfFilled ? { backgroundColor: pdfColor } : { backgroundColor: "#FFFFFF", borderColor: pdfColor },
+          pressed && styles.pressed,
+          exportingReport !== null && styles.disabled,
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={`Export ${scope} PDF`}
+      >
+        <AppText style={[styles.exportBtnText, { color: pdfFilled ? "#FFFFFF" : pdfColor }]}>📄 Export PDF</AppText>
+      </Pressable>
+    </View>
   );
 
   return (
@@ -619,10 +498,9 @@ export default function AnalyticsScreen() {
             subtitle={t("dashboard.analytics.subtitle")}
           />
 
+          {/* KEEP: Overall generate-report card */}
           <View style={styles.rangeCard}>
-            <AppText variant="body" style={styles.rangeTitle}>
-              Overall Report Date Range
-            </AppText>
+            <AppText variant="body" style={styles.rangeTitle}>📅 Overall Report Date Range</AppText>
             <View style={styles.rangeRow}>
               <TextInput
                 style={[styles.dateInput, { color: colors.text, borderColor: colors.cardBorder, backgroundColor: colors.surface }]}
@@ -649,7 +527,7 @@ export default function AnalyticsScreen() {
               >
                 <Ionicons name="download-outline" size={16} color={colors.onPrimary} />
                 <AppText variant="caption" style={[styles.exportButtonText, { color: colors.onPrimary }]}>
-                  {exportingReport === "CSV" && exportingScope === "all" ? "Preparing..." : "Export CSV"}
+                  {exportingReport === "CSV" && exportingScope === "all" ? "Preparing..." : "⬇ Export All (CSV)"}
                 </AppText>
               </Pressable>
               <Pressable
@@ -661,7 +539,7 @@ export default function AnalyticsScreen() {
               >
                 <Ionicons name="document-outline" size={16} color={colors.primary} />
                 <AppText variant="caption" style={[styles.exportButtonText, { color: colors.primary }]}>
-                  {exportingReport === "PDF" && exportingScope === "all" ? "Preparing..." : "Print PDF"}
+                  {exportingReport === "PDF" && exportingScope === "all" ? "Preparing..." : "🖨️ Print All (PDF)"}
                 </AppText>
               </Pressable>
             </View>
@@ -674,108 +552,68 @@ export default function AnalyticsScreen() {
             ) : null}
           </View>
 
-          <View style={styles.section}>
-            <AppText variant="body" style={styles.sectionTitle}>Solar Yield</AppText>
-            <View style={styles.metricRow}>
-              <MetricTile label="Collected" value={solarMetrics.collected} colors={colors} />
-              <MetricTile label="Peak Gen" value={solarMetrics.peakGen} colors={colors} />
-              <MetricTile label="Charge Start" value={solarMetrics.peakTime} colors={colors} />
+          {/* 1. SOLAR YIELD (PV ENERGY) */}
+          <AnalyticsPrototypeCard
+            emoji="☀️"
+            title="Solar Yield (PV Energy)"
+            rangeLabel={views.solar.frequency}
+          >
+            <SegmentedRange cardKey="solar" value={views.solar.frequency} onChange={(n) => updateViewFrequency("solar", n)} />
+            <View style={styles.metricGrid3}>
+              <MetricTile label="Solar Yield" value={solarMetrics.collected} />
+              <MetricTile label="Peak PV" value={solarMetrics.peakPV} />
+              <MetricTile label="Peak Sun" value={solarMetrics.peakSun} />
             </View>
-            <LazyCard
-              title="Solar Energy"
-              subtitle="Solar generation and collection for the selected range."
-              icon="sunny-outline"
-              frequency={views.solar.frequency}
-              onFrequencyChange={(next) => updateViewFrequency("solar", next)}
-              footer={
-                <View>
-                  <DataTable headers={["Period", "Collected", "Peak Gen", "Charge Start"]} rows={solarRows} colors={colors} />
-                  <View style={styles.scopeRow}>
-                    <Pressable onPress={() => void generateReport("CSV", "solar")} disabled={exportingReport !== null} style={({ pressed }) => [styles.scopeButton, styles.scopeButtonCsv, pressed && styles.pressed, exportingReport !== null && styles.disabled]} accessibilityRole="button" accessibilityLabel="Export solar CSV">
-                      <Ionicons name="download-outline" size={14} color={colors.onPrimary} />
-                      <AppText variant="caption" style={[styles.scopeButtonText, { color: colors.onPrimary }]}>Export CSV</AppText>
-                    </Pressable>
-                    <Pressable onPress={() => void generateReport("PDF", "solar")} disabled={exportingReport !== null} style={({ pressed }) => [styles.scopeButton, styles.scopeButtonPdf, pressed && styles.pressed, exportingReport !== null && styles.disabled]} accessibilityRole="button" accessibilityLabel="Export solar PDF">
-                      <Ionicons name="document-outline" size={14} color={colors.primary} />
-                      <AppText variant="caption" style={[styles.scopeButtonText, { color: colors.primary }]}>Print PDF</AppText>
-                    </Pressable>
-                  </View>
-                </View>
-              }
-            >
-              <SolarEnergyChart points={solarData.solar} />
-            </LazyCard>
-          </View>
+            <ScaledAreaChart
+              values={solarChart.values}
+              labels={solarChart.labels}
+              maxScale={solarChart.maxScale}
+              strokeColor={SOLAR}
+              fillColor={SOLAR_FILL}
+              legendLabel={`Solar PV Output (${views.solar.frequency} • W)`}
+            />
+            {renderExports("solar", PDF_GREEN, true)}
+          </AnalyticsPrototypeCard>
 
-          <View style={styles.section}>
-            <AppText variant="body" style={styles.sectionTitle}>Load Consumption</AppText>
-            <View style={styles.metricRow}>
-              <MetricTile label="Consumed" value={loadMetrics.consumed} colors={colors} />
-              <MetricTile label="Peak Load" value={loadMetrics.peakLoad} colors={colors} />
-              <MetricTile label="Runtime" value={loadMetrics.runtime} colors={colors} />
+          {/* 2. LOAD CONSUMPTION */}
+          <AnalyticsPrototypeCard
+            emoji="💡"
+            title="Load Consumption"
+            rangeLabel={views.load.frequency}
+          >
+            <SegmentedRange cardKey="load" value={views.load.frequency} onChange={(n) => updateViewFrequency("load", n)} />
+            <View style={styles.metricGrid3}>
+              <MetricTile label="Consumed" value={loadMetrics.consumed} />
+              <MetricTile label="Average" value={loadMetrics.average} />
+              <MetricTile label="Peak Load" value={loadMetrics.peakLoad} />
             </View>
-            <LazyCard
-              title="Load Energy"
-              subtitle="Load consumption for the selected range."
-              icon="bulb-outline"
-              frequency={views.load.frequency}
-              onFrequencyChange={(next) => updateViewFrequency("load", next)}
-              footer={
-                <View>
-                  <DataTable headers={["Period", "Consumed", "Peak Load", "Runtime"]} rows={loadRows} colors={colors} />
-                  <View style={styles.scopeRow}>
-                    <Pressable onPress={() => void generateReport("CSV", "load")} disabled={exportingReport !== null} style={({ pressed }) => [styles.scopeButton, styles.scopeButtonCsv, pressed && styles.pressed, exportingReport !== null && styles.disabled]} accessibilityRole="button" accessibilityLabel="Export load CSV">
-                      <Ionicons name="download-outline" size={14} color={colors.onPrimary} />
-                      <AppText variant="caption" style={[styles.scopeButtonText, { color: colors.onPrimary }]}>Export CSV</AppText>
-                    </Pressable>
-                    <Pressable onPress={() => void generateReport("PDF", "load")} disabled={exportingReport !== null} style={({ pressed }) => [styles.scopeButton, styles.scopeButtonPdf, pressed && styles.pressed, exportingReport !== null && styles.disabled]} accessibilityRole="button" accessibilityLabel="Export load PDF">
-                      <Ionicons name="document-outline" size={14} color={colors.primary} />
-                      <AppText variant="caption" style={[styles.scopeButtonText, { color: colors.primary }]}>Print PDF</AppText>
-                    </Pressable>
-                  </View>
-                </View>
-              }
-            >
-              <LoadEnergyChart points={loadData.load} />
-            </LazyCard>
-          </View>
+            <ScaledAreaChart
+              values={loadChart.values}
+              labels={loadChart.labels}
+              maxScale={loadChart.maxScale}
+              strokeColor={LOAD}
+              fillColor={LOAD_FILL}
+              legendLabel={`Load Demand (${views.load.frequency} • W)`}
+            />
+            {renderExports("load", SOLAR, false)}
+          </AnalyticsPrototypeCard>
 
-          <View style={styles.section}>
-            <AppText variant="body" style={styles.sectionTitle}>Battery Activity</AppText>
-            <View style={styles.metricRow}>
-              <MetricTile label="Charging" value={activityMetrics.charging} colors={colors} />
-              <MetricTile label="Discharging" value={activityMetrics.discharging} colors={colors} />
-              <MetricTile label="Cycle" value={activityMetrics.cycle} colors={colors} />
-              <MetricTile label="Idle" value={activityMetrics.idle} colors={colors} />
+          {/* 3. BATTERY ACTIVITY (SOC STATES) */}
+          <AnalyticsPrototypeCard
+            emoji="🔋"
+            title="Battery Activity (SoC States)"
+            rangeLabel={views.activity.frequency}
+          >
+            <SegmentedRange cardKey="battery" value={views.activity.frequency} onChange={(n) => updateViewFrequency("activity", n)} />
+            <View style={styles.metricGrid4}>
+              <MetricTile label="Charging" value={activityMetrics.charging} />
+              <MetricTile label="Discharging" value={activityMetrics.discharging} />
+              <MetricTile label="Cycle" value={activityMetrics.cycle} />
+              <MetricTile label="Idle" value={activityMetrics.idle} />
             </View>
-            <LazyCard
-              title="Battery Activity"
-              subtitle="Battery status distribution for the selected range."
-              icon="battery-half-outline"
-              frequency={views.activity.frequency}
-              onFrequencyChange={(next) => updateViewFrequency("activity", next)}
-              footer={
-                <View>
-                  <AppText variant="caption" style={{ color: colors.textSecondary, marginTop: 4 }}>
-                    Samples: {activityMetrics.samples}
-                  </AppText>
-                  <DataTable headers={["State", "Samples", "Share"]} rows={activityRows} colors={colors} />
-                  <View style={styles.scopeRow}>
-                    <Pressable onPress={() => void generateReport("CSV", "activity")} disabled={exportingReport !== null} style={({ pressed }) => [styles.scopeButton, styles.scopeButtonCsv, pressed && styles.pressed, exportingReport !== null && styles.disabled]} accessibilityRole="button" accessibilityLabel="Export battery activity CSV">
-                      <Ionicons name="download-outline" size={14} color={colors.onPrimary} />
-                      <AppText variant="caption" style={[styles.scopeButtonText, { color: colors.onPrimary }]}>Export CSV</AppText>
-                    </Pressable>
-                    <Pressable onPress={() => void generateReport("PDF", "activity")} disabled={exportingReport !== null} style={({ pressed }) => [styles.scopeButton, styles.scopeButtonPdf, pressed && styles.pressed, exportingReport !== null && styles.disabled]} accessibilityRole="button" accessibilityLabel="Export battery activity PDF">
-                      <Ionicons name="document-outline" size={14} color={colors.primary} />
-                      <AppText variant="caption" style={[styles.scopeButtonText, { color: colors.primary }]}>Print PDF</AppText>
-                    </Pressable>
-                  </View>
-                </View>
-              }
-            >
-              <BatteryActivityChart slices={activityData.activity} />
-            </LazyCard>
-          </View>
+            <BatteryActivityDonut slices={activityData.activity} />
+            {renderExports("activity", PDF_GREEN, true)}
+          </AnalyticsPrototypeCard>
 
           <Copyright />
         </ScrollVisibilityProvider>
@@ -791,6 +629,21 @@ export default function AnalyticsScreen() {
   );
 }
 
+function MetricTile({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={metricTileStyles.tile}>
+      <AppText style={metricTileStyles.label} numberOfLines={1}>{label}</AppText>
+      <AppText style={metricTileStyles.value} numberOfLines={1}>{value}</AppText>
+    </View>
+  );
+}
+
+const metricTileStyles = StyleSheet.create({
+  tile: { flex: 1, minWidth: 0, alignItems: "center" },
+  label: { fontSize: 10, color: MUTED },
+  value: { fontSize: 12, fontWeight: "800", color: "#1B241E", marginTop: 2, fontVariant: ["tabular-nums"] },
+});
+
 const analyticsDimensions = {
   horizontalPadding: 16,
   sectionSpacing: 18,
@@ -801,15 +654,13 @@ const analyticsDimensions = {
 
 const getStyles = (colors: AppColors) =>
   StyleSheet.create({
-    scrollView: {
-      flex: 1,
-      backgroundColor: colors.background,
-    },
+    scrollView: { flex: 1, backgroundColor: colors.background },
     content: {
       paddingHorizontal: analyticsDimensions.horizontalPadding,
       paddingTop: analyticsDimensions.sectionSpacing,
       paddingBottom: analyticsDimensions.contentBottomPadding,
     },
+    // KEEP: Overall generate-report card
     rangeCard: {
       backgroundColor: colors.glass.white,
       borderWidth: 2,
@@ -818,111 +669,28 @@ const getStyles = (colors: AppColors) =>
       padding: 18,
       marginBottom: 18,
     },
-    rangeTitle: {
-      color: colors.text,
-      fontWeight: "700",
-      marginBottom: 12,
-    },
-    rangeRow: {
-      flexDirection: "row",
-      gap: 10,
-      marginBottom: 12,
-    },
-    dateInput: {
-      flex: 1,
-      borderWidth: 1.5,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      fontSize: 14,
-    },
-    rangeActions: {
-      flexDirection: "row",
-      gap: 8,
-    },
-    exportButton: {
-      flex: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 6,
-      borderWidth: 2,
-      borderRadius: 12,
-      minHeight: Control.button,
-      paddingHorizontal: 10,
-    },
-    exportButtonCsv: {
-      backgroundColor: colors.primary,
-      borderColor: colors.primary,
-    },
-    exportButtonPdf: {
-      backgroundColor: colors.surface,
-      borderColor: colors.primary,
-    },
-    exportButtonText: {
-      fontWeight: "700",
-    },
-    statusRow: {
-      marginTop: 10,
-      borderRadius: 10,
-      borderWidth: 1,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
-    },
-    statusInfo: {
-      backgroundColor: colors.selectedWash,
-      borderColor: colors.border,
-    },
-    statusSuccess: {
-      backgroundColor: colors.selectedWash,
-      borderColor: colors.primary,
-    },
-    statusError: {
-      backgroundColor: colors.selectedWash,
-      borderColor: colors.error,
-    },
-    section: {
-      width: "100%",
-      marginBottom: analyticsDimensions.sectionSpacing,
-    },
-    sectionTitle: {
-      color: colors.text,
-      fontWeight: "700",
-      marginBottom: 10,
-    },
-    metricRow: {
-      flexDirection: "row",
-      gap: 8,
-      marginBottom: 10,
-    },
-    scopeRow: {
-      width: "100%",
-      flexDirection: "row",
-      gap: 8,
-      marginTop: 12,
-    },
-    scopeButton: {
-      flex: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 6,
-      borderWidth: 2,
-      borderRadius: 12,
-      minHeight: Control.button,
-      paddingHorizontal: 10,
-    },
-    scopeButtonCsv: {
-      backgroundColor: colors.primary,
-      borderColor: colors.primary,
-    },
-    scopeButtonPdf: {
-      backgroundColor: colors.surface,
-      borderColor: colors.primary,
-    },
-    scopeButtonText: {
-      fontWeight: "700",
-    },
+    rangeTitle: { color: colors.text, fontWeight: "700", marginBottom: 12 },
+    rangeRow: { flexDirection: "row", gap: 10, marginBottom: 12 },
+    dateInput: { flex: 1, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
+    rangeActions: { flexDirection: "row", gap: 8 },
+    exportButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: 2, borderRadius: 12, minHeight: Control.button, paddingHorizontal: 10 },
+    exportButtonCsv: { backgroundColor: colors.primary, borderColor: colors.primary },
+    exportButtonPdf: { backgroundColor: colors.surface, borderColor: colors.primary },
+    exportButtonText: { fontWeight: "700" },
+    statusRow: { marginTop: 10, borderRadius: 10, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8 },
+    statusInfo: { backgroundColor: colors.selectedWash, borderColor: colors.border },
+    statusSuccess: { backgroundColor: colors.selectedWash, borderColor: colors.primary },
+    statusError: { backgroundColor: colors.selectedWash, borderColor: colors.error },
     pressed: { opacity: 0.72 },
     disabled: { opacity: 0.55 },
+
+    // Prototype metric grids (inside cards, text-center, tabular-nums)
+    metricGrid3: { flexDirection: "row", gap: 8 },
+    metricGrid4: { flexDirection: "row", gap: 4 },
+
+    // Prototype per-card export grid
+    exportRow: { flexDirection: "row", gap: 8, paddingTop: 4 },
+    exportBtn: { flex: 1, borderRadius: 12, paddingVertical: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, minHeight: Control.button },
+    exportCsv: { backgroundColor: SOLAR, borderColor: SOLAR },
+    exportBtnText: { fontSize: 11, fontWeight: "800" },
   });
