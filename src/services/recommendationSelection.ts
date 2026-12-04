@@ -117,7 +117,7 @@ const CATALOG_ALTERNATIVES: SelectionAppliance[] =
   GIVEN_CATALOG.map((item) => ({
     id: item.key,
     name: item.name,
-    watts: item.display,
+    watts: `${item.watts}W`,
     area: item.uiArea,
     imageKey: item.key,
   }));

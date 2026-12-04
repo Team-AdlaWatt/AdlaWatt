@@ -10,9 +10,9 @@ import {
 
 // v5 schema select: user picks only. Catalog wattage/area
 // come from GIVEN_CATALOG in code, never from these columns.
-// Both givens and customs carry wattage_min/max (numeric).
+// Both givens and customs carry exact `watts` (numeric); no min/max.
 const COLUMNS =
-  "app_id, electronics_name, type, catalog_key, wattage_min, wattage_max, selection, archive, user_id, image_url";
+  "app_id, electronics_name, type, catalog_key, watts, selection, archive, user_id, image_url";
 
 type DbRow = Record<string, unknown>;
 
@@ -25,14 +25,10 @@ const toElectronicsRow = (row: DbRow): ElectronicsRow => ({
     typeof row.catalog_key === "string"
       ? row.catalog_key
       : null,
-  wattage_min:
-    row.wattage_min === null || row.wattage_min === undefined
+  watts:
+    row.watts === null || row.watts === undefined
       ? null
-      : (row.wattage_min as number | string),
-  wattage_max:
-    row.wattage_max === null || row.wattage_max === undefined
-      ? null
-      : (row.wattage_max as number | string),
+      : (row.watts as number | string),
   selection:
     typeof row.selection === "boolean"
       ? row.selection
@@ -85,11 +81,10 @@ export function buildDisplayElectronics(
         id: item.key,
         name: item.name,
         source: "catalog" as const,
-        wattMin: item.wattMin,
-        wattMax: item.wattMax,
+        watts: item.watts,
         display: item.display,
         area: item.uiArea,
-        level: levelFromWatts(item.wattMax),
+        level: levelFromWatts(item.watts),
         selected: match ? (match.selection ?? picked) : picked,
         appId: match?.app_id ?? null,
       };

@@ -148,7 +148,7 @@ Open the **Electronics** tab to see household electronics with a safety badge co
 - **OK to use** — the electronics item is within your safe energy budget (includes light "use with care" cases).
 - **Not advisable** — blocked: battery unsafe, peak draw over the charge-scaled limit, or the electronics item would drain too much per hour. Recharge first or pick a lighter electronics item.
 
-Each row shows the power range (e.g. `35-75W`) and estimated runtime from your usable energy.
+Each row shows exact watts (e.g. `75W`; no min/max range) and estimated runtime from your usable energy.
 
 ### 7.1. Picking electronics from the catalog
 

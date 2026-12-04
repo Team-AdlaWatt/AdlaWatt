@@ -6,7 +6,6 @@ import React, {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-
 import {
   Modal,
   Pressable,
@@ -15,7 +14,6 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-
 import ElectronicsBox from "@/components/forms/ElectronicsBox";
 import {
   electronicsCardGrid,
@@ -34,7 +32,6 @@ import RecommendationResultPanel from "@/components/recommendation/Recommendatio
 import EmptyState from "@/components/ui/EmptyState";
 import SearchBox from "@/components/ui/SearchBox";
 import ScrollToTopButton from "@/components/layout/ScrollToTopButton";
-
 import {
   BATTERY_CAPACITY_WH,
   BATTERY_RESERVE_WH,
@@ -67,12 +64,10 @@ import {
   Typography,
 } from "@/constants/theme";
 import { Control, Touch } from "@/constants/sizing";
-
 import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
 import {
   validateCustomElectronics,
 } from "@/lib/customElectronicsValidation";
-
 type Electronics = {
   id: string;
   name: string;
@@ -82,7 +77,6 @@ type Electronics = {
   // bundled adlawatt icon — the default for every custom.
   imageUrl?: string | null;
 };
-
 type ElectronicsModalProps = {
   visible: boolean;
   onClose: () => void;
@@ -101,12 +95,11 @@ type ElectronicsModalProps = {
   reserveBlocked?: boolean;
   onDone?: (electronics: Electronics[]) => void;
 };
-
 /*
  * v5 schema: DB holds user picks only, no wattage column.
  *  - given  = { catalog_key LIKE 'catalog:%',
- *               wattage_min/max from GIVEN_CATALOG }
- *  - custom = { catalog_key NULL, wattage_min/max interval }
+ *               watts from GIVEN_CATALOG }
+ *  - custom = { catalog_key NULL, watts exact }
  * Catalog wattage/area always come from GIVEN_CATALOG in code.
  *
  * v6 archive flag: archive = true means archived (hidden).
@@ -119,29 +112,14 @@ const toFiniteNumber = (value: unknown): number | null => {
     typeof value === "number"
       ? value
       : Number(String(value ?? "").replace(/W$/i, "").trim());
-
   return Number.isFinite(num) && num > 0 ? num : null;
 };
-
-const formatIntervalWatts = (
-  min: number,
-  max: number,
-): string => `${min}-${max}W`;
-
-const formatCustomWatts = (
-  wattMin: unknown,
-  wattMax: unknown,
+const formatExactWatts = (
+  watts: unknown,
 ): string => {
-  const min = toFiniteNumber(wattMin);
-  const max = toFiniteNumber(wattMax);
-
-  if (min !== null && max !== null && max >= min) {
-    return formatIntervalWatts(min, max);
-  }
-
-  return "";
+  const value = toFiniteNumber(watts);
+  return value !== null ? `${value}W` : "";
 };
-
 /*
  * UI area colors
  */
@@ -153,13 +131,11 @@ const areaColors: Record<string, string> = {
   "Work/Study Area": Colors.light.areas.study,
   "Bathroom Area": Colors.light.areas.bathroom,
 };
-
 const getAreaColor = (
   area: string,
   fallback: string,
 ) =>
   areaColors[area] ?? fallback;
-
 const catalogToElectronics = (
   item: CatalogItem,
 ): Electronics => ({
@@ -168,7 +144,6 @@ const catalogToElectronics = (
   watts: item.display,
   area: item.uiArea,
 });
-
 export default function ElectronicsModal({
   visible,
   onClose,
@@ -199,40 +174,29 @@ export default function ElectronicsModal({
     normalizeSelection(selected).join("|")
       ? assessment.result
       : null;
-
   const [electronics, setElectronics] = useState<
     Electronics[]
   >([]);
-
   const [searchText, setSearchText] =
     useState("");
-
   const [addModalVisible, setAddModalVisible] =
     useState(false);
-
   const [editModalVisible, setEditModalVisible] =
     useState(false);
-
   const [customName, setCustomName] =
     useState("");
-
   const [customWatts, setCustomWatts] =
     useState("");
-
   const [customError, setCustomError] =
     useState("");
-
   const [successMessage, setSuccessMessage] =
     useState("");
-
   // True while custom electronics are being fetched, so the
   // section can show a loading state instead of flashing empty.
   const [isLoadingCustoms, setIsLoadingCustoms] =
     useState(false);
-
   const [editingCustom, setEditingCustom] =
     useState<Electronics | null>(null);
-
   // ---- Custom photo draft (add/edit form) ----
   // Local pick (fresh from the library) wins over the
   // stored URL for the preview. The stored URL is swapped
@@ -240,41 +204,30 @@ export default function ElectronicsModal({
   // separately so a replaced object can be deleted.
   const [customPhotoLocal, setCustomPhotoLocal] =
     useState<PickedPhoto | null>(null);
-
   const [customPhotoUrl, setCustomPhotoUrl] =
     useState<string | null>(null);
-
   const [customPhotoOriginalUrl, setCustomPhotoOriginalUrl] =
     useState<string | null>(null);
-
   // True while a form photo upload runs (confirm dims).
   const [photoBusy, setPhotoBusy] = useState(false);
-
   // Media picker visibility. Only the add/edit form picks
   // photos now that the box camera cell is gone.
-
   const [isReset, setIsReset] =
     useState(false);
-
   // Customs the user archived (archive = true through
   // the DB trigger). Archived rows are hidden from the list
   // until the archives viewer lands.
   const [archivedCount, setArchivedCount] =
     useState(0);
-
   const [isSaving, setIsSaving] = useState(false);
-
   // Layer 1 = Add Electronics (catalog + active customs).
   // Layer 2 = Archived viewer (archive=true customs only).
   // Same shell/modal, only the content layer swaps.
   const [layer, setLayer] = useState<1 | 2>(1);
-
   const [archivedElectronics, setArchivedElectronics] =
     useState<Electronics[]>([]);
-
   const [archiveSearchText, setArchiveSearchText] =
     useState("");
-
   // Custom ids the user deleted/archived/reset locally this
   // session. Prop customs are merged into the display so a
   // selected custom never vanishes while loading, but ids in
@@ -282,38 +235,30 @@ export default function ElectronicsModal({
   // via the prop fallback before the parent refreshes.
   const [dismissedCustomIds, setDismissedCustomIds] =
     useState<string[]>([]);
-
   // Single-open 3-dot menus: at most one box menu across
   // Layer 1 and the archived viewer. Declared before the
   // visible-sync effect below (react-hooks/immutability).
   const [openMenuId, setOpenMenuId] = useState<
     string | null
   >(null);
-
   // Guards the async load: only the latest open may write
   // state, so a slow fetch cannot overwrite newer toggles
   // and closing mid-fetch cannot set state for a dead open.
   const loadSeq = useRef(0);
-
   const scrollRef = useRef<ScrollViewInstance>(null);
-
   const scrollToTop =
     useScrollToTopController(scrollRef);
-
   const colors = useAppColors();
-
   const styles = useMemo(
     () => getStyles(colors),
     [colors],
   );
-
   // Custom section follows the themed brand primary so it
   // stays correct in both light and dark mode.
   const areaColor = (area: string) =>
     area === CUSTOM_AREA
       ? colors.primary
       : getAreaColor(area, colors.border);
-
   // ============================================================
   // LOAD ELECTRONICS
   // ============================================================
@@ -323,21 +268,16 @@ export default function ElectronicsModal({
   // taken at open, so a slow/empty fetch can never wipe the
   // parent's selected customs.
   // ============================================================
-
   const loadElectronics = async (
     propSnapshot: Electronics[],
   ) => {
     const seq = loadSeq.current + 1;
     loadSeq.current = seq;
-
     setIsLoadingCustoms(true);
-
     const user = await getAuthenticatedUserSafe();
-
     if (loadSeq.current !== seq) {
       return;
     }
-
     if (!user) {
       const propIds = propSnapshot.map(({ id }) => id);
       const propCustoms = propSnapshot.filter(
@@ -352,19 +292,16 @@ export default function ElectronicsModal({
       setIsLoadingCustoms(false);
       return;
     }
-
     const { data, error } = await supabase
       .from("electronics")
       .select(
-        "app_id, electronics_name, type, catalog_key, wattage_min, wattage_max, selection, archive, image_url",
+        "app_id, electronics_name, type, catalog_key, watts, selection, archive, image_url",
       )
       .eq("user_id", user.id)
       .order("electronics_name");
-
     if (loadSeq.current !== seq) {
       return;
     }
-
     if (error) {
       console.error(
         "Failed to load electronics:",
@@ -391,9 +328,7 @@ export default function ElectronicsModal({
       setIsLoadingCustoms(false);
       return;
     }
-
     const rows = data ?? [];
-
     const pickedCatalogKeys = rows
       .filter(
         (item) =>
@@ -402,7 +337,6 @@ export default function ElectronicsModal({
           item.selection !== false,
       )
       .map((item) => String(item.catalog_key));
-
     // Layer 1 list: active customs (archive != true).
     // Layer 2 list: archived customs (archive == true).
     const customs: Electronics[] = rows
@@ -414,17 +348,13 @@ export default function ElectronicsModal({
       .map((item) => ({
         id: String(item.app_id),
         name: String(item.electronics_name),
-        watts: formatCustomWatts(
-          item.wattage_min,
-          item.wattage_max,
-        ),
+        watts: formatExactWatts(item.watts),
         area: CUSTOM_AREA,
         imageUrl:
           typeof item.image_url === "string"
             ? item.image_url
             : null,
       }));
-
     const archived: Electronics[] = rows
       .filter(
         (item) =>
@@ -434,17 +364,13 @@ export default function ElectronicsModal({
       .map((item) => ({
         id: String(item.app_id),
         name: String(item.electronics_name),
-        watts: formatCustomWatts(
-          item.wattage_min,
-          item.wattage_max,
-        ),
+        watts: formatExactWatts(item.watts),
         area: CUSTOM_AREA,
         imageUrl:
           typeof item.image_url === "string"
             ? item.image_url
             : null,
       }));
-
     const selectedCustomIds = rows
       .filter(
         (item) =>
@@ -452,9 +378,7 @@ export default function ElectronicsModal({
           item.selection === true,
       )
       .map((item) => String(item.app_id));
-
     const propIds = propSnapshot.map(({ id }) => id);
-
     setElectronics(customs);
     setArchivedElectronics(archived);
     setSelected([
@@ -466,7 +390,6 @@ export default function ElectronicsModal({
     ]);
     setArchivedCount(archived.length);
     setIsLoadingCustoms(false);
-
     // Warm the disk-backed photo cache as soon as URLs are
     // known so rows paint without a reload flash.
     prefetchElectronicsPhotos(
@@ -474,12 +397,10 @@ export default function ElectronicsModal({
         (item) => item.imageUrl,
       ),
     );
-
     console.debug(
       `[ElectronicsModal] loaded rows=${rows.length} active=${customs.length} archived=${archived.length}`,
     );
   };
-
   // ============================================================
   // LOAD ARCHIVED ONLY (Layer 2 refetch)
   // ============================================================
@@ -489,40 +410,32 @@ export default function ElectronicsModal({
   // a prop-fallback row or an earlier fetch was stale, opening
   // the archive layer always reads fresh archive=true rows.
   // ============================================================
-
   const loadArchived = async () => {
     const seq = loadSeq.current + 1;
     loadSeq.current = seq;
-
     setIsLoadingCustoms(true);
-
     const user = await getAuthenticatedUserSafe();
-
     if (loadSeq.current !== seq) {
       return;
     }
-
     if (!user) {
       setArchivedElectronics([]);
       setArchivedCount(0);
       setIsLoadingCustoms(false);
       return;
     }
-
     const { data, error } = await supabase
       .from("electronics")
       .select(
-        "app_id, electronics_name, type, catalog_key, wattage_min, wattage_max, selection, archive, image_url",
+        "app_id, electronics_name, type, catalog_key, watts, selection, archive, image_url",
       )
       .eq("user_id", user.id)
       .eq("type", "custom")
       .eq("archive", true)
       .order("electronics_name");
-
     if (loadSeq.current !== seq) {
       return;
     }
-
     if (error) {
       console.error(
         "Failed to load archived electronics:",
@@ -534,15 +447,11 @@ export default function ElectronicsModal({
       setIsLoadingCustoms(false);
       return;
     }
-
     const archived: Electronics[] = (data ?? []).map(
       (item) => ({
         id: String(item.app_id),
         name: String(item.electronics_name),
-        watts: formatCustomWatts(
-          item.wattage_min,
-          item.wattage_max,
-        ),
+        watts: formatExactWatts(item.watts),
         area: CUSTOM_AREA,
         imageUrl:
           typeof item.image_url === "string"
@@ -550,20 +459,16 @@ export default function ElectronicsModal({
             : null,
       }),
     );
-
     console.debug(
       `[ElectronicsModal] loaded archived=${archived.length}`,
     );
-
     setArchivedElectronics(archived);
     setArchivedCount(archived.length);
     setIsLoadingCustoms(false);
-
     prefetchElectronicsPhotos(
       archived.map((item) => item.imageUrl),
     );
   };
-
   // ============================================================
   // MODAL STATE
   // ============================================================
@@ -574,13 +479,10 @@ export default function ElectronicsModal({
   // with a new array identity. The prop is snapshotted once per
   // open for the immediate paint + DB union above.
   // ============================================================
-
   useEffect(() => {
     scrollToTop.reset();
-
     if (visible) {
       const snapshot = selectedElectronics;
-
       // Immediate paint so selected customs are visible even
       // before the DB fetch resolves. loadElectronics() owns the
       // seq guard, so a slow fetch cannot overwrite a newer open
@@ -592,12 +494,9 @@ export default function ElectronicsModal({
       setArchiveSearchText("");
       setLayer(1);
       setIsSaving(false);
-
       void loadElectronics(snapshot);
-
       return;
     }
-
     loadSeq.current += 1;
     setSelected([]);
     setSearchText("");
@@ -618,11 +517,9 @@ export default function ElectronicsModal({
     setDismissedCustomIds([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
-
   // ============================================================
   // TOGGLE ELECTRONICS
   // ============================================================
-
   const toggleElectronics = (id: string) => {
     if (selected.includes(id)) {
       setSelected((current) =>
@@ -633,7 +530,6 @@ export default function ElectronicsModal({
       setCustomError("");
       return;
     }
-
     if (selectionBlocked) {
       setCustomError(
         blockedReason ??
@@ -641,44 +537,34 @@ export default function ElectronicsModal({
       );
       return;
     }
-
     setSelected(
       normalizeSelection([...selected, id]),
     );
     setCustomError("");
   };
-
   // ============================================================
   // RESET SELECTION
   // ============================================================
-
   const handleReset = async () => {
     setCustomError("");
-
     const user = await getAuthenticatedUserSafe();
-
     if (!user) {
       setCustomError("You must be signed in.");
       return;
     }
-
     const { error } = await supabase.rpc(
       "reset_electronics_selection",
     );
-
     if (error) {
       console.error(
         "Reset electronics selection error:",
         error.message,
       );
-
       setCustomError(
         "Unable to reset electronics selection. Please try again.",
       );
-
       return;
     }
-
     setSelected([]);
     setCustomName("");
     setCustomWatts("");
@@ -686,14 +572,11 @@ export default function ElectronicsModal({
     setAddModalVisible(false);
     setEditingCustom(null);
     setIsReset(true);
-
     logElectronics.selectionReset();
   };
-
   // ============================================================
   // SAVE ELECTRONICS SELECTION
   // ============================================================
-
   const completeSelection = (
     items: Electronics[],
   ) => {
@@ -702,10 +585,8 @@ export default function ElectronicsModal({
     } else {
       onSave?.(items);
     }
-
     onClose();
   };
-
   const handleSave = async () => {
     if (isLoadingCustoms) {
       setCustomError(
@@ -713,18 +594,15 @@ export default function ElectronicsModal({
       );
       return;
     }
-
     if (isSaving) {
       return;
     }
-
     if (forced && selected.length === 0) {
       setCustomError(
         t("electronicsModal.selectAtLeastOne"),
       );
       return;
     }
-
     if (
       forced &&
       currentAssessment?.verdict ===
@@ -735,65 +613,49 @@ export default function ElectronicsModal({
       );
       return;
     }
-
     if (forced && reserveBlocked) {
       setCustomError(
         t("electronicsModal.reserveBlocked"),
       );
       return;
     }
-
     const user = await getAuthenticatedUserSafe();
-
     if (!user) {
       console.error("No authenticated user.");
       setCustomError("You must be signed in.");
       return;
     }
-
     setIsSaving(true);
     setCustomError("");
-
     const selectedIds = normalizeSelection(selected);
     setSelected(selectedIds);
-
     const selectedSet = new Set(selectedIds);
-
     if (selectedSet.size === 0) {
       const { error: resetError } = await supabase.rpc(
         "reset_electronics_selection",
       );
-
       setIsSaving(false);
-
       if (resetError) {
         console.error(
           "Reset electronics selection error:",
           resetError.message,
         );
-
         setCustomError("Unable to save electronics selection.");
-
         return;
       }
-
       setSelected([]);
       setIsReset(true);
       logElectronics.selectionReset();
-
       completeSelection([]);
       return;
     }
-
     const catalogPicks = GIVEN_CATALOG.filter(
       (item) => selectedSet.has(item.key),
     ).map((item) => ({
       key: item.key,
       name: item.name,
-      wattMin: item.wattMin,
-      wattMax: item.wattMax,
+      watts: item.watts,
     }));
-
     // Union DB customs + prop customs (minus locally dismissed)
     // so a selected custom can never be dropped just because the
     // fetch had not finished or had filtered it out.
@@ -809,11 +671,9 @@ export default function ElectronicsModal({
         ].map((item) => [item.id, item]),
       ).values(),
     ];
-
     const customSelected = customsForSave
       .filter((item) => selectedSet.has(item.id))
       .map((item) => item.id);
-
     const { error: saveError } = await supabase.rpc(
       "save_electronics_selection",
       {
@@ -821,43 +681,32 @@ export default function ElectronicsModal({
         p_custom_selected: customSelected,
       },
     );
-
     setIsSaving(false);
-
     if (saveError) {
       console.error(
         "Save electronics selection error:",
         saveError.message,
       );
-
       setCustomError(
         "Unable to save electronics selection.",
       );
-
       return;
     }
-
     const selectedItems = displayElectronics.filter(
       (item) => selectedIds.includes(item.id),
     );
-
     logElectronics.selectionSaved(selectedItems.length);
-
     completeSelection(selectedItems);
   };
-
   const handleCheckRecommendation = () => {
     const selectedIds = normalizeSelection(selected);
-
     if (selectedIds.length === 0) {
       setCustomError(
         t("electronicsModal.selectAtLeastOne"),
       );
       return;
     }
-
     const selectedSet = new Set(selectedIds);
-
     const candidates = displayElectronics
       .filter((item) => selectedSet.has(item.id))
       .map((item) => ({
@@ -868,24 +717,20 @@ export default function ElectronicsModal({
         imageKey: item.id,
         imageUrl: item.imageUrl ?? null,
       }));
-
     const result = evaluateSelection(
       batteryState,
       candidates,
       { deviceOnline },
     );
-
     setAssessment({
       result,
       key: selectedIds.join("|"),
     });
     setCustomError("");
   };
-
   // ============================================================
   // CANCEL EDIT MODAL
   // ============================================================
-
   const handleEditCancel = () => {
     setCustomName("");
     setCustomWatts("");
@@ -896,11 +741,9 @@ export default function ElectronicsModal({
     setEditingCustom(null);
     setEditModalVisible(false);
   };
-
   // ============================================================
   // ADD MODAL (ADD-ONLY, DropdownModal shell like CalendarModal)
   // ============================================================
-
   const handleAddOpen = () => {
     if (selectionBlocked) {
       setCustomError(
@@ -909,7 +752,6 @@ export default function ElectronicsModal({
       );
       return;
     }
-
     setEditingCustom(null);
     setCustomName("");
     setCustomWatts("");
@@ -919,7 +761,6 @@ export default function ElectronicsModal({
     setCustomPhotoOriginalUrl(null);
     setAddModalVisible(true);
   };
-
   const handleAddCancel = () => {
     setCustomName("");
     setCustomWatts("");
@@ -929,11 +770,9 @@ export default function ElectronicsModal({
     setCustomPhotoOriginalUrl(null);
     setAddModalVisible(false);
   };
-
   // ============================================================
   // ADD CUSTOM ELECTRONICS
   // ============================================================
-
   const handleCustomAdd = async () => {
     if (selectionBlocked) {
       setCustomError(
@@ -942,32 +781,26 @@ export default function ElectronicsModal({
       );
       return;
     }
-
     const validation = validateCustomElectronics(
       customName,
       customWatts,
     );
-
-    if (!validation.valid || !validation.interval) {
+    if (!validation.valid || validation.watts === null) {
       setCustomError(
         validation.message ??
           "Please check the electronics details.",
       );
       return;
     }
-
     const name = customName.trim();
-    const interval = validation.interval;
-
+    const watts = validation.watts;
     const user = await getAuthenticatedUserSafe();
-
     if (!user) {
       setCustomError(
         "You must be signed in to add an electronics item.",
       );
       return;
     }
-
     const {
       data: duplicate,
       error: duplicateError,
@@ -978,42 +811,33 @@ export default function ElectronicsModal({
       .eq("type", "custom")
       .ilike("electronics_name", name)
       .maybeSingle();
-
     if (duplicateError) {
       console.error(
         "Duplicate electronics check error:",
         duplicateError.message,
       );
-
       setCustomError(
         "Unable to check electronics item name.",
       );
-
       return;
     }
-
     if (duplicate) {
       setCustomError(
         "This electronics item already exists.",
       );
       return;
     }
-
     // Photo first: a failed upload aborts the add so no
     // row is ever created pointing at a missing object.
     let imageUrl: string | null = null;
-
     if (customPhotoLocal) {
       setPhotoBusy(true);
-
       const upload = await uploadElectronicsPhoto(
         user.id,
         customPhotoLocal.uri,
         customPhotoLocal.mimeType,
       );
-
       setPhotoBusy(false);
-
       if (
         !upload.success ||
         !("url" in upload) ||
@@ -1025,18 +849,15 @@ export default function ElectronicsModal({
         );
         return;
       }
-
       imageUrl = upload.url;
     }
-
     const { data, error } = await supabase
       .from("electronics")
       .insert({
         user_id: user.id,
         electronics_name: name,
         type: "custom",
-        wattage_min: interval.min,
-        wattage_max: interval.max,
+        watts,
         image_url: imageUrl,
         // New customs start selected: under the v6 archive
         // flag an unselected row would be archive = true and
@@ -1044,53 +865,40 @@ export default function ElectronicsModal({
         selection: true,
       })
       .select(
-        "app_id, electronics_name, wattage_min, wattage_max, image_url",
+        "app_id, electronics_name, watts, image_url",
       )
       .single();
-
     if (error) {
       console.error(
         "Custom electronics error:",
         error.message,
       );
-
       setCustomError(
         "Unable to add electronics item. Please try again.",
       );
-
       return;
     }
-
     const electronics: Electronics = {
       id: String(data.app_id),
       name: String(data.electronics_name),
-      watts: formatCustomWatts(
-        data.wattage_min,
-        data.wattage_max,
-      ),
+      watts: formatExactWatts(data.watts),
       area: CUSTOM_AREA,
       imageUrl:
         typeof data.image_url === "string"
           ? data.image_url
           : imageUrl,
     };
-
     const selectedIds = normalizeSelection([
       ...selected,
       electronics.id,
     ]);
-
     onCustomAdd?.(electronics);
-
     logElectronics.added(name, electronics.watts);
-
     setElectronics((current) => [
       ...current,
       electronics,
     ]);
-
     setSelected(selectedIds);
-
     setCustomName("");
     setCustomWatts("");
     setCustomError("");
@@ -1098,48 +906,38 @@ export default function ElectronicsModal({
     setCustomPhotoUrl(null);
     setCustomPhotoOriginalUrl(null);
     setAddModalVisible(false);
-
     setSuccessMessage(
       `${name} successfully added!`,
     );
-
     setTimeout(() => {
       setSuccessMessage("");
     }, 5000);
   };
-
   // ============================================================
   // UPDATE CUSTOM ELECTRONICS
   // ============================================================
-
   const handleCustomUpdate = async () => {
     if (!editingCustom) return;
-
     const validation = validateCustomElectronics(
       customName,
       customWatts,
     );
-
-    if (!validation.valid || !validation.interval) {
+    if (!validation.valid || validation.watts === null) {
       setCustomError(
         validation.message ??
           "Please check the electronics details.",
       );
       return;
     }
-
     const name = customName.trim();
-    const interval = validation.interval;
-
+    const watts = validation.watts;
     const user = await getAuthenticatedUserSafe();
-
     if (!user) {
       setCustomError(
         "You must be signed in to update an electronics item.",
       );
       return;
     }
-
     const {
       data: duplicate,
       error: duplicateError,
@@ -1151,44 +949,35 @@ export default function ElectronicsModal({
       .ilike("electronics_name", name)
       .neq("app_id", editingCustom.id)
       .maybeSingle();
-
     if (duplicateError) {
       console.error(
         "Duplicate electronics check error:",
         duplicateError.message,
       );
-
       setCustomError(
         "Unable to check electronics item name.",
       );
-
       return;
     }
-
     if (duplicate) {
       setCustomError(
         "This electronics item already exists.",
       );
       return;
     }
-
     // Resolve the photo: a fresh pick uploads first (a
     // failed upload aborts before the row is touched);
     // otherwise keep the stored URL, or null when the user
     // removed it in the picker.
     let finalImageUrl: string | null = customPhotoUrl;
-
     if (customPhotoLocal) {
       setPhotoBusy(true);
-
       const upload = await uploadElectronicsPhoto(
         user.id,
         customPhotoLocal.uri,
         customPhotoLocal.mimeType,
       );
-
       setPhotoBusy(false);
-
       if (
         !upload.success ||
         !("url" in upload) ||
@@ -1200,53 +989,42 @@ export default function ElectronicsModal({
         );
         return;
       }
-
       finalImageUrl = upload.url;
     }
-
     const { data, error } = await supabase
       .from("electronics")
       .update({
         electronics_name: name,
-        wattage_min: interval.min,
-        wattage_max: interval.max,
+        watts,
         image_url: finalImageUrl,
       })
       .eq("app_id", editingCustom.id)
       .eq("user_id", user.id)
       .eq("type", "custom")
       .select(
-        "app_id, electronics_name, wattage_min, wattage_max, image_url",
+        "app_id, electronics_name, watts, image_url",
       )
       .single();
-
     if (error) {
       console.error(
         "Custom electronics update error:",
         error.message,
       );
-
       setCustomError(
         "Unable to update electronics item. Please try again.",
       );
-
       return;
     }
-
     const updated: Electronics = {
       id: String(data.app_id),
       name: String(data.electronics_name),
-      watts: formatCustomWatts(
-        data.wattage_min,
-        data.wattage_max,
-      ),
+      watts: formatExactWatts(data.watts),
       area: CUSTOM_AREA,
       imageUrl:
         typeof data.image_url === "string"
           ? data.image_url
           : finalImageUrl,
     };
-
     // Replaced or removed photos leave orphaned objects:
     // delete the pre-edit original best-effort. A failed
     // delete never fails the save itself.
@@ -1258,7 +1036,6 @@ export default function ElectronicsModal({
         customPhotoOriginalUrl,
       ).catch(() => {});
     }
-
     setElectronics((current) =>
       current.map((item) =>
         item.id === updated.id
@@ -1266,7 +1043,6 @@ export default function ElectronicsModal({
           : item,
       ),
     );
-
     // Edit works from either layer; keep both lists in sync.
     setArchivedElectronics((current) =>
       current.map((item) =>
@@ -1275,11 +1051,8 @@ export default function ElectronicsModal({
           : item,
       ),
     );
-
     onCustomUpdate?.(updated);
-
     logElectronics.updated(name);
-
     setEditingCustom(null);
     setCustomName("");
     setCustomWatts("");
@@ -1288,101 +1061,80 @@ export default function ElectronicsModal({
     setCustomPhotoUrl(null);
     setCustomPhotoOriginalUrl(null);
     setEditModalVisible(false);
-
     setSuccessMessage(
       `${name} successfully updated!`,
     );
-
     setTimeout(() => {
       setSuccessMessage("");
     }, 5000);
   };
-
   // ============================================================
   // DELETE CUSTOM ELECTRONICS
   // ============================================================
-
   const handleCustomDelete = async (
     id: string,
   ) => {
     const user = await getAuthenticatedUserSafe();
-
     if (!user) {
       setCustomError(
         "You must be signed in to delete an electronics item.",
       );
       return;
     }
-
     const { error } = await supabase
       .from("electronics")
       .delete()
       .eq("app_id", id)
       .eq("user_id", user.id)
       .eq("type", "custom");
-
     if (error) {
       console.error(
         "Custom electronics delete error:",
         error.message,
       );
-
       setCustomError(
         "Unable to delete electronics item. Please try again.",
       );
-
       return;
     }
-
     const removed =
       electronics.find((item) => item.id === id) ??
       archivedElectronics.find((item) => item.id === id);
-
     // Deleting the row orphans its photo: remove the stored
     // object best-effort. Never fails the delete itself.
     const removedImageUrl = removed?.imageUrl ?? null;
-
     if (removedImageUrl) {
       void deleteElectronicsPhotoByUrl(
         removedImageUrl,
       ).catch(() => {});
     }
-
     const wasArchived = archivedElectronics.some(
       (item) => item.id === id,
     );
-
     setElectronics((current) =>
       current.filter((item) => item.id !== id),
     );
-
     setArchivedElectronics((current) =>
       current.filter((item) => item.id !== id),
     );
-
     if (wasArchived) {
       setArchivedCount((current) =>
         Math.max(0, current - 1),
       );
     }
-
     setSelected((current) =>
       current.filter((item) => item !== id),
     );
-
     setDismissedCustomIds((current) =>
       current.includes(id)
         ? current
         : [...current, id],
     );
-
     logElectronics.removed(
       removed?.name ?? "Custom electronics item",
     );
-
     onCustomDelete?.(id);
   };
-
   // ============================================================
   // ARCHIVE CUSTOM ELECTRONICS (Layer 1 -> Layer 2)
   // ============================================================
@@ -1393,19 +1145,16 @@ export default function ElectronicsModal({
   // database migration surfaces loudly instead of silently
   // succeeding.
   // ============================================================
-
   const handleCustomArchive = async (
     id: string,
   ) => {
     const user = await getAuthenticatedUserSafe();
-
     if (!user) {
       setCustomError(
         "You must be signed in to archive an electronics item.",
       );
       return;
     }
-
     // The row may be rendered from the prop fallback merge
     // (DB fetch pending) rather than `electronics` state, so look
     // in both places. Otherwise archiving a prop-fallback row
@@ -1417,20 +1166,17 @@ export default function ElectronicsModal({
           item.id === id && item.area === CUSTOM_AREA,
       ) ??
       null;
-
     const { error } = await supabase.rpc(
       "archive_electronics",
       {
         p_app_id: id,
       },
     );
-
     if (error) {
       console.error(
         "Custom electronics archive error:",
         error.message,
       );
-
       if (
         error.message.includes(
           "Electronics item not found",
@@ -1450,19 +1196,14 @@ export default function ElectronicsModal({
           "Unable to archive electronics item. Please try again.",
         );
       }
-
       return;
     }
-
     const name =
       target?.name ?? "Custom electronics item";
-
     const moved: Electronics | null = target ?? null;
-
     setElectronics((current) =>
       current.filter((item) => item.id !== id),
     );
-
     if (moved) {
       setArchivedElectronics((current) =>
         current.some((item) => item.id === moved.id)
@@ -1472,32 +1213,25 @@ export default function ElectronicsModal({
             ),
       );
     }
-
     setSelected((current) =>
       current.filter((item) => item !== id),
     );
-
     setDismissedCustomIds((current) =>
       current.includes(id)
         ? current
         : [...current, id],
     );
-
     setArchivedCount(
       (current) => current + 1,
     );
-
     logElectronics.archived(name);
-
     setSuccessMessage(
       `${name} archived.`,
     );
-
     setTimeout(() => {
       setSuccessMessage("");
     }, 5000);
   };
-
   // ============================================================
   // UNARCHIVE CUSTOM ELECTRONICS (Layer 2 -> Layer 1, unticked)
   // ============================================================
@@ -1508,36 +1242,30 @@ export default function ElectronicsModal({
   // database migration surfaces loudly instead of silently
   // succeeding.
   // ============================================================
-
   const handleCustomUnarchive = async (
     id: string,
   ) => {
     const user = await getAuthenticatedUserSafe();
-
     if (!user) {
       setCustomError(
         "You must be signed in to unarchive an electronics item.",
       );
       return;
     }
-
     const target = archivedElectronics.find(
       (item) => item.id === id,
     );
-
     const { error } = await supabase.rpc(
       "unarchive_electronics",
       {
         p_app_id: id,
       },
     );
-
     if (error) {
       console.error(
         "Custom electronics unarchive error:",
         error.message,
       );
-
       if (
         error.message.includes(
           "Electronics item not found",
@@ -1557,21 +1285,16 @@ export default function ElectronicsModal({
           "Unable to unarchive electronics item. Please try again.",
         );
       }
-
       return;
     }
-
     const name =
       target?.name ?? "Custom electronics item";
-
     setArchivedElectronics((current) =>
       current.filter((item) => item.id !== id),
     );
-
     setArchivedCount((current) =>
       Math.max(0, current - 1),
     );
-
     if (target) {
       setElectronics((current) =>
         current.some((item) => item.id === target.id)
@@ -1581,27 +1304,21 @@ export default function ElectronicsModal({
             ),
       );
     }
-
     // Ensure restored item is unticked in Layer 1.
     setSelected((current) =>
       current.filter((item) => item !== id),
     );
-
     setDismissedCustomIds((current) =>
       current.filter((item) => item !== id),
     );
-
     logElectronics.unarchived(name);
-
     setSuccessMessage(
       `${name} restored.`,
     );
-
     setTimeout(() => {
       setSuccessMessage("");
     }, 5000);
   };
-
   // ============================================================
   // OPEN CUSTOM EDITOR (EDIT MODAL)
   // ============================================================
@@ -1609,27 +1326,22 @@ export default function ElectronicsModal({
   // Opens the shared add/edit dialog prefilled with the custom
   // electronics values, using the exact same layout as adding.
   // ============================================================
-
   const openCustomEditor = (
     electronics: Electronics,
   ) => {
     setEditingCustom(electronics);
     setCustomName(electronics.name);
-
     setCustomWatts(
       electronics.watts.replace(/W$/, ""),
     );
-
     setCustomPhotoLocal(null);
     setCustomPhotoUrl(electronics.imageUrl ?? null);
     setCustomPhotoOriginalUrl(
       electronics.imageUrl ?? null,
     );
-
     setCustomError("");
     setEditModalVisible(true);
   };
-
   // ============================================================
   // CUSTOM PHOTO (ADD/EDIT FORM PICKER)
   // ============================================================
@@ -1638,16 +1350,13 @@ export default function ElectronicsModal({
   // a local draft until Add/Save persists them (upload, swap
   // the row, delete the replaced object).
   // ============================================================
-
   const [photoPickerVisible, setPhotoPickerVisible] =
     useState(false);
-
   const handlePhotoSelect = (photo: PickedPhoto) => {
     // Form draft only: persistence happens on Add/Save.
     setCustomPhotoLocal(photo);
     setPhotoPickerVisible(false);
   };
-
   const handlePhotoRemove = () => {
     // Clearing the draft only: the stored object is deleted
     // on Save (or kept when the form is cancelled with no
@@ -1656,20 +1365,16 @@ export default function ElectronicsModal({
     setCustomPhotoUrl(null);
     setPhotoPickerVisible(false);
   };
-
   const formPhotoPreview =
     customPhotoLocal?.uri ?? customPhotoUrl;
-
   const handleBoxMenuToggle = (id: string) => {
     setOpenMenuId((current) =>
       current === id ? null : id,
     );
   };
-
   // ============================================================
   // AREA SECTIONS
   // ============================================================
-
   const sections = [
     "General",
     "Living Area",
@@ -1678,15 +1383,12 @@ export default function ElectronicsModal({
     "Work/Study Area",
     "Bathroom Area",
   ];
-
   // ============================================================
   // SEARCH FILTER
   // ============================================================
-
   const normalizedSearch = searchText
     .trim()
     .toLowerCase();
-
   // ============================================================
   // DISPLAY LIST (catalog-first, slim schema)
   // ============================================================
@@ -1699,7 +1401,6 @@ export default function ElectronicsModal({
   // stays displayed with the catalog boxes even while the fetch
   // is pending, fails, or filtered the row out.
   // ============================================================
-
   const propCustomFallback = useMemo(
     () =>
       selectedElectronics.filter(
@@ -1709,21 +1410,17 @@ export default function ElectronicsModal({
       ),
     [selectedElectronics, dismissedCustomIds],
   );
-
   const mergedCustoms = useMemo(() => {
     const byId = new Map<string, Electronics>(
       electronics.map((item) => [item.id, item]),
     );
-
     for (const item of propCustomFallback) {
       if (!byId.has(item.id)) {
         byId.set(item.id, item);
       }
     }
-
     return [...byId.values()];
   }, [electronics, propCustomFallback]);
-
   // Derived each render so React Compiler can memoize it
   // (react-hooks/preserve-manual-memoization). Catalog is
   // module-stable and small; no manual useMemo needed.
@@ -1731,7 +1428,6 @@ export default function ElectronicsModal({
     ...GIVEN_CATALOG.map(catalogToElectronics),
     ...mergedCustoms,
   ];
-
   const filteredElectronics =
     displayElectronics.filter(
       (electronics) =>
@@ -1740,24 +1436,19 @@ export default function ElectronicsModal({
           .toLowerCase()
           .includes(normalizedSearch),
     );
-
   // Customs visible in the section. Loading/empty states own
   // this list only when not searching; search results keep the
   // previous hide-when-no-match behavior.
   const customElectronics = filteredElectronics.filter(
     (item) => item.area === CUSTOM_AREA,
   );
-
   const showCustomStates = normalizedSearch === "";
-
   // ============================================================
   // LAYER 2 (ARCHIVED VIEWER) FILTER
   // ============================================================
-
   const normalizedArchiveSearch = archiveSearchText
     .trim()
     .toLowerCase();
-
   const filteredArchivedElectronics =
     archivedElectronics.filter(
       (electronics) =>
@@ -1766,10 +1457,8 @@ export default function ElectronicsModal({
           .toLowerCase()
           .includes(normalizedArchiveSearch),
     );
-
   const showArchivedStates =
     normalizedArchiveSearch === "";
-
   const openArchiveLayer = () => {
     setCustomError("");
     setArchiveSearchText("");
@@ -1781,7 +1470,6 @@ export default function ElectronicsModal({
     // the optimistic Layer 1 state.
     void loadArchived();
   };
-
   const closeArchiveLayer = () => {
     setArchiveSearchText("");
     setOpenMenuId(null);
@@ -1789,14 +1477,12 @@ export default function ElectronicsModal({
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     scrollToTop.reset();
   };
-
   // ============================================================
   // ACTION ROW (Add Custom + Archived, Layer 1 only)
   // ============================================================
   //
   // Layer 2 has no buttons; return uses the footer Back button.
   // ============================================================
-
   const renderActionRow = () => (
     <View style={styles.customSection}>
       <Pressable
@@ -1814,7 +1500,6 @@ export default function ElectronicsModal({
           size={20}
           color={colors.onPrimary}
         />
-
         <AppText
           variant="caption"
           numberOfLines={1}
@@ -1824,7 +1509,6 @@ export default function ElectronicsModal({
           Add Custom
         </AppText>
       </Pressable>
-
       <Pressable
         onPress={openArchiveLayer}
         style={({ pressed }) => [
@@ -1839,7 +1523,6 @@ export default function ElectronicsModal({
           size={18}
           color={colors.text}
         />
-
         <AppText
           variant="caption"
           numberOfLines={1}
@@ -1851,7 +1534,6 @@ export default function ElectronicsModal({
       </Pressable>
     </View>
   );
-
   // ============================================================
   // SELECT ALL (UNION-VISIBLE)
   // ============================================================
@@ -1861,7 +1543,6 @@ export default function ElectronicsModal({
   // pre-search selections are never dropped. Local-only like
   // toggleElectronics — persisted on Save.
   // ============================================================
-
   const handleSelectAll = () => {
     if (selectionBlocked) {
       setCustomError(
@@ -1870,15 +1551,12 @@ export default function ElectronicsModal({
       );
       return;
     }
-
     const target = normalizedSearch
       ? filteredElectronics
       : displayElectronics;
-
     if (target.length === 0) {
       return;
     }
-
     setSelected(
       normalizeSelection([
         ...selected,
@@ -1887,7 +1565,6 @@ export default function ElectronicsModal({
     );
     setCustomError("");
   };
-
   return (
     <Modal
       visible={visible}
@@ -1910,7 +1587,6 @@ export default function ElectronicsModal({
                   ? "Archived Electronics"
                   : "Select Electronics"}
               </AppText>
-
               {forced ? (
                 <AppText
                   variant="caption"
@@ -1922,7 +1598,6 @@ export default function ElectronicsModal({
                 </AppText>
               ) : null}
             </View>
-
             {forced ? null : (
               <Pressable
                 onPress={onClose}
@@ -1942,7 +1617,6 @@ export default function ElectronicsModal({
               </Pressable>
             )}
           </View>
-
           {/* Thin success banner: full-spread white strip pinned
               directly below the header, shared by both layers.
               Single text line + hairline, static while the list
@@ -1954,7 +1628,6 @@ export default function ElectronicsModal({
                 size={16}
                 color="#00805A"
               />
-
               <AppText
                 variant="caption"
                 numberOfLines={1}
@@ -1965,7 +1638,6 @@ export default function ElectronicsModal({
               </AppText>
             </View>
           ) : null}
-
           {forced && reserveBlocked ? (
             <View
               style={styles.errorBanner}
@@ -1976,7 +1648,6 @@ export default function ElectronicsModal({
                 size={16}
                 color={colors.error}
               />
-
               <AppText
                 variant="caption"
                 style={styles.errorBannerText}
@@ -1985,7 +1656,6 @@ export default function ElectronicsModal({
               </AppText>
             </View>
           ) : null}
-
           {/* Content */}
           <View style={styles.contentShell}>
             <ScrollView
@@ -2007,7 +1677,6 @@ export default function ElectronicsModal({
                     size={24}
                     color={colors.accentContent}
                   />
-
                   <View style={styles.advisoryText}>
                     <AppText
                       variant="body"
@@ -2016,7 +1685,6 @@ export default function ElectronicsModal({
                       Battery budget:{" "}
                       {BATTERY_USABLE_WH} Wh usable
                     </AppText>
-
                     <AppText
                       variant="caption"
                       style={
@@ -2033,7 +1701,6 @@ export default function ElectronicsModal({
                 </View>
               </View>
             ) : null}
-
             {/* Search (Layer 1 only; Layer 2 has its own search below) */}
             {layer === 1 ? (
               <View style={styles.searchRow}>
@@ -2049,11 +1716,9 @@ export default function ElectronicsModal({
                 </View>
               </View>
             ) : null}
-
             {/* Action row Layer 1 only here; Layer 2 renders it
                 below its own search box. */}
             {layer === 1 ? renderActionRow() : null}
-
             {/* Custom Electronics Layer 1 only (header always shows) */}
             {layer === 1 &&
               (showCustomStates ||
@@ -2066,7 +1731,6 @@ export default function ElectronicsModal({
                     >
                       Custom Electronics
                     </AppText>
-
                     <View
                       style={[
                         styles.sectionLine,
@@ -2077,7 +1741,6 @@ export default function ElectronicsModal({
                       ]}
                     />
                   </View>
-
                   {isLoadingCustoms &&
                   showCustomStates ? (
                     <EmptyState
@@ -2094,7 +1757,6 @@ export default function ElectronicsModal({
                             selected.includes(
                               electronics.id,
                             );
-
                           return (
                             <ElectronicsBox
                               key={electronics.id}
@@ -2156,7 +1818,6 @@ export default function ElectronicsModal({
                   ) : null}
                 </View>
               )}
-
             {/* Appliance Categories (Layer 1 only) */}
             {layer === 1 &&
               sections.map((section) => {
@@ -2165,11 +1826,9 @@ export default function ElectronicsModal({
                     (item) =>
                       item.area === section,
                   );
-
                 if (items.length === 0) {
                   return null;
                 }
-
                 return (
                   <View
                     key={section}
@@ -2182,7 +1841,6 @@ export default function ElectronicsModal({
                       >
                         {section}
                       </AppText>
-
                       <View
                         style={[
                           styles.sectionLine,
@@ -2193,14 +1851,12 @@ export default function ElectronicsModal({
                         ]}
                       />
                     </View>
-
                     <View style={styles.grid}>
                       {items.map((electronics) => {
                         const isSelected =
                           selected.includes(
                             electronics.id,
                           );
-
                         return (
                           <ElectronicsBox
                             key={electronics.id}
@@ -2227,7 +1883,6 @@ export default function ElectronicsModal({
                   </View>
                 );
               })}
-
             {/* No Search Results (Layer 1 only) */}
             {layer === 1 &&
               normalizedSearch.length > 0 &&
@@ -2240,7 +1895,6 @@ export default function ElectronicsModal({
                       colors.textSecondary
                     }
                   />
-
                   <AppText
                     variant="caption"
                     style={styles.noResultsText}
@@ -2249,7 +1903,6 @@ export default function ElectronicsModal({
                   </AppText>
                 </View>
               )}
-
             {/* ================= LAYER 2: ARCHIVED VIEWER ================= */}
             {layer === 2 ? (
               <>
@@ -2261,7 +1914,6 @@ export default function ElectronicsModal({
                       size={24}
                       color={colors.accentContent}
                     />
-
                     <View style={styles.advisoryText}>
                       <AppText
                         variant="body"
@@ -2269,7 +1921,6 @@ export default function ElectronicsModal({
                       >
                         Archived Electronics
                       </AppText>
-
                       <AppText
                         variant="caption"
                         style={
@@ -2283,7 +1934,6 @@ export default function ElectronicsModal({
                     </View>
                   </View>
                 </View>
-
                 {/* Archived search */}
                 <View style={styles.searchRow}>
                   <View style={styles.searchBoxFlex}>
@@ -2299,7 +1949,6 @@ export default function ElectronicsModal({
                     />
                   </View>
                 </View>
-
                 {/* Archived grid (same box layout, viewer-only) */}
                 <View style={styles.section}>
                   <View style={styles.sectionHeader}>
@@ -2309,7 +1958,6 @@ export default function ElectronicsModal({
                     >
                       Archived Electronics
                     </AppText>
-
                     <View
                       style={[
                         styles.sectionLine,
@@ -2320,7 +1968,6 @@ export default function ElectronicsModal({
                       ]}
                     />
                   </View>
-
                   {isLoadingCustoms &&
                   showArchivedStates ? (
                     <EmptyState
@@ -2386,7 +2033,6 @@ export default function ElectronicsModal({
                     />
                   ) : null}
                 </View>
-
                 {/* No Archived Search Results */}
                 {normalizedArchiveSearch.length > 0 &&
                   filteredArchivedElectronics.length ===
@@ -2399,7 +2045,6 @@ export default function ElectronicsModal({
                           colors.textSecondary
                         }
                       />
-
                       <AppText
                         variant="caption"
                         style={styles.noResultsText}
@@ -2411,7 +2056,6 @@ export default function ElectronicsModal({
               </>
             ) : null}
             </ScrollView>
-
             <ScrollToTopButton
               enabled={scrollToTop.enabled}
               onPress={scrollToTop.scrollToTop}
@@ -2419,7 +2063,6 @@ export default function ElectronicsModal({
               bottomOffset={Spacing.md}
             />
           </View>
-
           {customError &&
           !addModalVisible &&
           !editModalVisible ? (
@@ -2433,7 +2076,6 @@ export default function ElectronicsModal({
                 size={17}
                 color={colors.error}
               />
-
               <AppText
                 variant="caption"
                 style={styles.errorBannerText}
@@ -2442,7 +2084,6 @@ export default function ElectronicsModal({
               </AppText>
             </View>
           ) : null}
-
           {/* Footer: Layer 1 = selection actions, Layer 2 = viewer count + back */}
           {layer === 2 ? (
             <View style={styles.footer}>
@@ -2457,7 +2098,6 @@ export default function ElectronicsModal({
                     size={17}
                     color={colors.headerContent}
                   />
-
                   <AppText
                     variant="caption"
                     style={styles.selectedText}
@@ -2468,7 +2108,6 @@ export default function ElectronicsModal({
                   </AppText>
                 </View>
               </View>
-
               <View style={styles.footerButtons}>
                 <Pressable
                   onPress={closeArchiveLayer}
@@ -2499,7 +2138,6 @@ export default function ElectronicsModal({
                   size={17}
                   color={colors.headerContent}
                 />
-
                 <AppText
                   variant="caption"
                   style={styles.selectedText}
@@ -2511,7 +2149,6 @@ export default function ElectronicsModal({
                   selected
                 </AppText>
               </View>
-
               <View
                 style={styles.selectedGroup}
                 accessibilityRole="text"
@@ -2522,7 +2159,6 @@ export default function ElectronicsModal({
                   size={17}
                   color={colors.headerContent}
                 />
-
                 <AppText
                   variant="caption"
                   style={styles.selectedText}
@@ -2533,7 +2169,6 @@ export default function ElectronicsModal({
                 </AppText>
               </View>
             </View>
-
             {forced ? (
               <>
                 {currentAssessment ? (
@@ -2543,7 +2178,6 @@ export default function ElectronicsModal({
                     />
                   </View>
                 ) : null}
-
                 <View style={styles.footerButtons}>
                   <Pressable
                     onPress={handleCheckRecommendation}
@@ -2568,7 +2202,6 @@ export default function ElectronicsModal({
                       )}
                     </AppText>
                   </Pressable>
-
                   {currentAssessment?.verdict &&
                   currentAssessment.verdict !==
                     "notRecommended" &&
@@ -2620,7 +2253,6 @@ export default function ElectronicsModal({
                     Select All
                   </AppText>
                 </Pressable>
-
                 <Pressable
                   onPress={handleReset}
                   style={({ pressed }) => [
@@ -2635,7 +2267,6 @@ export default function ElectronicsModal({
                     Reset
                   </AppText>
                 </Pressable>
-
                 <Pressable
                   onPress={() => void handleSave()}
                   disabled={isLoadingCustoms || isSaving}
@@ -2672,7 +2303,6 @@ export default function ElectronicsModal({
             </View>
           )}
         </View>
-
         <CustomElectronicsModal
           visible={addModalVisible}
           name={customName}
@@ -2687,7 +2317,6 @@ export default function ElectronicsModal({
               /[^\d.-]/g,
               "",
             );
-
             setCustomWatts(value);
             setCustomError("");
           }}
@@ -2699,7 +2328,6 @@ export default function ElectronicsModal({
             setPhotoPickerVisible(true)
           }
         />
-
         <CustomElectronicsModal
           visible={editModalVisible}
           mode="edit"
@@ -2715,7 +2343,6 @@ export default function ElectronicsModal({
               /[^\d.-]/g,
               "",
             );
-
             setCustomWatts(value);
             setCustomError("");
           }}
@@ -2728,7 +2355,6 @@ export default function ElectronicsModal({
             setPhotoPickerVisible(true)
           }
         />
-
         <MediaPickerModal
           visible={photoPickerVisible}
           hasPhoto={formPhotoPreview !== null}
@@ -2740,7 +2366,6 @@ export default function ElectronicsModal({
     </Modal>
   );
 }
-
 const getStyles = (colors: AppColors) =>
   StyleSheet.create({
   overlay: {
@@ -2748,7 +2373,6 @@ const getStyles = (colors: AppColors) =>
     backgroundColor: colors.overlay,
     justifyContent: "flex-end",
   },
-
   modal: {
     height: "92%",
     backgroundColor: colors.background,
@@ -2756,7 +2380,6 @@ const getStyles = (colors: AppColors) =>
     borderTopRightRadius: Radius.lg,
     overflow: "hidden",
   },
-
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -2767,47 +2390,39 @@ const getStyles = (colors: AppColors) =>
     borderBottomWidth: 1,
     borderBottomColor: colors.headerBackground,
   },
-
   title: {
     fontSize: Typography.heading,
     fontWeight: "700",
     color: colors.headerContent,
   },
-
   titleGroup: {
     flex: 1,
     gap: 2,
   },
-
   forcedHeaderMessage: {
     color: colors.headerContent,
     fontSize: Typography.caption,
     fontWeight: "600",
   },
-
   closeButton: {
     width: Touch.target,
     height: Touch.target,
     alignItems: "center",
     justifyContent: "center",
   },
-
   content: {
     flex: 1,
     backgroundColor: colors.background,
   },
-
   contentShell: {
     flex: 1,
     position: "relative",
   },
-
   contentContainer: {
     padding: Spacing.lg,
     paddingBottom: Spacing.xl,
     backgroundColor: colors.background,
   },
-
   advisory: {
     backgroundColor: colors.surface,
     borderWidth: 2,
@@ -2816,59 +2431,49 @@ const getStyles = (colors: AppColors) =>
     padding: 13,
     marginBottom: Spacing.lg,
   },
-
   advisoryRow: {
     flexDirection: "row",
     alignItems: "center",
   },
-
   advisoryText: {
     flex: 1,
     marginLeft: 10,
   },
-
   advisoryTitle: {
     color: colors.text,
     fontWeight: "700",
     fontSize: 20,
   },
-
   advisoryDescription: {
     color: colors.textSecondary,
     lineHeight: 18,
     marginTop: 3,
     fontSize: 14,
   },
-
   customSection: {
     flexDirection: "row",
     gap: 8,
     marginBottom: Spacing.lg,
   },
-
   section: {
     marginBottom: Spacing.lg,
   },
-
   sectionTitle: {
     color: colors.text,
     fontWeight: "700",
     fontSize: 20,
   },
-
   sectionHeader: {
     alignSelf: "flex-start",
     marginTop: 3,
     marginBottom: Spacing.md,
   },
-
   sectionLine: {
     width: "100%",
     height: 3,
     borderRadius: 2,
     marginTop: 2,
   },
-
   // Loading/empty state card for the custom section only. The
   // fixed height overrides EmptyState's base 90% height so the
   // card cannot stretch during loading. It matches the custom
@@ -2879,7 +2484,6 @@ const getStyles = (colors: AppColors) =>
     height: 234,
     marginBottom: Spacing.md,
   },
-
   customButton: {
     minHeight: Control.button,
     flexDirection: "row",
@@ -2889,17 +2493,14 @@ const getStyles = (colors: AppColors) =>
     backgroundColor: colors.primary,
     borderRadius: Radius.md,
   },
-
   customButtonText: {
     color: colors.onPrimary,
     fontWeight: "700",
     fontSize: 14,
   },
-
   customButtonHalf: {
     flex: 1,
   },
-
   archiveRowButton: {
     flex: 1,
     minHeight: Control.button,
@@ -2910,45 +2511,37 @@ const getStyles = (colors: AppColors) =>
     backgroundColor: colors.primarySoft,
     borderRadius: Radius.md,
   },
-
   archiveRowButtonText: {
     flexShrink: 1,
     color: colors.text,
     fontWeight: "700",
     fontSize: 14,
   },
-
   grid: electronicsCardGrid,
-
   searchRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 8,
   },
-
   searchBoxFlex: {
     flex: 1,
   },
-
   noResults: {
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 35,
     gap: 8,
   },
-
   noResultsText: {
     color: colors.textSecondary,
     textAlign: "center",
   },
-
   footer: {
     padding: Spacing.lg,
     borderTopWidth: 1,
     borderTopColor: colors.headerBackground,
     backgroundColor: colors.headerBackground,
   },
-
   selectedInfo: {
     minHeight: 25,
     flexDirection: "row",
@@ -2957,29 +2550,24 @@ const getStyles = (colors: AppColors) =>
     gap: 16,
     marginBottom: 8,
   },
-
   selectedGroup: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
   },
-
   selectedText: {
     color: colors.headerContent,
     fontSize: 14,
   },
-
   assessmentPanel: {
     gap: 10,
     marginBottom: 12,
   },
-
   footerButtons: {
     flexDirection: "row",
     gap: 8,
   },
-
   resetButton: {
     flex: 1,
     minHeight: Control.button,
@@ -2988,13 +2576,11 @@ const getStyles = (colors: AppColors) =>
     borderRadius: Radius.md,
     backgroundColor: colors.primarySoft,
   },
-
   resetText: {
     color: colors.text,
     fontWeight: "700",
     fontSize: 14,
   },
-
   actionButton: {
     flex: 1,
     minHeight: Control.button,
@@ -3003,22 +2589,18 @@ const getStyles = (colors: AppColors) =>
     borderRadius: Radius.md,
     backgroundColor: colors.primarySoft,
   },
-
   actionText: {
     color: colors.text,
     fontWeight: "700",
     fontSize: 14,
   },
-
   pressed: {
     opacity: 0.7,
   },
-
   buttonPressed: {
     backgroundColor: colors.glass.whiteStrong,
     opacity: 1,
   },
-
   // Thin full-spread success strip pinned directly below the
   // header (outside the scroll padding). Frozen white + frozen
   // dark-green ink so it stays readable in both themes, same
@@ -3034,13 +2616,11 @@ const getStyles = (colors: AppColors) =>
     borderBottomWidth: 1,
     borderBottomColor: colors.cardBorder,
   },
-
   successBannerText: {
     flex: 1,
     color: "#14532D",
     fontWeight: "600",
   },
-
   errorBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -3051,7 +2631,6 @@ const getStyles = (colors: AppColors) =>
     borderTopWidth: 1,
     borderTopColor: colors.error,
   },
-
   errorBannerText: {
     flex: 1,
     color: colors.error,

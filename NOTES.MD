@@ -142,7 +142,7 @@ Important: **Total Energy** in the Solar card maps to `"INA219 Load Side total e
 | Combined peak load | `result.combinedPeakWatts` | number | `W` | current load + selected peak watts |
 | Current load | `result.currentLoadW` | number | `W` | from live `current_load` |
 | Better options | `result.alternatives` | array | — | shown when available |
-| Appliance watt range | selected electronics | string | `W` | e.g. `35-75W` |
+| Appliance exact watts | selected electronics | number | `W` | e.g. `75W`; no min/max |
 
 ### B4. Device Status Badges
 

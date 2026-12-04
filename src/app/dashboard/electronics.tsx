@@ -182,7 +182,7 @@ export default function ElectronicsScreen() {
       const mapped: SelectedElectronics[] = items.map((item) => ({
         id: item.id,
         name: item.name,
-        watts: item.wattMax,
+        watts: item.watts,
         area: item.area ?? "—",
         imageUrl: item.imageUrl ?? null,
         source: item.source,
@@ -364,15 +364,22 @@ export default function ElectronicsScreen() {
   // ---- Mandatory registration submit ----
   const handleMandatoryRegister = useCallback(
     async (payload: MandatoryRegisterPayload) => {
-      const rest = pendingRef.current.slice(1);
-      setPending(rest);
-      clearCountdown();
-      mandatoryVisibleRef.current = rest.length > 0;
-      setMandatoryPanelVisible(rest.length > 0);
-
       try {
         const user = await getAuthenticatedUserSafe();
-        if (user) {
+        if (!user) throw new Error("You must be signed in to register electronics.");
+
+        let error: { message: string } | null = null;
+        if (payload.source === "catalog" && payload.catalogKey) {
+          const result = await supabase.from("electronics").upsert({
+            user_id: user.id,
+            electronics_name: payload.name.trim(),
+            type: "given",
+            catalog_key: payload.catalogKey,
+            watts: payload.watts,
+            selection: true,
+          }, { onConflict: "user_id,catalog_key" });
+          error = result.error;
+        } else {
           let imageUrl: string | null = null;
           if (payload.imageUri) {
             const upload = await uploadElectronicsPhoto(
@@ -380,22 +387,32 @@ export default function ElectronicsScreen() {
               payload.imageUri,
               payload.imageMimeType ?? undefined,
             );
-            if (upload.success && upload.url) imageUrl = upload.url;
+            if (!upload.success || !upload.url) throw new Error(upload.error ?? "Unable to upload photo.");
+            imageUrl = upload.url;
           }
-          await supabase.from("electronics").insert({
+          const result = await supabase.from("electronics").insert({
             user_id: user.id,
             electronics_name: payload.name.trim(),
             type: "custom",
-            wattage_min: payload.watts,
-            wattage_max: payload.watts,
+            watts: payload.watts,
             image_url: imageUrl,
             selection: true,
           });
+          error = result.error;
         }
-      } catch {
-        // ignore — refresh will show current state
-      } finally {
-        void loadSelectedElectronics();
+        if (error) throw new Error(error.message);
+
+        const rest = pendingRef.current.slice(1);
+        setPending(rest);
+        clearCountdown();
+        mandatoryVisibleRef.current = rest.length > 0;
+        setMandatoryPanelVisible(rest.length > 0);
+        await loadSelectedElectronics();
+      } catch (error) {
+        // Keep mandatory pending + form for retry; surface via console.
+        console.error("Mandatory registration failed", error);
+        mandatoryVisibleRef.current = true;
+        setMandatoryPanelVisible(true);
       }
     },
     [setPending, clearCountdown, loadSelectedElectronics],

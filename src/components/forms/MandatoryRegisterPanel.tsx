@@ -12,6 +12,11 @@ import {
 } from "react-native";
 
 import AppText from "@/components/ui/AppText";
+import {
+  CATALOG_IMAGES,
+  GIVEN_CATALOG,
+  type CatalogItem,
+} from "@/constants/electronicsCatalog";
 
 // ============================================================
 // MANDATORY REGISTER ELECTRONICS PANEL
@@ -42,13 +47,22 @@ export type AdviceLevel = {
   text: string;
 };
 
+export type MandatoryRegisterSource =
+  | "detected"
+  | "catalog";
+
 export type MandatoryRegisterPayload = {
   name: string;
+  /** Exact watts; no min/max. */
   watts: number;
   area: string;
   imageUri?: string | null;
   imageMimeType?: string | null;
   detection: PlugInDetection;
+  /** `catalog` = reuse GIVEN_CATALOG item; `detected` = user-entered. */
+  source?: MandatoryRegisterSource;
+  catalogKey?: string | null;
+  appId?: string | null;
 };
 
 export type MandatoryRegisterPanelProps = {
@@ -150,6 +164,8 @@ function RegisterForm({
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [imageMimeType, setImageMimeType] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [catalogKey, setCatalogKey] = useState<string | null>(null);
+  const [source, setSource] = useState<MandatoryRegisterSource>("detected");
 
   const watts = useMemo(() => {
     const n = Number(wattsStr);
@@ -159,6 +175,26 @@ function RegisterForm({
   const violation = watts > 0 ? capacityViolationFor(watts) : null;
   const advice = watts > 0 ? adviceFor(watts) : null;
   const canSubmit = name.trim().length > 0 && watts > 0 && watts <= MAX_WATTS && !violation;
+
+  const selectedCatalogImage = catalogKey
+    ? CATALOG_IMAGES[catalogKey] ?? null
+    : null;
+
+  const applyCatalog = useCallback((item: CatalogItem) => {
+    setSource("catalog");
+    setCatalogKey(item.key);
+    setName(item.name);
+    setWattsStr(String(item.watts));
+    setArea(item.uiArea);
+    setImageUri(null);
+    setImageMimeType(null);
+    setFormError(null);
+  }, []);
+
+  const clearCatalog = useCallback(() => {
+    setSource("detected");
+    setCatalogKey(null);
+  }, []);
 
   const handlePickImage = useCallback(async () => {
     try {
@@ -204,8 +240,11 @@ function RegisterForm({
       imageUri,
       imageMimeType,
       detection,
+      source,
+      catalogKey,
+      appId: null,
     });
-  }, [name, watts, area, imageUri, imageMimeType, capacityViolationFor, onSubmit, detection]);
+  }, [name, watts, area, imageUri, imageMimeType, capacityViolationFor, onSubmit, detection, source, catalogKey]);
 
   const shownError = formError ?? violation ?? null;
 
@@ -240,6 +279,69 @@ function RegisterForm({
         </View>
       ) : null}
 
+      {/* CATALOG OR DETECTED */}
+      <View style={styles.catalogSection}>
+        <View style={styles.catalogHeaderRow}>
+          <AppText style={styles.fieldLabel}>Choose Appliance</AppText>
+          <View style={styles.sourceTabs}>
+            <Pressable
+              onPress={() => { clearCatalog(); }}
+              style={[styles.sourceTab, source === "detected" ? styles.sourceTabActive : null]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: source === "detected" }}
+              accessibilityLabel="Use detected electronics"
+            >
+              <AppText style={styles.sourceTabText}>Detected</AppText>
+            </Pressable>
+            <Pressable
+              onPress={() => { setSource("catalog"); }}
+              style={[styles.sourceTab, source === "catalog" ? styles.sourceTabActive : null]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: source === "catalog" }}
+              accessibilityLabel="Scroll and select catalog electronics"
+            >
+              <AppText style={styles.sourceTabText}>Catalog</AppText>
+            </Pressable>
+          </View>
+        </View>
+
+        {source === "catalog" ? (
+          <ScrollView
+            horizontal
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator
+            style={styles.catalogScroll}
+            contentContainerStyle={styles.catalogList}
+          >
+            {GIVEN_CATALOG.map((item) => {
+              const active = catalogKey === item.key;
+              const image = CATALOG_IMAGES[item.key];
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => applyCatalog(item)}
+                  style={[styles.catalogItem, active ? styles.catalogItemActive : null]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`${item.name}, exact ${item.watts} watts, ${item.uiArea}`}
+                >
+                  <View style={styles.catalogImageWrap}>
+                    {image ? (
+                      <Image source={image} style={styles.catalogImage} resizeMode="contain" />
+                    ) : (
+                      <AppText style={styles.noPhoto}>No image</AppText>
+                    )}
+                  </View>
+                  <AppText style={styles.catalogName} numberOfLines={2}>{item.name}</AppText>
+                  <AppText style={styles.catalogWatts}>{`${item.watts} W`}</AppText>
+                  <AppText style={styles.catalogArea} numberOfLines={1}>{item.uiArea}</AppText>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+      </View>
+
       {/* APPLIANCE NAME */}
       <View>
         <AppText style={styles.fieldLabel}>
@@ -248,7 +350,7 @@ function RegisterForm({
         <TextInput
           style={styles.input}
           value={name}
-          onChangeText={setName}
+          onChangeText={(text) => { clearCatalog(); setName(text); }}
           placeholder="e.g., Stand Fan, Laptop, TV"
           placeholderTextColor="#6B7280"
           accessibilityLabel="Appliance Name"
@@ -257,7 +359,7 @@ function RegisterForm({
           {QUICK_NAMES.map((qn) => (
             <Pressable
               key={qn}
-              onPress={() => setName(qn)}
+              onPress={() => { clearCatalog(); setName(qn); }}
               style={styles.quickNameChip}
               accessibilityRole="button"
               accessibilityLabel={`Use name ${qn}`}
@@ -277,7 +379,7 @@ function RegisterForm({
           <TextInput
             style={[styles.input, styles.inputBold]}
             value={wattsStr}
-            onChangeText={setWattsStr}
+            onChangeText={(text) => { clearCatalog(); setWattsStr(text); }}
             keyboardType="numeric"
             placeholder="W"
             placeholderTextColor="#6B7280"
@@ -316,6 +418,8 @@ function RegisterForm({
           <View style={styles.imagePreview}>
             {imageUri ? (
               <Image source={{ uri: imageUri }} style={styles.imagePreviewImg} resizeMode="cover" />
+            ) : selectedCatalogImage ? (
+              <Image source={selectedCatalogImage} style={styles.imagePreviewImg} resizeMode="contain" />
             ) : (
               <AppText style={styles.noPhoto}>No photo</AppText>
             )}
@@ -415,6 +519,21 @@ const styles = StyleSheet.create({
   advicePill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, flexShrink: 0 },
   advicePillText: { fontSize: 11, fontWeight: "800" },
 
+  catalogSection: { gap: 8 },
+  catalogHeaderRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  sourceTabs: { flexDirection: "row", gap: 6 },
+  sourceTab: { borderWidth: 1, borderColor: BORDER, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: "#FFFFFF" },
+  sourceTabActive: { backgroundColor: GREEN, borderColor: GREEN },
+  sourceTabText: { fontSize: 11, fontWeight: "800", color: TEXT },
+  catalogScroll: { maxHeight: 150 },
+  catalogList: { gap: 8, paddingRight: 8 },
+  catalogItem: { width: 112, borderWidth: 1, borderColor: BORDER, borderRadius: 12, padding: 8, backgroundColor: "#FFFFFF", gap: 4 },
+  catalogItemActive: { borderColor: GREEN, backgroundColor: "#F0FDF4" },
+  catalogImageWrap: { height: 48, alignItems: "center", justifyContent: "center" },
+  catalogImage: { width: 44, height: 44 },
+  catalogName: { color: TEXT, fontSize: 11, fontWeight: "800", lineHeight: 14 },
+  catalogWatts: { color: GREEN, fontSize: 11, fontWeight: "800" },
+  catalogArea: { color: MUTED, fontSize: 10 },
   limitAlert: {
     backgroundColor: RED_BG,
     borderWidth: 1,
