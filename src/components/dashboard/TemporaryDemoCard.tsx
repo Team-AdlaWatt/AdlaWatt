@@ -22,7 +22,8 @@ import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 //   Test Forced Overload-> simulateForcedOverload(450,'Rice Cooker')
 //                          +450W, 'Rice Cooker'
 // `demoMode` is mutually exclusive (ONE panel at a time);
-// never both. No database writes. `__DEV__`-only; remove later.
+// never both. No database writes. TEMPORARY TEST ONLY — visible
+// always (not `__DEV__`); remove this card before release.
 // Title card (ScreenHeaderCard) is unaffected.
 // ============================================================
 
@@ -39,6 +40,9 @@ const PLUG_IN_PRESET: PlugInDetection = {
 
 // Prototype `simulateForcedOverload(450, 'Rice Cooker')`.
 const OVERLOAD_PRESET = { name: "Rice Cooker", watts: 450 };
+
+// TEMPORARY — set false / delete to remove this test card.
+const TEMP_DEMO_ENABLED = true;
 
 const SAFE_ADVICE: AdviceLevel = { label: "Safe", bg: "#DCFCE7", text: "#166534" };
 const noViolation = (): string | null => null;
@@ -59,7 +63,8 @@ export default function TemporaryDemoCard(props: TemporaryDemoCardProps) {
   const styles = createStyles(colors);
   const [demoMode, setDemoMode] = useState<DemoMode>("none");
 
-  if (!__DEV__) return null;
+  // Temporary test card — always visible (not gated on __DEV__).
+  if (!TEMP_DEMO_ENABLED) return null;
 
   // ONE panel at a time.
   const openMandatory = () => setDemoMode((m) => (m === "mandatory" ? "none" : "mandatory"));
