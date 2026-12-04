@@ -5,6 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { SettingsProvider } from "@/context/SettingsContext";
 
 import AccountSessionGuard from "@/components/auth/AccountSessionGuard";
 import AppUpdateGuard from "@/components/updates/AppUpdateGuard";
@@ -82,17 +83,19 @@ function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <PushRegistrationSync />
+        <SettingsProvider>
+          <PushRegistrationSync />
 
-        <Slot />
+          <Slot />
 
-        {/* Cross-cutting session watcher: an account deleted
-            while the app is open keeps a valid JWT until it
-            expires, so the dashboard would keep rendering.
-            Mounted here (above every route) so the takeover
-            covers dashboard, admin, and auth. */}
-        <AccountSessionGuard />
-        <AppUpdateGuard />
+          {/* Cross-cutting session watcher: an account deleted
+              while the app is open keeps a valid JWT until it
+              expires, so the dashboard would keep rendering.
+              Mounted here (above every route) so the takeover
+              covers dashboard, admin, and auth. */}
+          <AccountSessionGuard />
+          <AppUpdateGuard />
+        </SettingsProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

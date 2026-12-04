@@ -1,5 +1,11 @@
 # Dashboard screen has clean and consistent UI
 
+> **Canonical sizing:** Dashboard screen rendered at `FontSizeOption.Medium`
+> (`scale = 1`) is the app-wide standard. Shared `DashboardMedium`, `Type`,
+> `Spacing`, `Radius`, `Card`, `Touch`, `Bar`, `Control`, `Field`, `OptionRow`,
+> `Sheet`; `AppText` + `useTypography` inherit `Medium`. `Small`/`Big` scale
+> relative; colors/font-family/order unchanged. `src/constants/dashboardMedium.ts`.
+
 > Scope: `src/app/dashboard/index.tsx` (Dashboard screen) and dashboard components.
 > Keep the existing clean, consistent card language; remove redundant/duplicated
 > UI; make titles readable; **colors unchanged**; section order/flow preserved.

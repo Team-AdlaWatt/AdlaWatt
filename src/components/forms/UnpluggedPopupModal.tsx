@@ -13,6 +13,7 @@ import {
   useAppColors,
   type AppColors,
 } from "@/hooks/useAppColors";
+import AppText from "@/components/ui/AppText";
 
 type UnpluggedPopupModalProps = {
   visible: boolean;
@@ -51,37 +52,37 @@ export default function UnpluggedPopupModal({
           <View style={styles.iconWrap}>
             <Text style={styles.icon}>🔌</Text>
           </View>
-          <Text style={styles.title}>
+          <AppText style={styles.title}>
             {t("dashboard.unpluggedModal.title", {
               defaultValue: "Appliance Unplugged",
             })}
-          </Text>
-          <Text style={styles.message}>
+          </AppText>
+          <AppText style={styles.message}>
             {t("dashboard.unpluggedModal.message", {
               defaultValue: "{{name}} has been unplugged.",
               name: applianceName,
             })}
-          </Text>
+          </AppText>
           <View style={styles.actions}>
             <Pressable
               onPress={onClose}
               style={styles.dismissButton}
             >
-              <Text style={styles.dismissText}>
+              <AppText style={styles.dismissText}>
                 {t("dashboard.unpluggedModal.dismiss", {
                   defaultValue: "Dismiss",
                 })}
-              </Text>
+              </AppText>
             </Pressable>
             <Pressable
               onPress={handleConfirm}
               style={styles.confirmButton}
             >
-              <Text style={styles.confirmText}>
+              <AppText style={styles.confirmText}>
                 {t("dashboard.unpluggedModal.confirm", {
                   defaultValue: "Confirm",
                 })}
-              </Text>
+              </AppText>
             </Pressable>
           </View>
         </View>

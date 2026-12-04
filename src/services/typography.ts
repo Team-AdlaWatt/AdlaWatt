@@ -36,7 +36,7 @@ export const FONT_SIZE_OPTIONS: FontSizeOption[] =
 // SIZE SCALE
 // ============================================================
 
-const FONT_SCALES: Record<
+export const FONT_SCALES: Record<
   FontSizeOption,
   number
 > = {

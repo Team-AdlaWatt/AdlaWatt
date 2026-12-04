@@ -91,6 +91,7 @@ import {
   deriveSystemAdvisories,
   getSystemFlowMetrics,
 } from "@/services/systemFlow";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import { logPower } from "@/services/activityLogService";
 import { formatLastSeen } from "@/utils/monitoringDisplay";
 import { useConnectivity } from "@/hooks/useConnectivity";
@@ -973,12 +974,7 @@ export default function DashboardScreen() {
     );
   }
 
-const dashboardDimensions = {
-  horizontalPadding: 16,
-  sectionSpacing: 18,
-  cardRadius: 16,
-  monitorGap: 10,
-};
+const dashboardDimensions = DashboardMedium.dashboard;
 
 const getStyles = (colors: AppColors) =>
   StyleSheet.create({

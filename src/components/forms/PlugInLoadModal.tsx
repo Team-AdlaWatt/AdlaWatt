@@ -20,6 +20,7 @@ import {
   useAppColors,
   type AppColors,
 } from "@/hooks/useAppColors";
+import AppText from "@/components/ui/AppText";
 
 type PlugInLoadModalProps = {
   visible: boolean;
@@ -84,17 +85,17 @@ export default function PlugInLoadModal({
               <Text style={styles.icon}>âš¡</Text>
             </View>
             <View style={styles.titleWrap}>
-              <Text style={styles.title}>
+              <AppText style={styles.title}>
                 {t("dashboard.plugInModal.title", {
                   defaultValue: "Plug-In Load Detected",
                 })}
-              </Text>
-              <Text style={styles.subtitle}>
+              </AppText>
+              <AppText style={styles.subtitle}>
                 {t("dashboard.plugInModal.subtitle", {
                   defaultValue:
                     "A new appliance has been detected. Please confirm details before it is added to the system.",
                 })}
-              </Text>
+              </AppText>
             </View>
           </View>
           <ScrollView
@@ -103,11 +104,11 @@ export default function PlugInLoadModal({
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.fieldRow}>
-              <Text style={styles.fieldLabel}>
+              <AppText style={styles.fieldLabel}>
                 {t("dashboard.plugInModal.applianceName", {
                   defaultValue: "Appliance Name",
                 })}
-              </Text>
+              </AppText>
               <TextInput
                 style={styles.input}
                 value={name}
@@ -119,11 +120,11 @@ export default function PlugInLoadModal({
               />
             </View>
             <View style={styles.fieldRow}>
-              <Text style={styles.fieldLabel}>
+              <AppText style={styles.fieldLabel}>
                 {t("dashboard.plugInModal.watts", {
                   defaultValue: "Power (Watts)",
                 })}
-              </Text>
+              </AppText>
               <TextInput
                 style={styles.input}
                 value={wattsStr}
@@ -136,11 +137,11 @@ export default function PlugInLoadModal({
               />
             </View>
             <View style={styles.fieldRow}>
-              <Text style={styles.fieldLabel}>
+              <AppText style={styles.fieldLabel}>
                 {t("dashboard.plugInModal.area", {
                   defaultValue: "Area / Room",
                 })}
-              </Text>
+              </AppText>
               <View style={styles.areaChipRow}>
                 {AREAS.map((a) => (
                   <Pressable
@@ -153,24 +154,24 @@ export default function PlugInLoadModal({
                         : {}),
                     }}
                   >
-                    <Text
+                    <AppText
                       style={{
                         ...styles.areaChipText,
                         ...(area === a ? { color: colors.onPrimary } : {}),
                       }}
                     >
                       {a}
-                    </Text>
+                    </AppText>
                   </Pressable>
                 ))}
               </View>
             </View>
             <View style={styles.fieldRow}>
-              <Text style={styles.fieldLabel}>
+              <AppText style={styles.fieldLabel}>
                 {t("dashboard.plugInModal.quickFill", {
                   defaultValue: "Quick Fill",
                 })}
-              </Text>
+              </AppText>
               <View style={styles.quickFillRow}>
                 {QUICK_FILLS.map((item) => (
                   <Pressable
@@ -178,19 +179,19 @@ export default function PlugInLoadModal({
                     onPress={() => handleQuickFill(item)}
                     style={styles.quickFillChip}
                   >
-                    <Text style={styles.quickFillChipText}>
+                    <AppText style={styles.quickFillChipText}>
                       {item.label}
-                    </Text>
+                    </AppText>
                   </Pressable>
                 ))}
               </View>
             </View>
             <View style={styles.safetyRow}>
-              <Text style={styles.safetyLabel}>
+              <AppText style={styles.safetyLabel}>
                 {t("dashboard.plugInModal.safety", {
                   defaultValue: "Safety Assessment",
                 })}
-              </Text>
+              </AppText>
               <View style={styles.badgeWrap}>
                 <View
                   style={[
@@ -205,7 +206,7 @@ export default function PlugInLoadModal({
                     },
                   ]}
                 >
-                  <Text style={styles.badgeText}>
+                  <AppText style={styles.badgeText}>
                     {wattsValid
                       ? t("dashboard.plugInModal.safe", {
                           defaultValue: "Safe to add",
@@ -213,18 +214,18 @@ export default function PlugInLoadModal({
                       : t("dashboard.plugInModal.invalidWatts", {
                           defaultValue: "Invalid wattage",
                         })}
-                  </Text>
+                  </AppText>
                 </View>
               </View>
             </View>
           </ScrollView>
           <View style={styles.actions}>
             <Pressable onPress={onClose} style={styles.cancelButton}>
-              <Text style={styles.cancelText}>
+              <AppText style={styles.cancelText}>
                 {t("dashboard.plugInModal.cancel", {
                   defaultValue: "Cancel",
                 })}
-              </Text>
+              </AppText>
             </Pressable>
             <Pressable
               onPress={handleSubmit}
@@ -234,11 +235,11 @@ export default function PlugInLoadModal({
                 !(name.trim() && wattsValid) && styles.submitDisabled,
               ]}
             >
-              <Text style={styles.submitText}>
+              <AppText style={styles.submitText}>
                 {t("dashboard.plugInModal.submit", {
                   defaultValue: "Add Appliance",
                 })}
-              </Text>
+              </AppText>
             </Pressable>
           </View>
         </View>

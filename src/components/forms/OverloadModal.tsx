@@ -13,6 +13,7 @@ import {
   useAppColors,
   type AppColors,
 } from "@/hooks/useAppColors";
+import AppText from "@/components/ui/AppText";
 
 type OverloadModalProps = {
   visible: boolean;
@@ -55,45 +56,45 @@ export default function OverloadModal({
           <View style={styles.iconWrap}>
             <Text style={styles.icon}>⚠️</Text>
           </View>
-          <Text style={styles.title}>
+          <AppText style={styles.title}>
             {t("dashboard.overloadModal.title", {
               defaultValue: "Forced Overload Detected",
             })}
-          </Text>
-          <Text style={styles.message}>
+          </AppText>
+          <AppText style={styles.message}>
             {t("dashboard.overloadModal.message", {
               defaultValue:
                 "System overload detected. Take immediate action to protect the battery and inverter.",
             })}
-          </Text>
+          </AppText>
           <View style={styles.actions}>
             <Pressable
               onPress={handleUnplug}
               style={styles.unplugButton}
             >
-              <Text style={styles.unplugText}>
+              <AppText style={styles.unplugText}>
                 {t("dashboard.overloadModal.unplug", {
                   defaultValue: "Unplug Appliance",
                 })}
-              </Text>
+              </AppText>
             </Pressable>
             <Pressable
               onPress={handleCutoff}
               style={styles.cutoffButton}
             >
-              <Text style={styles.cutoffText}>
+              <AppText style={styles.cutoffText}>
                 {t("dashboard.overloadModal.cutoff", {
                   defaultValue: "Relay Cutoff",
                 })}
-              </Text>
+              </AppText>
             </Pressable>
           </View>
           <Pressable onPress={onClose} style={styles.cancelButton}>
-            <Text style={styles.cancelText}>
+            <AppText style={styles.cancelText}>
               {t("dashboard.overloadModal.cancel", {
                 defaultValue: "Cancel",
               })}
-            </Text>
+            </AppText>
           </Pressable>
         </View>
       </View>

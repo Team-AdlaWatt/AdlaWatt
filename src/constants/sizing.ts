@@ -11,6 +11,8 @@ import { useWindowDimensions } from "react-native";
 // Apple 44pt / WCAG 2.2 SC 2.5.8 floor 24px). A visible icon
 // may be smaller, but its pressable area must reach 48.
 // Minimum text size: 12. No colors, branding, or themes here.
+// Canonical app-wide sizing source: Dashboard at FontSizeOption.Medium
+// (scale=1); alias/facts re-exported by `DashboardMedium`.
 // ============================================================
 
 export const Touch = {
