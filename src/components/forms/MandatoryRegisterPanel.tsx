@@ -94,7 +94,7 @@ const RED = "#DC2626";
 const RED_BG = "#FEE2E2";
 const RED_TEXT = "#991B1B";
 
-const MAX_WATTS = 2500;
+const MAX_WATTS = 720; // DB `electronics_watts_check`: watts > 0 AND watts <= 720.
 
 export default function MandatoryRegisterPanel({
   visible,
