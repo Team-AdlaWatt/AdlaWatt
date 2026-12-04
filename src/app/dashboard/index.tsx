@@ -37,6 +37,7 @@ import AppText from "@/components/ui/AppText";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
 import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
+import TemporaryDemoCard from "@/components/dashboard/TemporaryDemoCard";
 import PlugInLoadModal from "@/components/forms/PlugInLoadModal";
 import UnpluggedPopupModal from "@/components/forms/UnpluggedPopupModal";
 import {
@@ -810,6 +811,16 @@ export default function DashboardScreen() {
         <ScreenHeaderCard
           title={t("dashboard.home.title")}
           subtitle={t("dashboard.home.subtitle")}
+        />
+
+        {/* TEMPORARY DEMO (test only; no ESP32). One panel at a time. */}
+        <TemporaryDemoCard
+          loadW={monitoring?.current_load ?? 0}
+          soc={monitoring?.battery_level ?? null}
+          usableWh={batteryEnergy.usableWh}
+          voltage={monitoring?.voltage ?? null}
+          safeMaxW={systemFlow.safeMaxW}
+          cutoff={systemFlow.cutoff}
         />
 
         {/* BATTERY CUTOFF WARNING (pulsing, red) */}
