@@ -90,6 +90,8 @@ export type ElectronicsRow = {
   catalog_key?: string | null;
   /** Exact wattage; no min/max. */
   watts?: number | string | null;
+  /** Optional room/area (free text); no min/max. */
+  area?: string | null;
   selection?: boolean | null;
   archive?: boolean | null;
   user_id?: string | null;

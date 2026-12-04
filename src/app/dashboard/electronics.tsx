@@ -84,6 +84,19 @@ const SAFE_META = { label: "Safe", bg: "#DCFCE7", text: "#166534", border: "#0B7
 const CAUTION_META = { label: "Caution", bg: "#FEF3C7", text: "#92400E", border: "#D97706" };
 const BLOCKED_META = { label: "Blocked", bg: "#FEE2E2", text: "#991B1B", border: "#DC2626" };
 
+
+// Resolve bundled `adlawatt-icon` for default `image_url`.
+async function resolveDefaultIconUri(): Promise<string | null> {
+  try {
+    const { Asset } = await import("expo-asset");
+    const asset = Asset.fromModule(require("@/assets/images/adlawatt-icon.png"));
+    await asset.downloadAsync();
+    return asset.localUri ?? asset.uri ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export default function ElectronicsScreen() {
   const { t } = useTranslation();
   const colors = useAppColors();
@@ -337,6 +350,7 @@ export default function ElectronicsScreen() {
       prevTotal,
       newTotal,
       suggestedName: "",
+      currentLoadW: Math.max(0, current),
     };
     setPending([...pendingRef.current, detection]);
     if (!mandatoryVisibleRef.current) openMandatoryPanel();
@@ -370,6 +384,13 @@ export default function ElectronicsScreen() {
         if (!user) throw new Error("You must be signed in to register electronics.");
 
         let error: { message: string } | null = null;
+        // Upload chosen image; else use default `adlawatt-icon`, uploaded to `image_url`.
+        let imageUrl: string | null = null;
+        const localUri = payload.imageUri ?? (await resolveDefaultIconUri());
+        if (localUri) {
+          const upload = await uploadElectronicsPhoto(user.id, localUri, payload.imageMimeType ?? undefined);
+          if (upload.success && upload.url) imageUrl = upload.url;
+        }
         if (payload.source === "catalog" && payload.catalogKey) {
           const result = await supabase.from("electronics").upsert({
             user_id: user.id,
@@ -377,25 +398,18 @@ export default function ElectronicsScreen() {
             type: "given",
             catalog_key: payload.catalogKey,
             watts: payload.watts,
+            area: payload.area ?? null,
+            image_url: imageUrl,
             selection: true,
           }, { onConflict: "user_id,catalog_key" });
           error = result.error;
         } else {
-          let imageUrl: string | null = null;
-          if (payload.imageUri) {
-            const upload = await uploadElectronicsPhoto(
-              user.id,
-              payload.imageUri,
-              payload.imageMimeType ?? undefined,
-            );
-            if (!upload.success || !upload.url) throw new Error(upload.error ?? "Unable to upload photo.");
-            imageUrl = upload.url;
-          }
           const result = await supabase.from("electronics").insert({
             user_id: user.id,
             electronics_name: payload.name.trim(),
             type: "custom",
             watts: payload.watts,
+            area: payload.area ?? null,
             image_url: imageUrl,
             selection: true,
           });
@@ -738,6 +752,7 @@ export default function ElectronicsScreen() {
         queueCount={pendingDetections.length}
         capacityViolationFor={capacityViolationFor}
         adviceFor={adviceFor}
+        currentLoadW={loadW}
         onSubmit={(payload) => void handleMandatoryRegister(payload)}
         onMinimize={onMandatoryMinimize}
       />

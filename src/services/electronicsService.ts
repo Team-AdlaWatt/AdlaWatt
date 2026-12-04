@@ -12,7 +12,7 @@ import {
 // come from GIVEN_CATALOG in code, never from these columns.
 // Both givens and customs carry exact `watts` (numeric); no min/max.
 const COLUMNS =
-  "app_id, electronics_name, type, catalog_key, watts, selection, archive, user_id, image_url";
+  "app_id, electronics_name, type, catalog_key, watts, selection, archive, user_id, image_url, area";
 
 type DbRow = Record<string, unknown>;
 
@@ -44,6 +44,10 @@ const toElectronicsRow = (row: DbRow): ElectronicsRow => ({
   image_url:
     typeof row.image_url === "string"
       ? row.image_url
+      : null,
+  area:
+    typeof row.area === "string"
+      ? row.area
       : null,
 });
 
