@@ -23,7 +23,6 @@ import { useTranslation } from "react-i18next";
 import AnalyticsPrototypeCard from "@/components/AnalyticsPrototypeCard";
 import BatteryActivityDonut from "@/components/charts/BatteryActivityDonut";
 import ScaledAreaChart from "@/components/charts/ScaledAreaChart";
-import SegmentedRange from "@/components/charts/SegmentedRange";
 import { ScrollVisibilityProvider, createScrollVisibility } from "@/components/LazyMount";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
@@ -43,7 +42,6 @@ import {
   downloadPdfOnWeb,
   filterMonitoringHistoryByRange,
   filterReportSectionsByScope,
-  formatNumber,
   generateAdlaWattCsv,
   generateAdlaWattPdf,
   loadAnalyticsData,
@@ -109,8 +107,6 @@ const SOLAR = "#0B7A4B";
 const SOLAR_FILL = "rgba(11, 122, 75, 0.14)";
 const LOAD = "#EA580C";
 const LOAD_FILL = "rgba(234, 88, 12, 0.14)";
-const PDF_GREEN = "#14532D";
-const MUTED = "#636E66";
 
 /* ============================================================
    SCREEN
@@ -156,7 +152,7 @@ export default function AnalyticsScreen() {
   const [exportSheetVisible, setExportSheetVisible] = useState(false);
 
   const analyticsRequestRef = useRef(0);
-  const [views, setViews] = useState<AnalyticsViews>(createAnalyticsViews());
+  const [views] = useState<AnalyticsViews>(createAnalyticsViews());
 
   const solarData = useMemo(() => {
     const view = views.solar;
@@ -360,13 +356,6 @@ export default function AnalyticsScreen() {
     await openReportDirectly(exportFile);
   }, [exportFile, openReportDirectly]);
 
-  const updateViewFrequency = useCallback((key: AnalyticsViewKey, next: ChartFrequency) => {
-    setViews((current) => ({
-      ...current,
-      [key]: { ...current[key], frequency: next },
-    }));
-  }, []);
-
   const handleFromDateChange = useCallback((text: string) => {
     setFromDate(text);
     const d = new Date(text);
@@ -387,18 +376,6 @@ export default function AnalyticsScreen() {
 
   /* ---------------- PROTOTYPE CARD DATA ---------------- */
 
-  const solarMetrics = useMemo(() => {
-    const pts = solarData.solar;
-    const collected = pts.reduce((s, p) => s + (p.energyWh || 0), 0);
-    const peakPV = pts.reduce((m, p) => Math.max(m, p.peakW || 0), 0);
-    const peakSun = pts.reduce((m, p) => Math.max(m, p.peakHours || 0), 0);
-    return {
-      collected: pts.length ? `${formatNumber(collected)} Wh` : "—",
-      peakPV: pts.length ? `${formatNumber(peakPV)} W` : "—",
-      peakSun: pts.length ? `${formatNumber(peakSun)} h` : "—",
-    };
-  }, [solarData.solar]);
-
   const solarChart = useMemo(() => {
     const pts = solarData.solar;
     const values = pts.map((p) => p.solarInputW || 0);
@@ -407,18 +384,6 @@ export default function AnalyticsScreen() {
     return { values, labels, maxScale };
   }, [solarData.solar]);
 
-  const loadMetrics = useMemo(() => {
-    const pts = loadData.load;
-    const consumed = pts.reduce((s, p) => s + (p.energyWh || 0), 0);
-    const avg = pts.length ? pts.reduce((s, p) => s + (p.avgW || 0), 0) / pts.length : 0;
-    const peak = pts.reduce((m, p) => Math.max(m, p.peakW || 0), 0);
-    return {
-      consumed: pts.length ? `${formatNumber(consumed)} Wh` : "—",
-      average: pts.length ? `${formatNumber(avg)} W` : "—",
-      peakLoad: pts.length ? `${formatNumber(peak)} W` : "—",
-    };
-  }, [loadData.load]);
-
   const loadChart = useMemo(() => {
     const pts = loadData.load;
     const values = pts.map((p) => p.value || 0);
@@ -426,52 +391,6 @@ export default function AnalyticsScreen() {
     const maxScale = niceCeil(Math.max(1, ...values, 1));
     return { values, labels, maxScale };
   }, [loadData.load]);
-
-  const activityMetrics = useMemo(() => {
-    const slices = activityData.activity;
-    const total = slices.reduce((s, sl) => s + (Number.isFinite(sl.value) ? sl.value : 0), 0);
-    const pct = (key: string) => {
-      if (total <= 0) return "—";
-      const v = slices.find((s) => s.key === key)?.value ?? 0;
-      return `${Math.round((v / total) * 100)}%`;
-    };
-    return {
-      charging: pct("charging"),
-      discharging: pct("discharging"),
-      cycle: pct("cycle"),
-      idle: pct("idle"),
-    };
-  }, [activityData.activity]);
-
-  /* ---------------- EXPORTS (prototype per-card) ---------------- */
-
-  const renderExports = (scope: ReportScope, pdfColor: string, pdfFilled: boolean) => (
-    <View style={styles.exportRow}>
-      <Pressable
-        onPress={() => void generateReport("CSV", scope)}
-        disabled={exportingReport !== null}
-        style={({ pressed }) => [styles.exportBtn, styles.exportCsv, pressed && styles.pressed, exportingReport !== null && styles.disabled]}
-        accessibilityRole="button"
-        accessibilityLabel={`Export ${scope} CSV`}
-      >
-        <AppText style={[styles.exportBtnText, { color: "#FFFFFF" }]}>⬇ Export CSV</AppText>
-      </Pressable>
-      <Pressable
-        onPress={() => void generateReport("PDF", scope)}
-        disabled={exportingReport !== null}
-        style={({ pressed }) => [
-          styles.exportBtn,
-          pdfFilled ? { backgroundColor: pdfColor } : { backgroundColor: "#FFFFFF", borderColor: pdfColor },
-          pressed && styles.pressed,
-          exportingReport !== null && styles.disabled,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel={`Export ${scope} PDF`}
-      >
-        <AppText style={[styles.exportBtnText, { color: pdfFilled ? "#FFFFFF" : pdfColor }]}>📄 Export PDF</AppText>
-      </Pressable>
-    </View>
-  );
 
   return (
     <ScreenContainer2 scrollToTop={scrollToTop}>
@@ -553,17 +472,7 @@ export default function AnalyticsScreen() {
           </View>
 
           {/* 1. SOLAR YIELD (PV ENERGY) */}
-          <AnalyticsPrototypeCard
-            emoji="☀️"
-            title="Solar Yield (PV Energy)"
-            rangeLabel={views.solar.frequency}
-          >
-            <SegmentedRange cardKey="solar" value={views.solar.frequency} onChange={(n) => updateViewFrequency("solar", n)} />
-            <View style={styles.metricGrid3}>
-              <MetricTile label="Solar Yield" value={solarMetrics.collected} />
-              <MetricTile label="Peak PV" value={solarMetrics.peakPV} />
-              <MetricTile label="Peak Sun" value={solarMetrics.peakSun} />
-            </View>
+          <AnalyticsPrototypeCard emoji="☀️" title="Solar Yield (PV Energy)">
             <ScaledAreaChart
               values={solarChart.values}
               labels={solarChart.labels}
@@ -572,21 +481,10 @@ export default function AnalyticsScreen() {
               fillColor={SOLAR_FILL}
               legendLabel={`Solar PV Output (${views.solar.frequency} • W)`}
             />
-            {renderExports("solar", PDF_GREEN, true)}
           </AnalyticsPrototypeCard>
 
           {/* 2. LOAD CONSUMPTION */}
-          <AnalyticsPrototypeCard
-            emoji="💡"
-            title="Load Consumption"
-            rangeLabel={views.load.frequency}
-          >
-            <SegmentedRange cardKey="load" value={views.load.frequency} onChange={(n) => updateViewFrequency("load", n)} />
-            <View style={styles.metricGrid3}>
-              <MetricTile label="Consumed" value={loadMetrics.consumed} />
-              <MetricTile label="Average" value={loadMetrics.average} />
-              <MetricTile label="Peak Load" value={loadMetrics.peakLoad} />
-            </View>
+          <AnalyticsPrototypeCard emoji="💡" title="Load Consumption">
             <ScaledAreaChart
               values={loadChart.values}
               labels={loadChart.labels}
@@ -595,24 +493,11 @@ export default function AnalyticsScreen() {
               fillColor={LOAD_FILL}
               legendLabel={`Load Demand (${views.load.frequency} • W)`}
             />
-            {renderExports("load", SOLAR, false)}
           </AnalyticsPrototypeCard>
 
           {/* 3. BATTERY ACTIVITY (SOC STATES) */}
-          <AnalyticsPrototypeCard
-            emoji="🔋"
-            title="Battery Activity (SoC States)"
-            rangeLabel={views.activity.frequency}
-          >
-            <SegmentedRange cardKey="battery" value={views.activity.frequency} onChange={(n) => updateViewFrequency("activity", n)} />
-            <View style={styles.metricGrid4}>
-              <MetricTile label="Charging" value={activityMetrics.charging} />
-              <MetricTile label="Discharging" value={activityMetrics.discharging} />
-              <MetricTile label="Cycle" value={activityMetrics.cycle} />
-              <MetricTile label="Idle" value={activityMetrics.idle} />
-            </View>
+          <AnalyticsPrototypeCard emoji="🔋" title="Battery Activity (SoC States)">
             <BatteryActivityDonut slices={activityData.activity} />
-            {renderExports("activity", PDF_GREEN, true)}
           </AnalyticsPrototypeCard>
 
           <Copyright />
@@ -628,21 +513,6 @@ export default function AnalyticsScreen() {
     </ScreenContainer2>
   );
 }
-
-function MetricTile({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={metricTileStyles.tile}>
-      <AppText style={metricTileStyles.label} numberOfLines={1}>{label}</AppText>
-      <AppText style={metricTileStyles.value} numberOfLines={1}>{value}</AppText>
-    </View>
-  );
-}
-
-const metricTileStyles = StyleSheet.create({
-  tile: { flex: 1, minWidth: 0, alignItems: "center" },
-  label: { fontSize: 10, color: MUTED },
-  value: { fontSize: 12, fontWeight: "800", color: "#1B241E", marginTop: 2, fontVariant: ["tabular-nums"] },
-});
 
 const analyticsDimensions = {
   horizontalPadding: 16,
@@ -684,13 +554,4 @@ const getStyles = (colors: AppColors) =>
     pressed: { opacity: 0.72 },
     disabled: { opacity: 0.55 },
 
-    // Prototype metric grids (inside cards, text-center, tabular-nums)
-    metricGrid3: { flexDirection: "row", gap: 8 },
-    metricGrid4: { flexDirection: "row", gap: 4 },
-
-    // Prototype per-card export grid
-    exportRow: { flexDirection: "row", gap: 8, paddingTop: 4 },
-    exportBtn: { flex: 1, borderRadius: 12, paddingVertical: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, minHeight: Control.button },
-    exportCsv: { backgroundColor: SOLAR, borderColor: SOLAR },
-    exportBtnText: { fontSize: 11, fontWeight: "800" },
   });

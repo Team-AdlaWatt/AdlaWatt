@@ -1,38 +1,32 @@
-import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
 import AppText from "@/components/ui/AppText";
+import { Card } from "@/constants/sizing";
 import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 
 // ============================================================
-// ANALYTICS PROTOTYPE CARD
+// ANALYTICS CARD (dashboard-sized, no green header, no thick border)
 //
-// Prototype analytics-card shell + header, sized like the
-// dashboard `AnalyticsChartCard` / `monitorCard`:
-//   width 100%, colors.glass.white, borderWidth 3,
-//   borderRadius 15, colors.cardBorder, overflow hidden
-//   header: colors.headerBackground, paddingH14 / V9,
-//   icon 30 colors.headerContent, title 16, range badge text-[10px]
-//   body padding 16
+// Shell matches dashboard cards (ScreenHeaderCard + WeatherCard):
+//   width 100%, colors.surface / colors.glass.white,
+//   borderWidth 2, borderRadius 16, colors.dashboard.cardBorder,
+//   padding Card.padding (16), gap, marginBottom Card.gap,
+//   NO separate green header bar / no borderWidth 3.
+// Title is a normal (non-green) heading inside; content = graph only.
 // ============================================================
 
 export type AnalyticsPrototypeCardProps = {
-  /** Prototype title, e.g. "Solar Yield (PV Energy)". */
+  /** Non-green card title, e.g. "Solar Yield (PV Energy)". */
   title: string;
-  /** Leading emoji kept from prototype (☀️ / 💡 / 🔋). */
+  /** Optional leading emoji kept (☀️ / 💡 / 🔋); not on a green bar. */
   emoji?: string;
-  icon?: keyof typeof Ionicons.glyphMap;
-  /** Right-side current-range badge (Daily / Weekly / Monthly / Yearly). */
-  rangeLabel?: string;
   children: React.ReactNode;
 };
 
 export default function AnalyticsPrototypeCard({
   title,
   emoji,
-  icon,
-  rangeLabel,
   children,
 }: AnalyticsPrototypeCardProps) {
   const colors = useAppColors();
@@ -40,24 +34,12 @@ export default function AnalyticsPrototypeCard({
 
   return (
     <View style={styles.card}>
-      <View style={styles.headerPanel}>
-        <View style={styles.headerLeft}>
-          {icon ? (
-            <Ionicons name={icon} size={30} color={colors.headerContent} />
-          ) : emoji ? (
-            <AppText style={styles.emoji}>{emoji}</AppText>
-          ) : null}
-          <AppText variant="heading" style={styles.headerTitle} numberOfLines={1}>
-            {title}
-          </AppText>
-        </View>
-        {rangeLabel ? (
-          <AppText variant="caption" style={styles.rangeBadge} numberOfLines={1}>
-            {rangeLabel}
-          </AppText>
-        ) : null}
+      <View style={styles.titleRow}>
+        {emoji ? <AppText style={styles.emoji}>{emoji}</AppText> : null}
+        <AppText variant="body" style={styles.title} numberOfLines={1}>
+          {title}
+        </AppText>
       </View>
-
       <View style={styles.body}>{children}</View>
     </View>
   );
@@ -67,26 +49,16 @@ const getStyles = (colors: AppColors) =>
   StyleSheet.create({
     card: {
       width: "100%",
-      backgroundColor: colors.glass.white,
-      borderWidth: 3,
-      borderColor: colors.cardBorder,
-      borderRadius: 15,
-      overflow: "hidden",
-      marginBottom: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderColor: colors.dashboard.cardBorder,
+      borderRadius: 16,
+      padding: Card.padding,
+      gap: 10,
+      marginBottom: Card.gap,
     },
-    headerPanel: {
-      width: "100%",
-      backgroundColor: colors.headerBackground,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 8,
-      paddingHorizontal: 14,
-      paddingVertical: 9,
-    },
-    headerLeft: { flexDirection: "row", alignItems: "center", flexShrink: 1, minWidth: 0 },
-    emoji: { fontSize: 22, marginRight: 8 },
-    headerTitle: { color: colors.headerContent, fontSize: 16, fontWeight: "600", marginLeft: 8, flexShrink: 1 },
-    rangeBadge: { color: colors.headerContent, fontSize: 10, opacity: 0.9, flexShrink: 0 },
-    body: { padding: 16, gap: 10 },
+    titleRow: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 },
+    emoji: { fontSize: 18 },
+    title: { color: colors.text, fontWeight: "700", flexShrink: 1 },
+    body: { gap: 10 },
   });
