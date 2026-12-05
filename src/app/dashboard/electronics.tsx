@@ -590,9 +590,6 @@ export default function ElectronicsScreen() {
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={styles.pluggedItemTop}>
                       <AppText style={styles.pluggedName} numberOfLines={1}>{item.name}</AppText>
-                      <View style={[styles.statusBadge, { backgroundColor: meta.bg }]}>
-                        <AppText style={[styles.statusBadgeText, { color: meta.text }]}>{meta.label}</AppText>
-                      </View>
                     </View>
                     <View style={styles.pluggedWattsRow}>
                       <AppText style={styles.pluggedWatts}>{item.watts} W</AppText>
