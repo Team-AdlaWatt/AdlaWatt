@@ -10,6 +10,7 @@ import MandatoryRegisterPanel, {
 } from "@/components/forms/MandatoryRegisterPanel";
 import AppText from "@/components/ui/AppText";
 import { Card } from "@/constants/sizing";
+import { registerElectronics } from "@/services/electronicsRegistration";
 import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 
 // ============================================================
@@ -134,7 +135,10 @@ export default function TemporaryDemoCard(props: TemporaryDemoCardProps) {
         queueCount={1}
         capacityViolationFor={noViolation}
         adviceFor={safeAdvice}
-        onSubmit={(_payload: MandatoryRegisterPayload) => close()}
+        onSubmit={(payload: MandatoryRegisterPayload) => {
+          close();                                          // hide panel
+          void registerElectronics(payload);                // SHARED -> `electronics` (same as actual)
+        }}
         onMinimize={close}
       />
       <OverloadModal

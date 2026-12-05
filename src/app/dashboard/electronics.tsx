@@ -40,8 +40,8 @@ import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
 import { logPower } from "@/services/activityLogService";
 import { fetchSelectedElectronics } from "@/services/electronicsService";
-import { uploadElectronicsPhoto } from "@/services/electronicsPhotoService";
 import { evaluateSelection } from "@/services/recommendationSelection";
+import { registerElectronics } from "@/services/electronicsRegistration";
 import { getSystemFlowMetrics } from "@/services/systemFlow";
 
 type SelectedElectronics = {
@@ -84,18 +84,6 @@ const SAFE_META = { label: "Safe", bg: "#DCFCE7", text: "#166534", border: "#0B7
 const CAUTION_META = { label: "Caution", bg: "#FEF3C7", text: "#92400E", border: "#D97706" };
 const BLOCKED_META = { label: "Blocked", bg: "#FEE2E2", text: "#991B1B", border: "#DC2626" };
 
-
-// Resolve bundled `adlawatt-icon` for default `image_url`.
-async function resolveDefaultIconUri(): Promise<string | null> {
-  try {
-    const { Asset } = await import("expo-asset");
-    const asset = Asset.fromModule(require("@/assets/images/adlawatt-icon.png"));
-    await asset.downloadAsync();
-    return asset.localUri ?? asset.uri ?? null;
-  } catch {
-    return null;
-  }
-}
 
 export default function ElectronicsScreen() {
   const { t } = useTranslation();
@@ -380,43 +368,7 @@ export default function ElectronicsScreen() {
   const handleMandatoryRegister = useCallback(
     async (payload: MandatoryRegisterPayload) => {
       try {
-        const user = await getAuthenticatedUserSafe();
-        if (!user) throw new Error("You must be signed in to register electronics.");
-
-        let error: { message: string } | null = null;
-        // Upload chosen image; else use default `adlawatt-icon`, uploaded to `image_url`.
-        let imageUrl: string | null = null;
-        const localUri = payload.imageUri ?? (await resolveDefaultIconUri());
-        if (localUri) {
-          const upload = await uploadElectronicsPhoto(user.id, localUri, payload.imageMimeType ?? undefined);
-          if (upload.success && upload.url) imageUrl = upload.url;
-        }
-        if (payload.source === "catalog" && payload.catalogKey) {
-          const result = await supabase.from("electronics").upsert({
-            user_id: user.id,
-            electronics_name: payload.name.trim(),
-            type: "given",
-            catalog_key: payload.catalogKey,
-            watts: payload.watts,
-            area: payload.area ?? null,
-            image_url: imageUrl,
-            selection: true,
-          }, { onConflict: "user_id,catalog_key" });
-          error = result.error;
-        } else {
-          const result = await supabase.from("electronics").insert({
-            user_id: user.id,
-            electronics_name: payload.name.trim(),
-            type: "custom",
-            watts: payload.watts,
-            area: payload.area ?? null,
-            image_url: imageUrl,
-            selection: true,
-          });
-          error = result.error;
-        }
-        if (error) throw new Error(error.message);
-
+        await registerElectronics(payload);   // SHARED actual + demo -> `electronics`
         const rest = pendingRef.current.slice(1);
         setPending(rest);
         clearCountdown();
@@ -424,7 +376,6 @@ export default function ElectronicsScreen() {
         setMandatoryPanelVisible(rest.length > 0);
         await loadSelectedElectronics();
       } catch (error) {
-        // Keep mandatory pending + form for retry; surface via console.
         console.error("Mandatory registration failed", error);
         mandatoryVisibleRef.current = true;
         setMandatoryPanelVisible(true);
