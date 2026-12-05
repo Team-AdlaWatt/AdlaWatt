@@ -31,7 +31,7 @@ import {
   CUSTOM_ELECTRONICS_HINT,
   CUSTOM_ELECTRONICS_NAME_MAX_LENGTH,
   CUSTOM_ELECTRONICS_WATTS_RANGE_MESSAGE,
-  sanitizeWattSide,
+  sanitizeWatts,
   validateCustomElectronics,
 } from "@/lib/customElectronicsValidation";
 import {
@@ -79,27 +79,6 @@ const defaultPhoto = require(
   "@/assets/images/adlawatt-icon.png",
 );
 
-// Twin wattage inputs share the parent's single "min-max"
-// string: split for display, rejoin on edit. The parent's
-// validation, prefill, and resets work unchanged.
-const splitWatts = (watts: string): [string, string] => {
-  const dash = watts.indexOf("-");
-
-  if (dash < 0) {
-    return [watts, ""];
-  }
-
-  return [watts.slice(0, dash), watts.slice(dash + 1)];
-};
-
-const joinWatts = (min: string, max: string): string => {
-  if (!min && !max) {
-    return "";
-  }
-
-  return `${min}-${max}`;
-};
-
 export default function CustomElectronicsModal({
   visible,
   mode = "add",
@@ -143,22 +122,17 @@ export default function CustomElectronicsModal({
     ? (onSave ?? onAdd)
     : onAdd;
 
-  const [wattMin, wattMax] = splitWatts(watts);
   const validation = validateCustomElectronics(
     name,
     watts,
   );
-  const wattsBeyondCap = [wattMin, wattMax].some(
-    (side) => {
-      const value = Number(side);
-
-      return (
-        side.trim() !== "" &&
-        Number.isFinite(value) &&
-        value > BATTERY_MAX_ELECTRONICS_W
-      );
-    },
+  const numericWatts = Number(
+    watts.trim().replace(/W$/i, ""),
   );
+  const wattsBeyondCap =
+    watts.trim() !== "" &&
+    Number.isFinite(numericWatts) &&
+    numericWatts > BATTERY_MAX_ELECTRONICS_W;
   const hasFieldContent =
     name.trim().length > 0 || watts.trim().length > 0;
   const showFieldError =
@@ -208,24 +182,14 @@ export default function CustomElectronicsModal({
     handleConfirm();
   };
 
-  const handleWattMinChange = (text: string) => {
-    const clean = sanitizeWattSide(text);
+  const handleWattsChange = (text: string) => {
+    const clean = sanitizeWatts(text);
 
     if (clean === null) {
       return;
     }
 
-    onWattsChange(joinWatts(clean, wattMax));
-  };
-
-  const handleWattMaxChange = (text: string) => {
-    const clean = sanitizeWattSide(text);
-
-    if (clean === null) {
-      return;
-    }
-
-    onWattsChange(joinWatts(wattMin, clean));
+    onWattsChange(clean);
   };
 
   const footer = (
@@ -300,8 +264,8 @@ export default function CustomElectronicsModal({
             variant="caption"
             style={styles.infoNote}
           >
-            Check the electronics wattage first, for
-            example, soldering wire may use 15-25W.
+            Check the electronics wattage first. Enter
+            exact watts; no min/max range.
           </AppText>
 
           {/* Photo display on top, picker button below it,
@@ -374,9 +338,9 @@ export default function CustomElectronicsModal({
 
           <View style={styles.wattsRow}>
             <TextInput
-              value={wattMin}
-              onChangeText={handleWattMinChange}
-              placeholder="Min (W)"
+              value={watts}
+              onChangeText={handleWattsChange}
+              placeholder="Exact watts"
               placeholderTextColor={
                 colors.textSecondary
               }
@@ -389,33 +353,8 @@ export default function CustomElectronicsModal({
               keyboardType="numeric"
               accessibilityLabel={
                 isEdit
-                  ? "Edit minimum wattage"
-                  : "Add minimum wattage"
-              }
-            />
-
-            <AppText style={styles.wattsDash}>
-              –
-            </AppText>
-
-            <TextInput
-              value={wattMax}
-              onChangeText={handleWattMaxChange}
-              placeholder="Max (W)"
-              placeholderTextColor={
-                colors.textSecondary
-              }
-              allowFontScaling={false}
-              style={[
-                styles.input,
-                styles.wattsInput,
-                inputFontStyle,
-              ]}
-              keyboardType="numeric"
-              accessibilityLabel={
-                isEdit
-                  ? "Edit maximum wattage"
-                  : "Add maximum wattage"
+                  ? "Edit exact wattage"
+                  : "Add exact wattage"
               }
             />
           </View>

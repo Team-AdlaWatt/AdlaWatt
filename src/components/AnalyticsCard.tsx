@@ -7,11 +7,13 @@ import { CalendarModal } from "@/components/ui/CalendarModal";
 import ReportSavedModal, {
   type SavedReport,
 } from "@/components/ui/ReportSavedModal";
-import { Control, OptionRow } from "@/constants/sizing";
+import { Control, Type } from "@/constants/sizing";
+import SegmentedRange from "@/components/charts/SegmentedRange";
 import {
   FREQUENCIES,
   type AnalyticsRange,
   type ReportFrequency,
+  type ReportScope,
   type ReportType,
   formatReportDate,
 } from "@/services/analyticsService";
@@ -50,7 +52,7 @@ function DatePickerField({
         </AppText>
         <Ionicons
           name="calendar-outline"
-          size={16}
+          size={14}
           color={colors.accentContent}
         />
       </Pressable>
@@ -73,9 +75,13 @@ export interface AnalyticsCardsProps {
   range: AnalyticsRange;
   onFromDateChange: (date: Date) => void;
   onToDateChange: (date: Date) => void;
-  generateReport: (reportType: ReportType) => Promise<void>;
+  generateReport: (
+    reportType: ReportType,
+    scope?: ReportScope,
+  ) => Promise<void>;
   exporting?: boolean;
   exportingType?: ReportType | null;
+  exportingScope?: ReportScope | null;
   status?: ReportExportStatus;
   exportResult?: ReportExportResult;
   exportSheetVisible?: boolean;
@@ -101,6 +107,7 @@ export default function AnalyticsCards({
   generateReport,
   exporting = false,
   exportingType = null,
+  exportingScope = null,
   status,
   exportResult = null,
   exportSheetVisible = false,
@@ -114,52 +121,31 @@ export default function AnalyticsCards({
     <>
       <View style={styles.reportCard}>
         <View style={styles.reportHeaderPanel}>
-          <Ionicons
-            name="document-text-outline"
-            size={30}
-            color={colors.headerContent}
-          />
-          <AppText variant="heading" style={styles.reportHeaderTitle}>
-            Generate Report
-          </AppText>
+          <View style={styles.reportHeaderLeft}>
+            <View style={styles.iconChip}>
+              <Ionicons
+                name="document-text-outline"
+                size={22}
+                color={colors.dashboard.cardBorder}
+              />
+            </View>
+            <View style={styles.headerText}>
+              <View style={styles.titleRow}>
+                <AppText variant="caption" style={styles.reportHeaderTitle}>
+                  Generate Overall Report
+                </AppText>
+              </View>
+            </View>
+          </View>
         </View>
 
         <View style={styles.reportBody}>
-          <AppText variant="caption" style={styles.reportSubtitle}>
-            Choose a Daily, Weekly, Monthly, or Yearly view and pick a
-            custom from/to date range for the report export.
-          </AppText>
-
-          <View style={styles.frequencyRow}>
-            {FREQUENCIES.map((option) => {
-              const selected = frequency === option;
-
-              return (
-                <Pressable
-                  key={option}
-                  style={({ pressed }) => [
-                    styles.frequencyChip,
-                    pressed && styles.buttonPressed,
-                    selected && styles.frequencyChipSelected,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`${option} analytics view`}
-                  onPress={() => onFrequencyChange(option)}
-                >
-                  <AppText
-                    variant="caption"
-                    style={[
-                      styles.frequencyChipText,
-                      selected && styles.frequencyChipTextSelected,
-                    ]}
-                  >
-                    {option}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
+          <SegmentedRange
+            cardKey="overall-report"
+            value={frequency}
+            onChange={onFrequencyChange}
+            options={FREQUENCIES}
+          />
 
           <View style={styles.reportControls}>
             <DatePickerField
@@ -185,25 +171,36 @@ export default function AnalyticsCards({
               accessibilityRole="button"
               accessibilityState={{
                 disabled: exporting,
-                busy: exportingType === "CSV",
+                busy:
+                  exportingType === "CSV" &&
+                  (exportingScope === "all" ||
+                    exportingScope === null),
               }}
               accessibilityLabel={
-                exportingType === "CSV"
+                exportingType === "CSV" &&
+                (exportingScope === "all" ||
+                  exportingScope === null)
                   ? "Preparing CSV report"
                   : "Export CSV"
               }
-              onPress={() => generateReport("CSV")}
+              onPress={() =>
+                generateReport("CSV", "all")
+              }
             >
               <Ionicons
                 name="download-outline"
-                size={17}
+                size={14}
                 color={colors.onPrimary}
               />
               <AppText
                 variant="caption"
                 style={styles.exportPrimaryText}
               >
-                {exportingType === "CSV" ? "Preparing..." : "Export CSV"}
+                {exportingType === "CSV" &&
+                (exportingScope === "all" ||
+                  exportingScope === null)
+                  ? "Preparing..."
+                  : "Export CSV"}
               </AppText>
             </Pressable>
 
@@ -217,28 +214,58 @@ export default function AnalyticsCards({
               accessibilityRole="button"
               accessibilityState={{
                 disabled: exporting,
-                busy: exportingType === "PDF",
+                busy:
+                  exportingType === "PDF" &&
+                  (exportingScope === "all" ||
+                    exportingScope === null),
               }}
               accessibilityLabel={
-                exportingType === "PDF"
+                exportingType === "PDF" &&
+                (exportingScope === "all" ||
+                  exportingScope === null)
                   ? "Preparing PDF report"
                   : "Export PDF"
               }
-              onPress={() => generateReport("PDF")}
+              onPress={() =>
+                generateReport("PDF", "all")
+              }
             >
               <Ionicons
-                name="document-outline"
-                size={17}
+                name="download-outline"
+                size={14}
                 color={colors.onPrimary}
               />
               <AppText
                 variant="caption"
                 style={styles.exportPrimaryText}
               >
-                {exportingType === "PDF" ? "Preparing..." : "Export PDF"}
+                {exportingType === "PDF" &&
+                (exportingScope === "all" ||
+                  exportingScope === null)
+                  ? "Preparing..."
+                  : "Export PDF"}
               </AppText>
             </Pressable>
           </View>
+
+          {/* Generating message below Export CSV / Export PDF */}
+          {exporting ? (
+            <View
+              style={styles.generatingRow}
+              accessibilityLiveRegion="polite"
+            >
+              <AppText
+                variant="caption"
+                style={styles.generatingText}
+              >
+                {exportingType === "PDF"
+                  ? "Generating PDF…"
+                  : exportingType === "CSV"
+                    ? "Generating CSV…"
+                    : "Generating…"}
+              </AppText>
+            </View>
+          ) : null}
 
           {status ? (
             <View
@@ -295,10 +322,10 @@ const getStyles = (colors: AppColors) =>
     },
     reportCard: {
       width: "100%",
-      backgroundColor: colors.glass.white,
-      borderWidth: 3,
-      borderColor: colors.cardBorder,
-      borderRadius: 15,
+      backgroundColor: colors.surface,
+      borderWidth: analyticsDimensions.cardBorderWidth,
+      borderColor: colors.dashboard.cardBorder,
+      borderRadius: analyticsDimensions.cardRadius,
       flexDirection: "column",
       alignItems: "stretch",
       overflow: "hidden",
@@ -306,57 +333,33 @@ const getStyles = (colors: AppColors) =>
     },
     reportHeaderPanel: {
       width: "100%",
-      backgroundColor: colors.headerBackground,
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "flex-start",
+      justifyContent: "space-between",
+      gap: 10,
       paddingHorizontal: 14,
       paddingVertical: 9,
     },
+    reportHeaderLeft: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", flexShrink: 1, minWidth: 0, gap: 10 },
+    iconChip: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", flexShrink: 0, backgroundColor: colors.dashboard.pvIconBg },
+    headerText: { flex: 1, minWidth: 0 },
+    titleRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
     reportHeaderTitle: {
-      color: colors.headerContent,
-      fontSize: 16,
-      fontWeight: "600",
-      marginLeft: 8,
+      color: colors.dashboard.cardBorder,
+      fontSize: Type.caption,
+      fontWeight: "800",
       flexShrink: 1,
     },
     reportBody: {
-      padding: 16,
-    },
-    reportSubtitle: {
-      color: colors.textSecondary,
-      lineHeight: 19,
-    },
-    frequencyRow: {
-      width: "100%",
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 8,
-      marginTop: 12,
-    },
-    frequencyChip: {
-      minHeight: 34,
-      paddingHorizontal: 14,
-      borderRadius: 999,
-      borderWidth: 2,
-      borderColor: colors.primary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    frequencyChipSelected: {
-      backgroundColor: colors.primary,
-    },
-    frequencyChipText: {
-      color: colors.primary,
-      fontWeight: "700",
-    },
-    frequencyChipTextSelected: {
-      color: colors.onPrimary,
+      padding: 14,
+      paddingTop: 8,
+      borderTopWidth: 1,
+      borderTopColor: colors.dashboard.gridBorder,
     },
     reportControls: {
       width: "100%",
-      marginTop: 14,
-      gap: 10,
+      marginTop: 10,
+      gap: 8,
     },
     reportControl: {
       width: "100%",
@@ -368,12 +371,13 @@ const getStyles = (colors: AppColors) =>
     },
     dateFieldButton: {
       width: "100%",
-      minHeight: OptionRow.minHeight,
+      minHeight: Control.buttonCompact,
       backgroundColor: colors.selectedWash,
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 12,
       paddingHorizontal: 12,
+      paddingVertical: 6,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
@@ -385,18 +389,32 @@ const getStyles = (colors: AppColors) =>
     exportRow: {
       width: "100%",
       flexDirection: "row",
-      gap: 9,
-      marginTop: 13,
+      gap: 8,
+      marginTop: 10,
+    },
+    generatingRow: {
+      width: "100%",
+      marginTop: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      backgroundColor: colors.selectedWash,
+      borderColor: colors.border,
+    },
+    generatingText: {
+      color: colors.textSecondary,
+      fontWeight: "600",
     },
     exportPrimaryButton: {
       flex: 1,
-      minHeight: Control.button,
+      minHeight: Control.buttonCompact,
       backgroundColor: colors.primary,
       borderRadius: 12,
       alignItems: "center",
       justifyContent: "center",
       flexDirection: "row",
-      gap: 7,
+      gap: 6,
       paddingHorizontal: 10,
     },
     exportPrimaryText: {

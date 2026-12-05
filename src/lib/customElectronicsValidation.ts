@@ -10,34 +10,28 @@ export const CUSTOM_ELECTRONICS_NAME_MESSAGE =
   "Name must start with a letter and be 3–30 characters.";
 
 export const CUSTOM_ELECTRONICS_HINT =
-  "Name (3–30 characters) and both wattages are required. Max must be greater than min. Example: 15-25W.";
+  "Name (3–30 characters) and exact watts are required. Example: 15W.";
 
 export const CUSTOM_ELECTRONICS_INCOMPLETE_WATTS_MESSAGE =
-  "Enter a complete wattage interval, for example 15-25.";
-
-export const CUSTOM_ELECTRONICS_WATTS_ORDER_MESSAGE =
-  "Maximum wattage must be greater than minimum wattage.";
+  "Enter exact watts, for example 15.";
 
 export const CUSTOM_ELECTRONICS_WATTS_RANGE_MESSAGE =
   `Wattage must be between 1W and ${BATTERY_MAX_ELECTRONICS_W}W.`;
 
-export type CustomWattInterval = {
-  min: number;
-  max: number;
-};
-
+/** Exact wattage. No min/max interval. */
 export type CustomElectronicsValidation = {
   nameValid: boolean;
   wattsValid: boolean;
   valid: boolean;
   message: string | null;
-  interval: CustomWattInterval | null;
+  watts: number | null;
 };
 
-export const sanitizeWattSide = (
+/** Keep draft numeric input; allow optional trailing W. */
+export const sanitizeWatts = (
   text: string,
 ): string | null => {
-  const clean = text.replace(/-/g, "");
+  const clean = text.trim().replace(/W$/i, "");
 
   if (clean === "") {
     return "";
@@ -49,6 +43,9 @@ export const sanitizeWattSide = (
 
   return clean;
 };
+
+/** Backward-compatible alias; no min/max splitting. */
+export const sanitizeWattSide = sanitizeWatts;
 
 export const isValidCustomElectronicsName = (
   name: string,
@@ -62,49 +59,27 @@ export const isValidCustomElectronicsName = (
   );
 };
 
-export const parseCustomWattInterval = (
+export const parseExactWatts = (
   raw: string,
-): CustomWattInterval | null => {
-  const text = raw.trim();
-
-  const match = text.match(
-    /^(\d+(?:\.\d{1,2})?)\s*-\s*(\d+(?:\.\d{1,2})?)$/,
-  );
+): number | null => {
+  const text = raw.trim().replace(/W$/i, "");
+  const match = text.match(/^(\d+(?:\.\d{1,2})?)$/);
 
   if (!match) {
     return null;
   }
 
-  const min = Number(match[1]);
-  const max = Number(match[2]);
+  const watts = Number(match[1]);
 
   if (
-    !Number.isFinite(min) ||
-    !Number.isFinite(max) ||
-    min < 1 ||
-    max > BATTERY_MAX_ELECTRONICS_W ||
-    min >= max
+    !Number.isFinite(watts) ||
+    watts < 1 ||
+    watts > BATTERY_MAX_ELECTRONICS_W
   ) {
     return null;
   }
 
-  return { min, max };
-};
-
-const splitWattSides = (
-  raw: string,
-): [string, string] => {
-  const text = raw.trim();
-  const dash = text.indexOf("-");
-
-  if (dash < 0) {
-    return [text, ""];
-  }
-
-  return [
-    text.slice(0, dash).trim(),
-    text.slice(dash + 1).trim(),
-  ];
+  return watts;
 };
 
 export const validateCustomElectronics = (
@@ -112,8 +87,8 @@ export const validateCustomElectronics = (
   watts: string,
 ): CustomElectronicsValidation => {
   const nameValid = isValidCustomElectronicsName(name);
-  const interval = parseCustomWattInterval(watts);
-  const wattsValid = interval !== null;
+  const exactWatts = parseExactWatts(watts);
+  const wattsValid = exactWatts !== null;
   const text = watts.trim();
 
   let message: string | null = null;
@@ -124,37 +99,11 @@ export const validateCustomElectronics = (
         ? "Electronics name is required."
         : CUSTOM_ELECTRONICS_NAME_MESSAGE;
   } else if (!text) {
-    message =
-      "Minimum and maximum wattage are required.";
-  } else {
-    const [minRaw, maxRaw] = splitWattSides(text);
-
-    if (!minRaw || !maxRaw) {
-      message =
-        "Enter both minimum and maximum wattage.";
-    } else if (
-      !/^\d+(?:\.\d{1,2})?$/.test(minRaw) ||
-      !/^\d+(?:\.\d{1,2})?$/.test(maxRaw)
-    ) {
-      message =
-        CUSTOM_ELECTRONICS_INCOMPLETE_WATTS_MESSAGE;
-    } else {
-      const min = Number(minRaw);
-      const max = Number(maxRaw);
-
-      if (
-        min < 1 ||
-        max > BATTERY_MAX_ELECTRONICS_W
-      ) {
-        message = CUSTOM_ELECTRONICS_WATTS_RANGE_MESSAGE;
-      } else if (min >= max) {
-        message =
-          CUSTOM_ELECTRONICS_WATTS_ORDER_MESSAGE;
-      } else if (!interval) {
-        message =
-          CUSTOM_ELECTRONICS_INCOMPLETE_WATTS_MESSAGE;
-      }
-    }
+    message = "Exact watts are required.";
+  } else if (!/^\d+(?:\.\d{1,2})?W?$/i.test(text)) {
+    message = CUSTOM_ELECTRONICS_INCOMPLETE_WATTS_MESSAGE;
+  } else if (exactWatts === null) {
+    message = CUSTOM_ELECTRONICS_WATTS_RANGE_MESSAGE;
   }
 
   return {
@@ -162,6 +111,6 @@ export const validateCustomElectronics = (
     wattsValid,
     valid: nameValid && wattsValid,
     message,
-    interval,
+    watts: exactWatts,
   };
 };

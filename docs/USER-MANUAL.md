@@ -148,7 +148,7 @@ Open the **Electronics** tab to see household electronics with a safety badge co
 - **OK to use** — the electronics item is within your safe energy budget (includes light "use with care" cases).
 - **Not advisable** — blocked: battery unsafe, peak draw over the charge-scaled limit, or the electronics item would drain too much per hour. Recharge first or pick a lighter electronics item.
 
-Each row shows the power range (e.g. `35-75W`) and estimated runtime from your usable energy.
+Each row shows exact watts (e.g. `75W`; no min/max range) and estimated runtime from your usable energy.
 
 ### 7.1. Picking electronics from the catalog
 
@@ -261,7 +261,7 @@ Filter by **type** (Info, Warning, Error, Critical) and **time range**, and page
 
 ## 11. Components: Checking System Health
 
-The **Components** screen lists the seven parts currently installed in the unit (ESP32-S3 controller, INA219 solar/load monitor, DS18B20 solar temperature sensor, DHT22 interior sensor, relay, SPI TFT display, and 5 V DC fan) with live **Active / Inactive** status and photos.
+The **Components** screen lists the eight parts currently installed in the unit (ESP32-S3 controller, **INA228 Solar** and **INA228 Load** individual current/voltage monitors, DS18B20 solar temperature sensor, DHT11 interior sensor, relay, SPI TFT display, and 5 V DC fan) with live **Active / Inactive** status and photos. If the ESP32 device is offline, **all** components show as Inactive.
 
 Use it to answer "is the unit itself healthy?" If the Dashboard shows Offline but your phone has internet, check here: an Inactive controller or sensor points to a hardware-side problem (power, wiring, or Wi-Fi at the unit) rather than an app problem.
 

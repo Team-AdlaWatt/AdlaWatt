@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import AppButton from "@/components/ui/AppButton";
 import AppInput from "@/components/ui/AppInput";
 import AppText from "@/components/ui/AppText";
@@ -973,14 +974,10 @@ export default function AddDeviceScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
-          <AppText variant="heading" style={styles.cardTitle}>
-            {t("dashboard.addDevice.title")}
-          </AppText>
-          <AppText variant="caption" style={styles.subtitle}>
-            {t("dashboard.addDevice.subtitle")}
-          </AppText>
-        </View>
+        <ScreenHeaderCard
+          title={t("dashboard.addDevice.title")}
+          subtitle={t("dashboard.addDevice.subtitle")}
+        />
 
         <View
           style={[

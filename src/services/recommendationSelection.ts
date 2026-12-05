@@ -48,7 +48,7 @@ export type SelectionReasonKey =
   | "care"
   | "recommended";
 
-export interface SelectionAppliance {
+export interface SelectionElectronics {
   id: string;
   name: string;
   watts?: string;
@@ -109,21 +109,21 @@ export interface EvaluateSelectionOptions {
   deviceOnline?: boolean;
   readingFresh?: boolean;
   now?: number;
-  alternativesPool?: SelectionAppliance[];
+  alternativesPool?: SelectionElectronics[];
   alternativesLimit?: number;
 }
 
-const CATALOG_ALTERNATIVES: SelectionAppliance[] =
+const CATALOG_ALTERNATIVES: SelectionElectronics[] =
   GIVEN_CATALOG.map((item) => ({
     id: item.key,
     name: item.name,
-    watts: item.display,
+    watts: `${item.watts}W`,
     area: item.uiArea,
     imageKey: item.key,
   }));
 
 const toElectronicsInput = (
-  item: SelectionAppliance,
+  item: SelectionElectronics,
 ): ElectronicsInput => ({
   id: item.id,
   name: item.name,
@@ -133,7 +133,7 @@ const toElectronicsInput = (
 });
 
 const displayWatts = (
-  item: SelectionAppliance,
+  item: SelectionElectronics,
 ): string => item.watts ?? item.wattage ?? "";
 
 export const normalizeSelection = (
@@ -237,7 +237,7 @@ const reasonKeyFromVerdict = (
 
 const buildAlternatives = (
   battery: BatteryStateInput,
-  pool: SelectionAppliance[],
+  pool: SelectionElectronics[],
   selectedIds: string[],
   limit: number,
 ): SelectionAlternative[] => {
@@ -324,7 +324,7 @@ const emptyEvaluation = (
 
 export const evaluateSelection = (
   battery: BatteryStateInput | null,
-  selected: SelectionAppliance[],
+  selected: SelectionElectronics[],
   options: EvaluateSelectionOptions = {},
 ): SelectionEvaluation => {
   const inputs = selected.map(toElectronicsInput);

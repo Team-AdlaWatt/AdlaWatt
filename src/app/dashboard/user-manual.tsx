@@ -965,7 +965,7 @@ export default function UserManualScreen() {
           >
             <Bullet>
               Backup only — never exceed
-              the 600 W appliance ceiling.
+              the 600 W electronics ceiling.
             </Bullet>
             <Bullet>
               Sunlight dependent — plan

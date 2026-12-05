@@ -97,39 +97,39 @@ Use yellow only for small highlights, icons, warnings, or selected accents.
 
 Live monitoring table: `public.monitoring`.
 
-Important: the app uses normalized UI fields such as `current_load`, `battery_level`, and `solar_input`. These are **not** the real database column names. The live table uses exact column names with spaces and capitalization, for example `"INA219 Load Side battery load"`. The ESP32 must write the raw names.
+Important: the app uses normalized UI fields such as `current_load`, `battery_level`, and `solar_input`. These are **not** the real database column names. The live table uses exact column names with spaces and capitalization, for example `"INA228 Load Side battery load"`. The ESP32 must write the raw names.
 
 ### B1. Battery Card
 
 | Label | UI field | Raw source | Live table column | Type | Unit | Badge / classification |
 |---|---|---|---|---|---|---|
-| Battery % ring | `battery_level` | `INA219 Voltage Percentage` | `"INA219 Voltage Percentage"` | integer | `%` | red if `<= 20` |
+| Battery % ring | `battery_level` | `INA228 Voltage Percentage` | `"INA228 Voltage Percentage"` | integer | `%` | red if `<= 20` |
 | Estimated Time Remaining | derived | `battery_status`, `watt_hours`, `battery_level`, `current_load`, `solar_input` | derived from the five columns listed | string | `Xh YYm` | Charging / Solar covering load / depleted |
-| battery status | `battery_status` | `INA219 Load Battery status` | `"INA219 Load Battery status"` | enum | — | `Charging`, `Discharging`, `Idle`, `Reading Error` |
-| DoD Safe / DoD Unsafe / DoD -- | `dod_status` | `INA219 Load Side dod_status` | `"INA219 Load Side dod_status"` | enum | — | Unsafe if `Unsafe` or battery `<= 20` |
-| Voltage | `voltage` | `INA219 Voltage` | `"INA219 Voltage"` | numeric | `V` | red if `<= 10.65` |
-| Watt-hour | `watt_hours` | `INA219 Load Side battery watt_hour` | `"INA219 Load Side battery watt_hour"` | integer | `Wh` | red if `<= 144`; use 720 Wh scale |
-| Load Now | `current_load` | `INA219 Load Side battery load` | `"INA219 Load Side battery load"` | numeric | `W` | missing = `--` |
-| Interior | `interior_temp` | `DHT22 Interior Temp` | `"DHT22 Interior Temp"` | numeric | `°C` | missing = `Sensor fault` |
-| Interior badge | `interior_temp_status` | `DHT22 Interior Temp Status` | `"DHT22 Interior Temp Status"` | enum | — | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
+| battery status | `battery_status` | `INA228 Load Battery status` | `"INA228 Load Battery status"` | enum | — | `Charging`, `Discharging`, `Idle`, `Reading Error` |
+| DoD Safe / DoD Unsafe / DoD -- | `dod_status` | `INA228 Load Side dod_status` | `"INA228 Load Side dod_status"` | enum | — | Unsafe if `Unsafe` or battery `<= 20` |
+| Voltage | `voltage` | `INA228 Voltage` | `"INA228 Voltage"` | numeric | `V` | red if `<= 10.65` |
+| Watt-hour | `watt_hours` | `INA228 Load Side battery watt_hour` | `"INA228 Load Side battery watt_hour"` | integer | `Wh` | red if `<= 144`; use 720 Wh scale |
+| Load Now | `current_load` | `INA228 Load Side battery load` | `"INA228 Load Side battery load"` | numeric | `W` | missing = `--` |
+| Interior | `interior_temp` | `DHT11 Interior Temp` | `"DHT11 Interior Temp"` | numeric | `°C` | missing = `Sensor fault` |
+| Interior badge | `interior_temp_status` | `DHT11 Interior Temp Status` | `"DHT11 Interior Temp Status"` | enum | — | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
 
-Raw `"INA219 Load battery time remaining"` exists, but the card computes Estimated Time Remaining from the live battery/load/solar values instead of displaying that column directly.
+Raw `"INA228 Load battery time remaining"` exists, but the card computes Estimated Time Remaining from the live battery/load/solar values instead of displaying that column directly.
 
 ### B2. Solar Card
 
 | Label | UI field | Raw source | Live table column | Type | Unit | Badge / classification |
 |---|---|---|---|---|---|---|
-| Solar Input | `solar_input` | `INA219 Solar Side input` | `"INA219 Solar Side input"` | numeric | `W` | sun color by solar status |
-| center solar value | `solar_input` | `INA219 Solar Side input` | `"INA219 Solar Side input"` | numeric | `W` | displayed as metric |
-| Timer: | `solar_timer` | `INA219 Solar Side timer` | `"INA219 Solar Side timer"` | interval | `HH:MM:SS` | blank = `00:00:00` |
-| solar status badge | `solar_status` | `INA219 Solar Side solar status` | `"INA219 Solar Side solar status"` | enum | — | `Low`, `Moderate`, `High` |
-| Voltage | `solar_voltage` | `INA219 Solar Side voltage` | `"INA219 Solar Side voltage"` | numeric | `V` | missing = `--` |
-| Current | `solar_current` | `INA219 Solar Side current` | `"INA219 Solar Side current"` | numeric | `A` | missing = `--` |
-| Total Energy | `total_energy` | `INA219 Load Side total energy` | `"INA219 Load Side total energy"` | numeric | `Wh` | shown inside solar card |
+| Solar Input | `solar_input` | `INA228 Solar Side input` | `"INA228 Solar Side input"` | numeric | `W` | sun color by solar status |
+| center solar value | `solar_input` | `INA228 Solar Side input` | `"INA228 Solar Side input"` | numeric | `W` | displayed as metric |
+| Timer: | `solar_timer` | `INA228 Solar Side timer` | `"INA228 Solar Side timer"` | interval | `HH:MM:SS` | blank = `00:00:00` |
+| solar status badge | `solar_status` | `INA228 Solar Side solar status` | `"INA228 Solar Side solar status"` | enum | — | `Low`, `Moderate`, `High` |
+| Voltage | `solar_voltage` | `INA228 Solar Side voltage` | `"INA228 Solar Side voltage"` | numeric | `V` | missing = `--` |
+| Current | `solar_current` | `INA228 Solar Side current` | `"INA228 Solar Side current"` | numeric | `A` | missing = `--` |
+| Total Energy | `total_energy` | `INA228 Load Side total energy` | `"INA228 Load Side total energy"` | numeric | `Wh` | shown inside solar card |
 | Solar Panel Temp | `solar_temperature` | `DS18B20 2 Solar Temp` | `"DS18B20 2 Solar Temp"` | numeric | `°C` | missing = `Sensor fault` |
 | Solar Panel badge | `solar_temperature_status` | `DS18B20 2 Solar Temp Status` | `"DS18B20 2 Solar Temp Status"` | enum | — | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
 
-Important: **Total Energy** in the Solar card maps to `"INA219 Load Side total energy"`, not to a solar-side-named column.
+Important: **Total Energy** in the Solar card maps to `"INA228 Load Side total energy"`, not to a solar-side-named column.
 
 ### B3. Load / Recommendation
 
@@ -142,7 +142,7 @@ Important: **Total Energy** in the Solar card maps to `"INA219 Load Side total e
 | Combined peak load | `result.combinedPeakWatts` | number | `W` | current load + selected peak watts |
 | Current load | `result.currentLoadW` | number | `W` | from live `current_load` |
 | Better options | `result.alternatives` | array | — | shown when available |
-| Appliance watt range | selected electronics | string | `W` | e.g. `35-75W` |
+| Appliance exact watts | selected electronics | number | `W` | e.g. `75W`; no min/max |
 
 ### B4. Device Status Badges
 
@@ -209,7 +209,7 @@ Realtime subscription: `postgres_changes` on `public.components`, filtered by `u
 | Connected / Not Connected | `deviceOnline` | `monitoring."ESP32S3 Last seen"` | ESP32-S3 rows only |
 | ESP32 row detection | name match | `components.component_name` | accepts `ESP32-S3` only |
 | Component image | local asset map | none | selected by canonical `component_name` |
-| Canonical rows | migration + UI normalization | `components.component_name` | `ESP32-S3`, `INA219`, `DS18B20`, `DHT22`, `Relay Module 5V 1 Channel`, `SPI TFT Display`, `5V DC Fan` |
+| Canonical rows | migration + UI normalization | `components.component_name` | `ESP32-S3`, `INA228 Solar`, `INA228 Load`, `DS18B20`, `DHT11`, `Relay Module 5V 1 Channel`, `SPI TFT Display`, `5V DC Fan` |
 | Component key | `component_id` | `components.component_id` | uuid; not displayed |
 | Owner filter | `user_id` | `components.user_id` | used in query; not displayed |
 
@@ -250,25 +250,25 @@ Important: the Components screen does **not** use `components.status` for ESP32.
 ```text
 "monitor_id"
 "user_id"
-"INA219 Voltage Percentage"
-"INA219 Load Battery status"
-"INA219 Load battery time remaining"
-"INA219 Solar Side input"
-"INA219 Solar Side timer"
-"INA219 Solar Side voltage"
-"INA219 Solar Side current"
-"INA219 Load Side total energy"
-"INA219 Solar Side solar status"
-"INA219 Load Side battery load"
+"INA228 Voltage Percentage"
+"INA228 Load Battery status"
+"INA228 Load battery time remaining"
+"INA228 Solar Side input"
+"INA228 Solar Side timer"
+"INA228 Solar Side voltage"
+"INA228 Solar Side current"
+"INA228 Load Side total energy"
+"INA228 Solar Side solar status"
+"INA228 Load Side battery load"
 "ESP32S3 Status"
 "ESP32S3 Last seen"
-"INA219 Load Side dod_status"
+"INA228 Load Side dod_status"
 "DS18B20 2 Solar Temp"
 "DS18B20 2 Solar Temp Status"
-"DHT22 Interior Temp"
-"DHT22 Interior Temp Status"
-"INA219 Voltage"
-"INA219 Load Side battery watt_hour"
+"DHT11 Interior Temp"
+"DHT11 Interior Temp Status"
+"INA228 Voltage"
+"INA228 Load Side battery watt_hour"
 "cumulative_energy_input_wh"
 "cumulative_energy_output_wh"
 "heartbeat_expires_at"
@@ -279,14 +279,14 @@ Important: the Components screen does **not** use `components.status` for ESP32.
 
 | Column | Rule |
 |---|---|
-| `"INA219 Voltage Percentage"` | integer, 0–100 |
-| `"INA219 Load Battery status"` | `Charging`, `Discharging`, `Idle`, `Reading Error` |
-| `"INA219 Solar Side solar status"` | `Low`, `Moderate`, `High` |
-| `"INA219 Load Side dod_status"` | `Safe`, `Unsafe` |
+| `"INA228 Voltage Percentage"` | integer, 0–100 |
+| `"INA228 Load Battery status"` | `Charging`, `Discharging`, `Idle`, `Reading Error` |
+| `"INA228 Solar Side solar status"` | `Low`, `Moderate`, `High` |
+| `"INA228 Load Side dod_status"` | `Safe`, `Unsafe` |
 | `"ESP32S3 Status"` | `Online`, `Offline` |
-| `"INA219 Load battery time remaining"` | non-empty when present |
+| `"INA228 Load battery time remaining"` | non-empty when present |
 | `"DS18B20 2 Solar Temp Status"` | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
-| `"DHT22 Interior Temp Status"` | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
+| `"DHT11 Interior Temp Status"` | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
 | numeric voltage/current/input/load/energy columns | non-negative |
 | `cumulative_energy_input_wh` | non-negative; only increase |
 | `cumulative_energy_output_wh` | non-negative; only increase |

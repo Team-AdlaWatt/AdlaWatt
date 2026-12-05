@@ -9,6 +9,7 @@ import React, {
 } from "react";
 
 import {
+  Image,
   Pressable,
   StyleSheet,
   useWindowDimensions,
@@ -22,11 +23,15 @@ import {
 } from "@/hooks/useAppColors";
 
 import { Routes } from "@/constants/routes";
-import { Bar, Touch } from "@/constants/sizing";
+import {
+  Bar,
+  Card,
+  Touch,
+  Type,
+} from "@/constants/sizing";
 
 import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
-import { useMonitoringContext } from "@/context/MonitoringContext";
 
 import {
   subscribeResilientChannel,
@@ -58,7 +63,6 @@ export default function NavBar({
     setHasUnreadNotifications,
   ] = useState(false);
   const { t } = useTranslation();
-  const { connectionStatus } = useMonitoringContext();
 
   // Signed-in username, served synchronously from the
   // AuthContext session cache — no per-mount fetch, so the
@@ -257,20 +261,6 @@ export default function NavBar({
     );
   };
 
-  // ==========================================================
-  // DEVICE STATUS
-  // ==========================================================
-
-  const deviceStatusLabel =
-    connectionStatus === "online"
-      ? "Online"
-      : connectionStatus === "offline"
-        ? "Offline"
-        : connectionStatus === "error"
-          ? "Unavailable"
-          : "Connecting…";
-
-  const colors = useAppColors();
 
   // Viewport width so the bar background spans edge to
   // edge like NavBarBottom, even though NavBar renders
@@ -279,14 +269,18 @@ export default function NavBar({
   const { width: screenWidth } =
     useWindowDimensions();
 
+  const showUsername = screenWidth >= 380;
+
+  const colors = useAppColors();
+
   // Status-bar inset: bar itself stays 56 high, the
   // wrapper absorbs the device cutout above it (never a
   // fixed paddingTop — insets vary per device).
   const insets = useSafeAreaInsets();
 
   const navBarStyles = useMemo(
-    () => getNavBarStyles(colors),
-    [colors],
+    () => getNavBarStyles(colors, screenWidth),
+    [colors, screenWidth],
   );
 
   // ==========================================================
@@ -309,34 +303,15 @@ export default function NavBar({
           navBarStyles.container
         }
       >
-        {/* ====================================================
-            DEVICE STATUS
-            ==================================================== */}
+        {/* LOGO */}
 
-        <View
-          style={
-            navBarStyles.deviceStatus
-          }
-        >
-          <View
-            style={[
-              navBarStyles.statusDot,
-              connectionStatus === "online"
-                ? navBarStyles.onlineDot
-                : connectionStatus === "offline"
-                  ? navBarStyles.offlineDot
-                  : null,
-            ]}
+        <View style={navBarStyles.leftCluster}>
+          <Image
+            source={require("@/assets/images/adlawatt-logo-header.trimmed.png")}
+            style={navBarStyles.logo}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
           />
-
-          <AppText
-            variant="caption"
-            style={
-              navBarStyles.statusText
-            }
-          >
-            {deviceStatusLabel}
-          </AppText>
         </View>
 
         {/* ====================================================
@@ -348,7 +323,7 @@ export default function NavBar({
             navBarStyles.actions
           }
         >
-          {username ? (
+          {username && showUsername ? (
             <View
               style={navBarStyles.identityGroup}
               accessibilityLabel={t("shared.signedInAs", {
@@ -356,7 +331,7 @@ export default function NavBar({
               })}
             >
               <AppText
-                variant="body"
+                variant="caption"
                 style={navBarStyles.usernameText}
                 numberOfLines={1}
                 ellipsizeMode="tail"
@@ -367,7 +342,7 @@ export default function NavBar({
               <UserAvatar
                 username={username}
                 photoUrl={photoUrl}
-                size={30}
+                size={40}
               />
             </View>
           ) : null}
@@ -388,9 +363,7 @@ export default function NavBar({
           >
             <Ionicons
               name="notifications-outline"
-              size={
-                navBarDimensions.notificationIconSize
-              }
+              size={Touch.icon}
               color={colors.bar.text}
             />
 
@@ -418,25 +391,48 @@ export default function NavBar({
   );
 }
 
+// Trimmed artwork aspect (936x472; artwork 876x365); preserved, never stretched.
+const LOGO_ASPECT = 936 / 472;
+
 const navBarDimensions = {
-  height: Bar.appBar,
-  horizontalPadding: 16,
-  iconButtonWidth: Touch.target,
-  iconButtonHeight: Touch.target,
-  notificationIconSize: Touch.icon,
   notificationDotSize: 8,
   accentHeight: 3,
-
-  // Device status capsule: flexible width (min + padding)
-  // so 320dp phones never overflow; text truncates inside.
-  deviceStatusMinWidth: 64,
-  deviceStatusMaxWidth: 96,
-  deviceStatusHeight: 29,
-  deviceStatusRadius: 20,
-  statusDotSize: 9,
-  statusDotMargin: 8,
+  // Horizontal safe gap between logo and surrounding navbar content.
+  logoHorizontalGap: 8,
+  // Vertical breathing room inside the fixed app bar.
+  logoVerticalPad: 4,
+  // Zoom-out (dp reduction in height; aspect preserved).
+  logoZoomOut: 5,
+  // Reserved space on the right (notification target + gap).
+  logoReservedRight: 48 + 8,
 };
-const getNavBarStyles = (colors: AppColors) =>
+function logoSize(screenWidth: number): { width: number; height: number } {
+  const appBar = Bar.appBar;
+  // Fixed app bar preserved; vertical centering handled by container alignItems.
+  let height =
+    appBar -
+    navBarDimensions.accentHeight -
+    2 * navBarDimensions.logoVerticalPad -
+    navBarDimensions.logoZoomOut;
+  // Desired width at that height for a wide aspect logo...
+  let width = height * LOGO_ASPECT;
+  // ...clamped to available horizontal space (never overflow on small screens).
+  const maxWidth = Math.max(
+    1,
+    screenWidth -
+      2 * Card.padding -
+      navBarDimensions.logoReservedRight -
+      navBarDimensions.logoHorizontalGap,
+  );
+  if (width > maxWidth) {
+    width = maxWidth;
+    // Re-derive height to preserve aspect under contain; keep within bar.
+    height = Math.min(height, width / LOGO_ASPECT);
+  }
+  return { width, height };
+}
+
+const getNavBarStyles = (colors: AppColors, screenWidth: number) =>
   StyleSheet.create({
   wrapper: {
     width: "100%",
@@ -446,13 +442,12 @@ const getNavBarStyles = (colors: AppColors) =>
   },
 
   container: {
-    height: navBarDimensions.height,
+    height: Bar.appBar,
     width: "100%",
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between", // ← changed
-    paddingHorizontal:
-      navBarDimensions.horizontalPadding,
+    justifyContent: "space-between",
+    paddingHorizontal: Card.padding,
     backgroundColor: colors.bar.background,
   },
 
@@ -477,7 +472,7 @@ const getNavBarStyles = (colors: AppColors) =>
 
   usernameText: {
     color: colors.bar.text,
-    fontSize: 14,
+    fontSize: Type.caption,
     fontWeight: "600",
     // 320dp-safe: truncates with ellipsis via flexShrink.
     maxWidth: 100,
@@ -485,8 +480,8 @@ const getNavBarStyles = (colors: AppColors) =>
   },
 
   iconButton: {
-    width: navBarDimensions.iconButtonWidth,
-    height: navBarDimensions.iconButtonHeight,
+    width: Touch.target,
+    height: Touch.target,
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
@@ -509,43 +504,14 @@ const getNavBarStyles = (colors: AppColors) =>
     backgroundColor: colors.bar.accent,
   },
 
-  // Device status capsule
-  deviceStatus: {
-    minWidth:
-      navBarDimensions.deviceStatusMinWidth,
-    maxWidth:
-      navBarDimensions.deviceStatusMaxWidth,
-    height: navBarDimensions.deviceStatusHeight,
-    borderRadius: navBarDimensions.deviceStatusRadius,
-    backgroundColor: colors.bar.capsule,
+  leftCluster: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 10,
+    gap: 8,
     flexShrink: 1,
+    minWidth: 0,
   },
 
-  statusDot: {
-    width: navBarDimensions.statusDotSize,
-    height: navBarDimensions.statusDotSize,
-    borderRadius: navBarDimensions.statusDotSize / 2,
-    marginRight: navBarDimensions.statusDotMargin,
-  },
+  logo: logoSize(screenWidth),
 
-  onlineDot: {
-    backgroundColor: colors.bar.online,
-  },
-
-  offlineDot: {
-    backgroundColor: colors.error,
-  },
-
-  statusText: {
-    // Theme text (not bar.text): light #1C1B1F on cream
-    // capsule for legibility; dark stays #E3E3E3.
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: "600",
-    marginBottom: 2,
-  },
 });

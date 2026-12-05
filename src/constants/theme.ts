@@ -107,10 +107,10 @@ export const Radius = {
 export const Typography = {
   display: 36,
   title: 30,
-  heading: 24,
+  heading: 22,
   subheading: 20,
   body: 16,
-  caption: 14,
+  caption: 12,
   small: 12,
 } as const;
 

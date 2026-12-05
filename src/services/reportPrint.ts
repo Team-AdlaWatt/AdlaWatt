@@ -77,10 +77,13 @@ const escapeHtml = (
 // Bundled logo as a base64 data URL for <img> embedding.
 // Degrades to null (header renders without the logo) when the
 // asset cannot be resolved — mirrors the jsPDF fallback.
-const loadLogoDataUrl = async (): Promise<string | null> => {
+// Same trimmed logo as the app's upper Navbar
+// (@/assets/images/adlawatt-logo-header.trimmed.png, 936x472).
+// Image SOURCE replaced only; container size unchanged.
+export const loadLogoDataUrl = async (): Promise<string | null> => {
   try {
     const asset = Asset.fromModule(
-      require("@/assets/images/adlawatt-logo.png"),
+      require("@/assets/images/adlawatt-logo-header.trimmed.png"),
     );
 
     await asset.downloadAsync();

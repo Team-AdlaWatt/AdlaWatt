@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 // ============================================================
 //
 // Custom electronics photos live in the public
-// `electronics-images` bucket under <user_id>/ filenames, so
+// `appliance-images` bucket under <user_id>/ filenames, so
 // box/list images load via plain public URLs. Filenames are
 // client-generated (uuid-style), so an upload never depends
 // on the row existing first: Add uploads, then inserts the
@@ -15,7 +15,7 @@ import { supabase } from "@/lib/supabase";
 // the row, then deletes the old object best-effort.
 // ============================================================
 
-const BUCKET = "electronics-images";
+const BUCKET = "appliance-images";
 
 const prefetchedPhotoUrls = new Set<string>();
 

@@ -19,37 +19,31 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import AnalyticsCards, {
-  type ReportExportResult,
-  type ReportExportStatus,
-} from "@/components/AnalyticsCard";
-import AnalyticsChartCard, {
-  type AnalyticsChartCardProps,
-} from "@/components/AnalyticsChartCard";
-import BatteryActivityChart from "@/components/charts/BatteryActivityChart";
-import LoadEnergyChart from "@/components/charts/LoadEnergyChart";
-import SolarEnergyChart from "@/components/charts/SolarEnergyChart";
-import LazyMount, {
-  ScrollVisibilityProvider,
-  createScrollVisibility,
-} from "@/components/LazyMount";
+import AnalyticsCard from "@/components/AnalyticsCard";
+import AnalyticsPrototypeCard from "@/components/AnalyticsPrototypeCard";
+import BatteryActivityDonut from "@/components/charts/BatteryActivityDonut";
+import ScaledAreaChart from "@/components/charts/ScaledAreaChart";
+import SegmentedRange from "@/components/charts/SegmentedRange";
+import { ScrollVisibilityProvider, createScrollVisibility } from "@/components/LazyMount";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
 import AppText from "@/components/ui/AppText";
 import Copyright from "@/components/ui/Copyright";
-import { Control, useScreenPadding } from "@/constants/sizing";
-import { Radius } from "@/constants/theme";
+import type { SavedReport } from "@/components/ui/ReportSavedModal";
+import { useScreenPadding } from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useScrollToTopController } from "@/hooks/useScrollToTopController";
 import {
   buildAnalyticsCardData,
-  createFrequencyRange,
-  filterMonitoringHistoryByRange,
-  getAnalyticsDayAnchor,
   downloadCsvOnWeb,
   downloadPdfOnWeb,
+  filterMonitoringHistoryByRange,
+  filterReportSectionsByScope,
+  formatNumber,
   generateAdlaWattCsv,
   generateAdlaWattPdf,
   loadAnalyticsData,
@@ -57,70 +51,112 @@ import {
   type AnalyticsRange,
   type ChartFrequency,
   type MonitoringHistoryRow,
+  type ReportFrequency,
+  type ReportScope,
   type ReportType,
 } from "@/services/analyticsService";
 import type { ReportFile } from "@/services/reportPrint";
 
-const QUICK_NAV_SCROLL_BOTTOM_MS = 400;
-const QUICK_NAV_CATCH_UP_MS = 200;
-const QUICK_NAV_BOTTOM_PIN_MS = 2000;
+/* ============================================================
+   TYPES
+   ============================================================ */
 
-type AnalyticsViewKey =
-  | "solar"
-  | "load"
-  | "activity"
-  | "report";
+type ReportExportStatus = {
+  kind: "info" | "error" | "success";
+  message: string;
+} | null;
 
-interface AnalyticsView {
+type ReportExportResult = SavedReport | null;
+
+type AnalyticsViewKey = "solar" | "load" | "activity";
+
+type AnalyticsView = {
   frequency: ChartFrequency;
   range: AnalyticsRange;
+};
+
+type AnalyticsViews = Record<AnalyticsViewKey, AnalyticsView>;
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-type AnalyticsViews = Record<
-  AnalyticsViewKey,
-  AnalyticsView
->;
+function createFrequencyRange(frequency: ChartFrequency, anchor: Date): AnalyticsRange {
+  const end = new Date(anchor);
+  const start = new Date(anchor);
 
-function createAnalyticsView(
-  frequency: ChartFrequency,
-  now: Date = new Date(),
-): AnalyticsView {
+  if (frequency === "Daily") start.setDate(end.getDate() - 1);
+  else if (frequency === "Weekly") start.setDate(end.getDate() - 7);
+  else if (frequency === "Monthly") start.setMonth(end.getMonth() - 1);
+  else start.setFullYear(end.getFullYear() - 1);
+
+  return { start, end };
+}
+
+// Min->max `recorded_at` actually present in `monitoring_history`
+// (valid timestamps only); empty -> now..now. Not Jan-1->now.
+function rangeFromAvailable(
+  rows: MonitoringHistoryRow[],
+): AnalyticsRange {
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+
+  for (const row of rows) {
+    const t = new Date(row.recorded_at).getTime();
+    if (!Number.isFinite(t)) continue;
+    if (t < min) min = t;
+    if (t > max) max = t;
+  }
+
+  if (min === Number.POSITIVE_INFINITY) {
+    const now = new Date();
+    return { start: now, end: now };
+  }
+
   return {
+    start: startOfDay(new Date(min)),
+    end: new Date(max),
+  };
+}
+
+function createAnalyticsViews(anchor = new Date()): AnalyticsViews {
+  const make = (frequency: ChartFrequency): AnalyticsView => ({
     frequency,
-    range: createFrequencyRange(
-      frequency,
-      getAnalyticsDayAnchor(now),
-    ),
-  };
-}
-
-function createAnalyticsViews(
-  now: Date = new Date(),
-): AnalyticsViews {
+    range: createFrequencyRange(frequency, anchor),
+  });
   return {
-    solar: createAnalyticsView("Daily", now),
-    load: createAnalyticsView("Daily", now),
-    activity: createAnalyticsView("Daily", now),
-    report: createAnalyticsView("Daily", now),
+    solar: make("Daily"),
+    load: make("Daily"),
+    activity: make("Daily"),
   };
 }
 
-function LazyCard(props: AnalyticsChartCardProps) {
-  return (
-    <LazyMount>
-      <AnalyticsChartCard {...props} />
-    </LazyMount>
-  );
-}
+// Fixed W vertical scale for Solar Yield + Load Consumption.
+const SOLAR_LOAD_W_MAX = 160;
+const SOLAR_LOAD_W_TICKS = ["160", "120", "80", "40", "0"] as const;
+
+const QUICK_NAV_SCROLL_BOTTOM_MS = 650;
+const QUICK_NAV_CATCH_UP_MS = 420;
+const QUICK_NAV_BOTTOM_PIN_MS = 900;
+
+// Prototype palette (exact)
+const SOLAR = "#0B7A4B";
+const SOLAR_FILL = "rgba(11, 122, 75, 0.14)";
+const LOAD = "#EA580C";
+const LOAD_FILL = "rgba(234, 88, 12, 0.14)";
+
+/* ============================================================
+   SCREEN
+   ============================================================ */
 
 export default function AnalyticsScreen() {
   const { t } = useTranslation();
   const colors = useAppColors();
-  const screenPadding = useScreenPadding();
   const styles = useMemo(() => getStyles(colors), [colors]);
-
+  const screenPadding = useScreenPadding();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollToTop = useScrollToTopController(scrollRef);
+
   const [scrollVisibility] = useState(() => createScrollVisibility());
   const scrollYRef = useRef(0);
   const contentHeightRef = useRef(0);
@@ -129,154 +165,106 @@ export default function AnalyticsScreen() {
   const [scrollOffset] = useState(() => new Animated.Value(0));
 
   const params = useLocalSearchParams<{ focus?: string | string[] }>();
-  const focusParam = Array.isArray(params.focus)
-    ? params.focus[0]
-    : params.focus;
+  const focusParam = Array.isArray(params.focus) ? params.focus[0] : params.focus;
   const focusParamHandledRef = useRef(false);
 
-  const [monitoringHistory, setMonitoringHistory] = useState<
-    MonitoringHistoryRow[]
-  >([]);
-  const analyticsAnchorRef = useRef(
-    getAnalyticsDayAnchor(new Date()).getTime(),
-  );
-  const analyticsRequestRef = useRef(0);
-  const [views, setViews] =
-    useState<AnalyticsViews>(() =>
-      createAnalyticsViews(
-        new Date(analyticsAnchorRef.current),
-      ),
-    );
+  const [monitoringHistory, setMonitoringHistory] = useState<MonitoringHistoryRow[]>([]);
 
-  const [exportingReport, setExportingReport] =
-    useState<ReportType | null>(null);
-  const [exportStatus, setExportStatus] =
-    useState<ReportExportStatus>(null);
-  const [savedReport, setSavedReport] = useState<
-    (ReportFile & { folderLabel: string }) | null
-  >(null);
+  const [reportRange, setReportRange] = useState<AnalyticsRange>(() => ({
+    start: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+    end: new Date(),
+  }));
+  const [reportFrequency, setReportFrequency] = useState<ReportFrequency>("Daily");
+
+  const [exportingReport, setExportingReport] = useState<ReportType | null>(null);
+  const [exportingScope, setExportingScope] = useState<ReportScope>("all");
+  const [exportStatus, setExportStatus] = useState<ReportExportStatus>(null);
+  const [exportResult, setExportResult] = useState<ReportExportResult>(null);
+  const [exportFile, setExportFile] = useState<ReportFile | null>(null);
   const [exportSheetVisible, setExportSheetVisible] = useState(false);
 
-  const reportFrequency = views.report.frequency;
-  const reportRange = views.report.range;
+  const analyticsRequestRef = useRef(0);
+  const [views, setViews] = useState<AnalyticsViews>(createAnalyticsViews());
 
-  const fetchRange = useMemo(() => {
-    const ranges = Object.values(views).map((view) => view.range);
-    const start = Math.min(
-      ...ranges.map((range) => range.start.getTime()),
-    );
-    const end = Math.max(
-      ...ranges.map((range) => range.end.getTime()),
-    );
-
-    return {
-      start: new Date(start),
-      end: new Date(end),
-    };
-  }, [views]);
-
-  const fetchStartMs = fetchRange.start.getTime();
-  const fetchEndMs = fetchRange.end.getTime();
+  // Analytics-card axis span: min->max `recorded_at` actually
+  // loaded from `monitoring_history`, NOT a synthetic fixed
+  // window and NOT Jan-1->now. (Bounded by `reportRange` /
+  // ANALYTICS_MAX_ROWS at `loadAnalyticsData`.) Per-card
+  // `view.range` is preserved; gapless consecutive min->max is
+  // built in `groupMonitoringHistoryForAnalytics`.
+  const availableRange = useMemo(
+    () => rangeFromAvailable(monitoringHistory),
+    [monitoringHistory],
+  );
 
   const solarData = useMemo(() => {
     const view = views.solar;
-    const rows = filterMonitoringHistoryByRange(
-      monitoringHistory,
-      view.range,
-    );
-
-    return buildAnalyticsCardData(
-      rows,
-      view.frequency,
-      view.range,
-    );
-  }, [monitoringHistory, views.solar]);
+    const rows = filterMonitoringHistoryByRange(monitoringHistory, availableRange);
+    return buildAnalyticsCardData(rows, view.frequency, availableRange);
+  }, [monitoringHistory, views.solar, availableRange]);
 
   const loadData = useMemo(() => {
     const view = views.load;
-    const rows = filterMonitoringHistoryByRange(
-      monitoringHistory,
-      view.range,
-    );
-
-    return buildAnalyticsCardData(
-      rows,
-      view.frequency,
-      view.range,
-    );
-  }, [monitoringHistory, views.load]);
+    const rows = filterMonitoringHistoryByRange(monitoringHistory, availableRange);
+    return buildAnalyticsCardData(rows, view.frequency, availableRange);
+  }, [monitoringHistory, views.load, availableRange]);
 
   const activityData = useMemo(() => {
     const view = views.activity;
-    const rows = filterMonitoringHistoryByRange(
-      monitoringHistory,
-      view.range,
-    );
+    const rows = filterMonitoringHistoryByRange(monitoringHistory, availableRange);
+    return buildAnalyticsCardData(rows, view.frequency, availableRange);
+  }, [monitoringHistory, views.activity, availableRange]);
 
-    return buildAnalyticsCardData(
-      rows,
-      view.frequency,
-      view.range,
-    );
-  }, [monitoringHistory, views.activity]);
-
+  // 3 analytics-card data is loaded ONCE from `monitoring_history`
+  // for the CURRENT USER, INDEPENDENT of the Generate Overall
+  // Report `reportRange`/`reportFrequency`. The Generate Report
+  // card must NOT affect the 3 graphs. `reportRange` is only
+  // applied at `generateReport` time (CSV/PDF). Full available
+  // span; `ANALYTICS_MAX_ROWS` cap + paginated + timed fetch.
   const loadAnalytics = useCallback(async () => {
     const requestId = ++analyticsRequestRef.current;
-    const { monitoringHistory: monitoringRows } =
-      await loadAnalyticsData({
-        start: new Date(fetchStartMs),
-        end: new Date(fetchEndMs),
-      });
-
+    const { monitoringHistory: monitoringRows } = await loadAnalyticsData({
+      start: new Date(0),
+      end: new Date(),
+    });
     if (requestId === analyticsRequestRef.current) {
       setMonitoringHistory(monitoringRows);
     }
-  }, [fetchStartMs, fetchEndMs]);
+  }, []);
 
   useEffect(() => {
-    loadAnalytics();
+    void loadAnalytics();
   }, [loadAnalytics]);
 
   const { refreshing, onRefresh } = usePullToRefresh(loadAnalytics);
 
   useEffect(() => {
     const scrollListenerId = scrollOffset.addListener(({ value }) => {
+      scrollYRef.current = value;
       scrollRef.current?.scrollTo({ y: value, animated: false });
     });
-
     return () => {
       scrollOffset.removeListener(scrollListenerId);
     };
   }, [scrollOffset]);
 
-  const maxScrollOffset = () =>
-    Math.max(0, contentHeightRef.current - viewportHeightRef.current);
+  const maxScrollOffset = () => Math.max(0, contentHeightRef.current - viewportHeightRef.current);
 
-  const scrollToBottom = ({
-    animated = true,
-  }: { animated?: boolean } = {}) => {
-    if (!scrollRef.current) {
-      return;
-    }
-
+  const scrollToBottom = ({ animated = true }: { animated?: boolean } = {}) => {
+    if (!scrollRef.current) return;
     bottomPinUntilRef.current = Date.now() + QUICK_NAV_BOTTOM_PIN_MS;
-
+    const target = maxScrollOffset();
     if (!animated) {
-      scrollOffset.setValue(maxScrollOffset());
+      scrollOffset.setValue(target);
       return;
     }
-
     Animated.timing(scrollOffset, {
-      toValue: maxScrollOffset(),
+      toValue: target,
       duration: QUICK_NAV_SCROLL_BOTTOM_MS,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start(({ finished }) => {
-      if (!finished) {
-        return;
-      }
-
-      scrollOffset.setValue(maxScrollOffset());
+      if (finished) scrollOffset.setValue(maxScrollOffset());
     });
   };
 
@@ -289,7 +277,6 @@ export default function AnalyticsScreen() {
     ) {
       return;
     }
-
     focusParamHandledRef.current = true;
     scrollToBottom({ animated: false });
   };
@@ -297,16 +284,9 @@ export default function AnalyticsScreen() {
   const handleContentSizeChange = (_width: number, height: number) => {
     contentHeightRef.current = height;
     applyFocusParam();
-
-    if (Date.now() >= bottomPinUntilRef.current) {
-      return;
-    }
-
+    if (Date.now() >= bottomPinUntilRef.current) return;
     const target = maxScrollOffset();
-    if (target <= scrollYRef.current + 1) {
-      return;
-    }
-
+    if (target <= scrollYRef.current + 1) return;
     Animated.timing(scrollOffset, {
       toValue: target,
       duration: QUICK_NAV_CATCH_UP_MS,
@@ -326,421 +306,346 @@ export default function AnalyticsScreen() {
 
   const openReportDirectly = useCallback(async (file: ReportFile) => {
     if (Platform.OS === "android") {
-      const { openReportWithSystemApp } = await import(
-        "@/services/reportOpen"
-      );
+      const { openReportWithSystemApp } = await import("@/services/reportOpen");
       await openReportWithSystemApp(file);
       return;
     }
-
+    if (Platform.OS === "web") return;
     const { openReportPdfFile } = await import("@/services/reportPrint");
     await openReportPdfFile(file);
   }, []);
 
   const generateReport = useCallback(
-    async (reportType: ReportType) => {
-      if (exportingReport !== null) {
-        return;
-      }
+    async (reportType: ReportType, reportScope: ReportScope = "all") => {
+      if (exportingReport !== null) return;
 
-      const reportHistory = filterMonitoringHistoryByRange(
-        monitoringHistory,
-        reportRange,
-      );
-
+      const reportHistory = filterMonitoringHistoryByRange(monitoringHistory, reportRange);
       if (reportHistory.length === 0) {
         setExportStatus({
           kind: "info",
-          message:
-            "No historical analytics data is available for the selected date range.",
+          message: "No historical analytics data is available for the selected date range.",
         });
         return;
       }
 
-      setExportStatus({
-        kind: "info",
-        message: `Preparing ${reportType} report…`,
-      });
+      const scopeLabels: Record<ReportScope, string> = {
+        all: "All",
+        solar: "Solar",
+        load: "Load",
+        activity: "Battery Activity",
+      };
+      const scopeLabel = scopeLabels[reportScope];
+      setExportStatus({ kind: "info", message: `Preparing ${scopeLabel} ${reportType} report…` });
+
+      const reportData = filterReportSectionsByScope(
+        prepareReportData(reportHistory, reportFrequency, reportRange),
+        reportScope,
+      );
+
+      // Exporting state for BOTH web + native: drives button
+      // disabled + busy + "Generating CSV/PDF…" message.
+      setExportingReport(reportType);
+      setExportingScope(reportScope);
 
       if (Platform.OS === "web") {
         try {
-          const reportData = prepareReportData(
-            reportHistory,
-            reportFrequency,
-            reportRange,
-          );
-
           if (reportType === "CSV") {
             const csv = generateAdlaWattCsv(reportData);
-            const filename = `adlawatt_${reportFrequency.toLowerCase()}_report_${new Date()
-              .toISOString()
-              .slice(0, 10)}.csv`;
-
+            const filename = `adlawatt_${reportScope}_${reportFrequency.toLowerCase()}_report_${new Date().toISOString().slice(0, 10)}.csv`;
             downloadCsvOnWeb(csv, filename);
-            setExportStatus({
-              kind: "success",
-              message: "CSV report downloaded.",
-            });
+            setExportStatus({ kind: "success", message: `${scopeLabel} CSV report downloaded.` });
             return;
           }
-
           const pdf = await generateAdlaWattPdf(reportData);
-          const filename = `adlawatt_${reportFrequency.toLowerCase()}_report_${new Date()
-            .toISOString()
-            .slice(0, 10)}.pdf`;
-
+          const filename = `adlawatt_${reportScope}_${reportFrequency.toLowerCase()}_report_${new Date().toISOString().slice(0, 10)}.pdf`;
           downloadPdfOnWeb(pdf, filename);
-          setExportStatus({
-            kind: "success",
-            message: "PDF report downloaded.",
-          });
+          setExportStatus({ kind: "success", message: `${scopeLabel} PDF report downloaded.` });
           return;
         } catch {
-          setExportStatus({
-            kind: "error",
-            message:
-              "The report could not be generated. Please try again.",
-          });
+          setExportStatus({ kind: "error", message: "The report could not be generated. Please try again." });
           return;
+        } finally {
+          setExportingReport(null);
         }
       }
 
-      setExportingReport(reportType);
-
       try {
-        const reportData = prepareReportData(
-          reportHistory,
-          reportFrequency,
-          reportRange,
-        );
-        const { buildReportCsvFile, buildReportPdfFile } = await import(
-          "@/services/reportPrint"
-        );
+        const { buildReportCsvFile, buildReportPdfFile } = await import("@/services/reportPrint");
         const reportFile =
           reportType === "CSV"
             ? await buildReportCsvFile(reportData)
             : await buildReportPdfFile(reportData);
 
-        const { saveReportFileToDownloads } = await import(
-          "@/services/reportStorage"
-        );
-        const saved = await saveReportFileToDownloads(
-          reportFile.uri,
-          reportFile.filename,
-          reportFile.mimeType,
-        );
-
-        if (saved) {
-          setSavedReport({ ...reportFile, folderLabel: saved.folderLabel });
-          setExportSheetVisible(true);
-          setExportStatus({
-            kind: "success",
-            message: `${reportType} report saved to ${saved.folderLabel}.`,
-          });
-          return;
+        let shared = false;
+        try {
+          const Sharing = await import("expo-sharing");
+          const shareAsync = (Sharing as any).shareAsync ?? (Sharing as any).default?.shareAsync;
+          if (shareAsync) {
+            await shareAsync(reportFile.uri, { dialogTitle: `${scopeLabel} ${reportType} Report` });
+            shared = true;
+          }
+        } catch {
+          // fall back to direct open
         }
 
-        await openReportDirectly(reportFile);
-        setExportStatus({
-          kind: "success",
-          message: `${reportType} report opened — allow folder access to save a copy.`,
-        });
+        if (!shared) {
+          await openReportDirectly(reportFile);
+        }
+
+        setExportFile(reportFile);
+        setExportResult({ filename: reportFile.filename, folderLabel: "Device storage" });
+        setExportSheetVisible(true);
+        setExportStatus({ kind: "success", message: `${scopeLabel} ${reportType} report ready.` });
       } catch {
-        setExportStatus({
-          kind: "error",
-          message: "The report could not be generated. Please try again.",
-        });
+        setExportStatus({ kind: "error", message: "The report could not be generated. Please try again." });
       } finally {
         setExportingReport(null);
       }
     },
-    [
-      exportingReport,
-      monitoringHistory,
-      openReportDirectly,
-      reportFrequency,
-      reportRange,
-    ],
+    [monitoringHistory, reportRange, reportFrequency, exportingReport, openReportDirectly],
   );
-
-  const exportResult: ReportExportResult = savedReport
-    ? {
-        filename: savedReport.filename,
-        folderLabel: savedReport.folderLabel,
-      }
-    : null;
 
   const openExportedReport = useCallback(async () => {
-    const saved = savedReport;
-    if (!saved) {
-      return;
-    }
+    if (!exportFile) return;
+    await openReportDirectly(exportFile);
+  }, [exportFile, openReportDirectly]);
 
-    setExportSheetVisible(false);
-
-    try {
-      await openReportDirectly(saved);
-    } catch {
-      setExportStatus({
-        kind: "error",
-        message: "The report could not be opened. Please try again.",
-      });
-    }
-  }, [savedReport, openReportDirectly]);
-
-  const updateViewFrequency = useCallback(
-    (key: AnalyticsViewKey, next: ChartFrequency) => {
-      setViews((current) => {
-        if (current[key].frequency === next) {
-          return current;
-        }
-
-        return {
-          ...current,
-          [key]: createAnalyticsView(
-            next,
-            new Date(analyticsAnchorRef.current),
-          ),
-        };
-      });
-    },
-    [],
-  );
-
-  const setFromDate = useCallback((date: Date) => {
-    setViews((current) => {
-      const currentRange = current.report.range;
-      const today = new Date();
-      const from = new Date(
-        Math.min(date.getTime(), today.getTime()),
-      );
-      const end =
-        from.getTime() > currentRange.end.getTime()
-          ? from
-          : currentRange.end;
-
-      return {
-        ...current,
-        report: {
-          ...current.report,
-          range: { start: from, end },
-        },
-      };
-    });
+  const updateViewFrequency = useCallback((key: AnalyticsViewKey, next: ChartFrequency) => {
+    setViews((current) => ({
+      ...current,
+      [key]: { ...current[key], frequency: next },
+    }));
   }, []);
 
-  const setToDate = useCallback((date: Date) => {
-    setViews((current) => {
-      const currentRange = current.report.range;
-      const today = new Date();
-      const to = new Date(
-        Math.min(date.getTime(), today.getTime()),
-      );
-      const end =
-        to.getTime() < currentRange.start.getTime()
-          ? currentRange.start
-          : to;
+  // Track whether the user manually picked From/To dates.
+  // If NOT manually edited, the Daily/Weekly/Monthly/Yearly
+  // toggle auto-fills the From + To range; manual picks are
+  // preserved.
+  const userEditedRangeRef = useRef(false);
 
-      return {
-        ...current,
-        report: {
-          ...current.report,
-          range: {
-            start: currentRange.start,
-            end,
-          },
-        },
-      };
-    });
+  // Latest `recorded_at` in `monitoring_history`, else now.
+  const latestRecordedAt = useCallback((): Date => {
+    let max = Number.NEGATIVE_INFINITY;
+    for (const row of monitoringHistory) {
+      const t = new Date(row.recorded_at).getTime();
+      if (Number.isFinite(t) && t > max) max = t;
+    }
+    return Number.isFinite(max) ? new Date(max) : new Date();
+  }, [monitoringHistory]);
+
+  const handleFromDateChange = useCallback((date: Date) => {
+    const start = startOfDay(date);
+    userEditedRangeRef.current = true;   // manual From edit
+    setReportRange((prev) => ({
+      start,
+      end: start.getTime() > startOfDay(prev.end).getTime() ? start : prev.end,
+    }));
   }, []);
+
+  const handleToDateChange = useCallback((date: Date) => {
+    const end = startOfDay(date);
+    userEditedRangeRef.current = true;   // manual To edit
+    setReportRange((prev) => ({
+      start: end.getTime() < startOfDay(prev.start).getTime() ? end : prev.start,
+      end,
+    }));
+  }, []);
+
+  // Daily/Weekly/Monthly/Yearly toggle = time range of data
+  // to generate. If the user did NOT input manual dates,
+  // recompute From + To from the toggle. `createFrequencyRange`
+  // (Daily -1d / Weekly -7d / Monthly -1mo / Yearly -1yr,
+  // inclusive end). `onFrequencyChange`. CSV/PDF follow.
+  const handleFrequencyChange = useCallback((next: ReportFrequency) => {
+    setReportFrequency(next);
+    if (userEditedRangeRef.current) return;   // don't override manual From/To
+    setReportRange(createFrequencyRange(next, latestRecordedAt()));
+  }, [latestRecordedAt]);
+
+  /* ---------------- PROTOTYPE CARD DATA ---------------- */
+
+  const solarMetrics = useMemo(() => {
+    const pts = solarData.solar;
+    const collected = pts.reduce((s, p) => s + (p.energyWh || 0), 0);
+    const peakPV = pts.reduce((m, p) => Math.max(m, p.peakW || 0), 0);
+    const peakSun = pts.reduce((m, p) => Math.max(m, p.peakHours || 0), 0);
+    return {
+      collected: pts.length ? `${formatNumber(collected)} Wh` : "—",
+      peakPV: pts.length ? `${formatNumber(peakPV)} W` : "—",
+      peakSun: pts.length ? `${formatNumber(peakSun)} h` : "—",
+    };
+  }, [solarData.solar]);
+
+  const solarChart = useMemo(() => {
+    const pts = solarData.solar;
+    const values = pts.map((p) => p.solarInputW || 0);
+    const labels = pts.map((p) => p.label);
+    // Vertical axis fixed W scale 0,40,80,120,160 W.
+    const maxScale = SOLAR_LOAD_W_MAX;
+    return { values, labels, maxScale, ticks: [...SOLAR_LOAD_W_TICKS] };
+  }, [solarData.solar]);
+
+  const loadMetrics = useMemo(() => {
+    const pts = loadData.load;
+    const consumed = pts.reduce((s, p) => s + (p.energyWh || 0), 0);
+    const avg = pts.length ? pts.reduce((s, p) => s + (p.avgW || 0), 0) / pts.length : 0;
+    const peak = pts.reduce((m, p) => Math.max(m, p.peakW || 0), 0);
+    return {
+      consumed: pts.length ? `${formatNumber(consumed)} Wh` : "—",
+      average: pts.length ? `${formatNumber(avg)} W` : "—",
+      peakLoad: pts.length ? `${formatNumber(peak)} W` : "—",
+    };
+  }, [loadData.load]);
+
+  const loadChart = useMemo(() => {
+    const pts = loadData.load;
+    const values = pts.map((p) => p.value || 0);
+    const labels = pts.map((p) => p.label);
+    // Vertical axis fixed W scale 0,40,80,120,160 W.
+    const maxScale = SOLAR_LOAD_W_MAX;
+    return { values, labels, maxScale, ticks: [...SOLAR_LOAD_W_TICKS] };
+  }, [loadData.load]);
+
+  const activityMetrics = useMemo(() => {
+    const slices = activityData.activity;
+    const total = slices.reduce((s, sl) => s + (Number.isFinite(sl.value) ? sl.value : 0), 0);
+    const pct = (key: string) => {
+      if (total <= 0) return "—";
+      const v = slices.find((s) => s.key === key)?.value ?? 0;
+      return `${Math.round((v / total) * 100)}%`;
+    };
+    return {
+      charging: pct("charging"),
+      discharging: pct("discharging"),
+      cycle: pct("cycle"),
+      idle: pct("idle"),
+    };
+  }, [activityData.activity]);
 
   return (
     <ScreenContainer2 scrollToTop={scrollToTop}>
       <NavBar />
 
-      <ScrollVisibilityProvider visibility={scrollVisibility}>
-        <PullRefreshScroll
-          scrollRef={scrollRef}
-          style={styles.scrollView}
-          contentContainerStyle={[
-            styles.content,
-            { paddingHorizontal: screenPadding },
-          ]}
-          showsVerticalScrollIndicator={false}
-          onScroll={(event) => {
-            const offsetY = event.nativeEvent.contentOffset.y;
-            scrollYRef.current = offsetY;
-            scrollVisibility.notify(offsetY);
-            scrollToTop.reportScroll(event);
-          }}
-          onContentSizeChange={handleContentSizeChange}
-          onLayout={handleViewportLayout}
-          onScrollBeginDrag={handleScrollBeginDrag}
-          scrollEventThrottle={16}
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          refreshLabel={t("dashboard.common.pullToRefresh")}
-          refreshTint={colors.primary}
-          testID="pull-scroll"
-        >
-          <View style={styles.headerCard}>
-            <AppText variant="heading" style={styles.headerTitle}>
-              {t("dashboard.analytics.title")}
-            </AppText>
-            <AppText variant="caption" style={styles.headerSubtitle}>
-              {t("dashboard.analytics.subtitle")}
-            </AppText>
-          </View>
+      <PullRefreshScroll
+        scrollRef={scrollRef}
+        style={styles.scrollView}
+        contentContainerStyle={[styles.content, { paddingHorizontal: screenPadding }]}
+        showsVerticalScrollIndicator={false}
+        onScroll={scrollToTop.reportScroll}
+        onScrollBeginDrag={handleScrollBeginDrag}
+        onLayout={handleViewportLayout}
+        onContentSizeChange={handleContentSizeChange}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        refreshLabel={t("dashboard.common.pullToRefresh")}
+        refreshTint={colors.primary}
+        testID="pull-scroll"
+      >
+        <ScrollVisibilityProvider visibility={scrollVisibility}>
+          <ScreenHeaderCard
+            title={t("dashboard.analytics.title")}
+            subtitle={t("dashboard.analytics.subtitle")}
+          />
 
-          <View style={styles.quickNavRow}>
-            <Pressable
-              onPress={() => scrollToBottom()}
-              accessibilityRole="button"
-              accessibilityLabel={t(
-                "dashboard.analytics.goToGenerateReport",
-              )}
-              style={({ pressed }) => [
-                styles.quickNavButton,
-                pressed && styles.quickNavButtonPressed,
-              ]}
-            >
-              <AppText variant="caption" style={styles.quickNavButtonText}>
-                {t("dashboard.analytics.generateReport")}
-              </AppText>
-              <Ionicons
-                name="arrow-forward"
-                size={16}
-                color={colors.onPrimary}
-              />
-            </Pressable>
-          </View>
+          {/* Overall report — old Generate Report card + dashboard shell */}
+          <AnalyticsCard
+            frequency={reportFrequency}
+            onFrequencyChange={handleFrequencyChange}
+            range={reportRange}
+            onFromDateChange={handleFromDateChange}
+            onToDateChange={handleToDateChange}
+            generateReport={generateReport}
+            exporting={exportingReport !== null}
+            exportingType={exportingReport}
+            exportingScope={exportingScope}
+            status={exportStatus}
+            exportResult={exportResult}
+            exportSheetVisible={exportSheetVisible}
+            onOpenExportedReport={() => void openExportedReport()}
+            onDismissExportResult={() => setExportSheetVisible(false)}
+          />
 
-          <LazyCard
-            title="Solar Energy"
-            subtitle="Average solar input in watts per period, with energy collected, peak output, peak sun, and charge start."
-            icon="sunny-outline"
-            frequency={views.solar.frequency}
-            onFrequencyChange={(next) =>
-              updateViewFrequency("solar", next)
-            }
-          >
-            <SolarEnergyChart points={solarData.solar} />
-          </LazyCard>
-
-          <LazyCard
-            title="Load Energy"
-            subtitle="Average load in watts per period, with energy used and peak load."
-            icon="bulb-outline"
-            frequency={views.load.frequency}
-            onFrequencyChange={(next) =>
-              updateViewFrequency("load", next)
-            }
-          >
-            <LoadEnergyChart points={loadData.load} />
-          </LazyCard>
-
-          <LazyCard
-            title="Battery Activity"
-            subtitle="How often the battery charges, discharges, and idles in this range."
-            icon="battery-half-outline"
-            frequency={views.activity.frequency}
-            onFrequencyChange={(next) =>
-              updateViewFrequency("activity", next)
-            }
-          >
-            <BatteryActivityChart slices={activityData.activity} />
-          </LazyCard>
-
-          <View style={styles.section}>
-            <AnalyticsCards
-              frequency={reportFrequency}
-              onFrequencyChange={(next) =>
-                updateViewFrequency("report", next)
-              }
-              range={reportRange}
-              onFromDateChange={setFromDate}
-              onToDateChange={setToDate}
-              generateReport={generateReport}
-              exporting={exportingReport !== null}
-              exportingType={exportingReport}
-              status={exportStatus}
-              exportResult={exportResult}
-              exportSheetVisible={exportSheetVisible}
-              onOpenExportedReport={openExportedReport}
-              onDismissExportResult={() => setExportSheetVisible(false)}
+          {/* 1. SOLAR YIELD (PV ENERGY) */}
+          <AnalyticsPrototypeCard icon="sunny-outline" title="Solar Yield (PV Energy)">
+            <SegmentedRange cardKey="solar" value={views.solar.frequency} onChange={(n) => updateViewFrequency("solar", n)} />
+            <View style={styles.metricGrid3}>
+              <MetricTile label="Solar Yield" value={solarMetrics.collected} />
+              <MetricTile label="Peak PV" value={solarMetrics.peakPV} />
+              <MetricTile label="Peak Sun" value={solarMetrics.peakSun} />
+            </View>
+            <ScaledAreaChart
+              values={solarChart.values}
+              labels={solarChart.labels}
+              maxScale={solarChart.maxScale}
+              ticks={solarChart.ticks}
+              strokeColor={SOLAR}
+              fillColor={SOLAR_FILL}
+              legendLabel={`Solar PV Output (${views.solar.frequency} • W)`}
             />
-          </View>
+          </AnalyticsPrototypeCard>
+
+          {/* 2. LOAD CONSUMPTION */}
+          <AnalyticsPrototypeCard icon="bulb-outline" title="Load Consumption">
+            <SegmentedRange cardKey="load" value={views.load.frequency} onChange={(n) => updateViewFrequency("load", n)} />
+            <View style={styles.metricGrid3}>
+              <MetricTile label="Consumed" value={loadMetrics.consumed} />
+              <MetricTile label="Average" value={loadMetrics.average} />
+              <MetricTile label="Peak Load" value={loadMetrics.peakLoad} />
+            </View>
+            <ScaledAreaChart
+              values={loadChart.values}
+              labels={loadChart.labels}
+              maxScale={loadChart.maxScale}
+              ticks={loadChart.ticks}
+              strokeColor={LOAD}
+              fillColor={LOAD_FILL}
+              legendLabel={`Load Demand (${views.load.frequency} • W)`}
+            />
+          </AnalyticsPrototypeCard>
+
+          {/* 3. BATTERY ACTIVITY (SOC STATES) */}
+          <AnalyticsPrototypeCard icon="battery-half-outline" title="Battery Activity (SoC States)">
+            <SegmentedRange cardKey="battery" value={views.activity.frequency} onChange={(n) => updateViewFrequency("activity", n)} />
+            <View style={styles.metricGrid4}>
+              <MetricTile label="Charging" value={activityMetrics.charging} />
+              <MetricTile label="Discharging" value={activityMetrics.discharging} />
+              <MetricTile label="Cycle" value={activityMetrics.cycle} />
+              <MetricTile label="Idle" value={activityMetrics.idle} />
+            </View>
+            <BatteryActivityDonut slices={activityData.activity} />
+          </AnalyticsPrototypeCard>
 
           <Copyright />
-        </PullRefreshScroll>
-      </ScrollVisibilityProvider>
+        </ScrollVisibilityProvider>
+      </PullRefreshScroll>
     </ScreenContainer2>
   );
 }
 
-const analyticsDimensions = {
-  horizontalPadding: 16,
-  sectionSpacing: 18,
-  headerRadius: 16,
-  headerBorderWidth: 3,
-  contentBottomPadding: 24,
-};
+function MetricTile({ label, value }: { label: string; value: string }) {
+  const colors = useAppColors();
+  return (
+    <View style={metricTileStyles.tile}>
+      <AppText style={[metricTileStyles.label, { color: colors.textSecondary }]} numberOfLines={1}>{label}</AppText>
+      <AppText style={[metricTileStyles.value, { color: colors.text }]} numberOfLines={1}>{value}</AppText>
+    </View>
+  );
+}
+
+const metricTileStyles = StyleSheet.create({
+  tile: { flex: 1, minWidth: 0, alignItems: "center" },
+  label: { fontSize: 12 },
+  value: { fontSize: 12, fontWeight: "800", marginTop: 2, fontVariant: ["tabular-nums"] },
+});
 
 const getStyles = (colors: AppColors) =>
   StyleSheet.create({
-    scrollView: {
-      flex: 1,
-      backgroundColor: colors.background,
-    },
+    scrollView: { flex: 1, backgroundColor: colors.background },
     content: {
-      paddingHorizontal: analyticsDimensions.horizontalPadding,
-      paddingTop: analyticsDimensions.sectionSpacing,
-      paddingBottom: analyticsDimensions.contentBottomPadding,
+      paddingHorizontal: DashboardMedium.dashboard.horizontalPadding,
+      paddingTop: DashboardMedium.dashboard.sectionSpacing,
+      paddingBottom: 24,
     },
-    headerCard: {
-      backgroundColor: colors.glass.white,
-      borderWidth: analyticsDimensions.headerBorderWidth,
-      borderColor: colors.cardBorder,
-      borderRadius: analyticsDimensions.headerRadius,
-      padding: 18,
-      marginBottom: 20,
-    },
-    headerTitle: {
-      color: colors.text,
-      fontWeight: "700",
-    },
-    headerSubtitle: {
-      color: colors.textSecondary,
-      marginTop: 6,
-      lineHeight: 20,
-    },
-    quickNavRow: {
-      width: "100%",
-      alignItems: "center",
-      gap: 10,
-      marginBottom: 18,
-    },
-    quickNavButton: {
-      width: "100%",
-      maxWidth: 360,
-      minHeight: Control.button,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 6,
-      backgroundColor: colors.primary,
-      borderRadius: Radius.md,
-    },
-    quickNavButtonText: {
-      color: colors.onPrimary,
-      fontSize: 16,
-      fontWeight: "700",
-    },
-    quickNavButtonPressed: {
-      backgroundColor: colors.primaryPressed,
-    },
-    section: {
-      width: "100%",
-      marginBottom: analyticsDimensions.sectionSpacing,
-    },
+    metricGrid3: { flexDirection: "row", gap: 8 },
+    metricGrid4: { flexDirection: "row", gap: 4 },
   });

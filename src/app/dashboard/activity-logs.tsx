@@ -21,6 +21,7 @@ import Copyright from "@/components/ui/Copyright";
 import NavBar from "@/components/layout/Navbar";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import { useScreenPadding } from "@/constants/sizing";
 import Pagination from "@/components/ui/Pagination";
 import AppText from "@/components/ui/AppText";
@@ -497,22 +498,10 @@ export default function ActivityLogsScreen() {
         testID="pull-scroll"
       >
         {/* Header */}
-
-        <View style={styles.headerCard}>
-          <AppText
-            variant="heading"
-            style={styles.title}
-          >
-            {t("dashboard.logs.title")}
-          </AppText>
-
-          <AppText
-            variant="caption"
-            style={styles.subtitle}
-          >
-            {t("dashboard.logs.subtitle")}
-          </AppText>
-        </View>
+        <ScreenHeaderCard
+          title={t("dashboard.logs.title")}
+          subtitle={t("dashboard.logs.subtitle")}
+        />
 
         {/* Total Activity Logs */}
 
@@ -784,34 +773,6 @@ const getStyles = (colors: AppColors) =>
         dashboardDimensions.sectionSpacing,
 
       paddingBottom: 20,
-    },
-
-    /* Header */
-
-    headerCard: {
-      backgroundColor: colors.glass.white,
-
-      borderWidth: 3,
-      borderColor: colors.cardBorder,
-
-      borderRadius:
-        dashboardDimensions.cardRadius,
-
-      padding:
-        dashboardDimensions.cardPadding,
-
-      marginBottom: 12,
-    },
-
-    title: {
-      color: colors.text,
-      fontWeight: "700",
-    },
-
-    subtitle: {
-      color: colors.textSecondary,
-      marginTop: 6,
-      lineHeight: 20,
     },
 
     /* Total */

@@ -55,6 +55,8 @@ export default function ComponentStatusBox({
         electronicsCardStyles.boxSlim,
         {
           borderColor: statusColor,
+          borderWidth: 2,
+          borderStyle: "solid",
         },
       ]}
     >

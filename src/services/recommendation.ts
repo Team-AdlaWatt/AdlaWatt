@@ -211,7 +211,7 @@ export interface RecommendationConfig {
   voltageDropStepVolts: number;
   // Inverter efficiency applied to runtime estimates.
   inverterEfficiency: number;
-  // Fixed inverter idle draw added to AC appliance load.
+  // Fixed inverter idle draw added to AC electronics load.
   inverterIdleW: number;
   // Motor/compressor startup peak multiplier.
   motorSurgeMultiplier: number;

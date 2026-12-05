@@ -44,12 +44,12 @@
 Using AdlaWatt requires an AdlaWatt account. Download the Android app, then sign in or create an account.
 
 <p align="center">
-  <a href="https://drive.google.com/file/d/1OU-o7K0NxLU5B2fuiVyrTMxbY3-TYjZO/view?usp=sharing">
+  <a href="https://drive.google.com/file/d/1_U6wsfmGzkR7SAsvuEIvkj5s4hmyQvyV/view?usp=drive_link">
     <img src="assets/images/adlawatt-app-qr.png" alt="QR code to download the AdlaWatt Android app" width="220">
   </a>
 </p>
 
-<p align="center"><a href="https://drive.google.com/file/d/1OU-o7K0NxLU5B2fuiVyrTMxbY3-TYjZO/view?usp=sharing"><strong>Open the download page</strong></a></p>
+<p align="center"><a href="https://drive.google.com/file/d/1_U6wsfmGzkR7SAsvuEIvkj5s4hmyQvyV/view?usp=drive_link"><strong>Open the download page</strong></a></p>
 
 1. Scan the QR code or open the download page.
 2. Tap **Install**.
@@ -198,10 +198,10 @@ AdlaWatt/
 | Component | Purpose |
 |---|---|
 | ESP32-S3 | Main controller and Wi-Fi communication |
-| INA228 (Solar / Load) | Monitors solar and load voltage/current |
+| INA228 Solar + INA228 Load | Two individual current/voltage monitors (solar + load) |
 | DS18B20 | Monitors solar panel temperature |
-| DHT22 | Monitors interior temperature and humidity |
-| INA219 | Monitors battery voltage and current |
+| DHT11 | Monitors interior temperature and humidity |
+| INA228 | Monitors battery voltage and current |
 | Relay Module | Controls load and cooling fans |
 | SPI TFT Display | Shows local real-time info |
 | 2× 5V DC Fan | Cooling |

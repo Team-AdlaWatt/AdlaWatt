@@ -83,9 +83,9 @@ begin
     from information_schema.columns
     where table_schema = 'public'
       and table_name = 'monitoring'
-      and column_name = 'DHT22 Interior Temp Status'
+      and column_name = 'DHT11 Interior Temp Status'
   ) then
-    interior_column := '"DHT22 Interior Temp Status"';
+    interior_column := '"DHT11 Interior Temp Status"';
   end if;
 
   if solar_column is not null then
@@ -195,9 +195,9 @@ begin
     from information_schema.columns
     where table_schema = 'public'
       and table_name = 'monitoring_history'
-      and column_name = 'DHT22 Interior Temp Status'
+      and column_name = 'DHT11 Interior Temp Status'
   ) then
-    interior_column := '"DHT22 Interior Temp Status"';
+    interior_column := '"DHT11 Interior Temp Status"';
   end if;
 
   if solar_column is not null

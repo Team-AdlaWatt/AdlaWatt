@@ -54,6 +54,12 @@ export type ReportType =
   | "CSV"
   | "PDF";
 
+export type ReportScope =
+  | "all"
+  | "solar"
+  | "load"
+  | "activity";
+
 export interface MonitoringHistoryRow {
   recorded_at: string;
   battery_level: number | null;
@@ -813,12 +819,109 @@ export function groupMonitoringHistoryForAnalytics(
   monitoringHistory: MonitoringHistoryRow[],
   frequency: ChartFrequency,
 ): MonitoringBucket[] {
-  return groupMonitoringHistory(
-    monitoringHistory,
+  const chartFrequency =
     ANALYTICS_BUCKET_FREQUENCIES[
       frequency
-    ],
+    ];
+
+  const present =
+    groupMonitoringHistory(
+      monitoringHistory,
+      chartFrequency,
+    );
+
+  // Gapless consecutive axis (choice A): emit EVERY consecutive
+  // day/week/month/year from the first to last AVAILABLE bucket
+  // in the data, ordering it; empty buckets carry rows:[] ->
+  // metrics resolve to 0 via average/maximum/reduce + ScaledAreaChart
+  // clamps NaN->0. Span = min->max available; NOT Jan 1->now, NOT a
+  // fixed window. Existing non-empty bucket metrics are UNCHANGED;
+  // empty input still returns [].
+  return fillConsecutiveBuckets(
+    present,
+    chartFrequency,
   );
+}
+
+function advanceBucketDate(
+  date: Date,
+  chartFrequency: ChartFrequency,
+): Date {
+  const result = new Date(date);
+
+  if (chartFrequency === "Weekly") {
+    result.setDate(result.getDate() + 7);
+  } else if (chartFrequency === "Monthly") {
+    result.setMonth(result.getMonth() + 1, 1);
+  } else if (chartFrequency === "Yearly") {
+    result.setFullYear(result.getFullYear() + 1);
+    result.setMonth(0, 1);
+  } else {
+    result.setDate(result.getDate() + 1);
+  }
+
+  result.setHours(0, 0, 0, 0);
+  return result;
+}
+
+function fillConsecutiveBuckets(
+  present: MonitoringBucket[],
+  chartFrequency: ChartFrequency,
+): MonitoringBucket[] {
+  if (present.length === 0) return [];
+
+  // `present` is already sorted ascending by `date`.
+  const byKey = new Map(
+    present.map((bucket) => [
+      bucket.key,
+      bucket,
+    ]),
+  );
+
+  const first = present[0].date;
+  const last =
+    present[present.length - 1].date;
+
+  const out: MonitoringBucket[] = [];
+  let cursor = getBucketDate(
+    first,
+    chartFrequency,
+  );
+  const lastTime = last.getTime();
+
+  // Safety bound; real ranges are small.
+  let guard = 0;
+
+  while (
+    cursor.getTime() <= lastTime &&
+    guard < 100000
+  ) {
+    guard += 1;
+
+    const key = getDateKey(
+      cursor,
+      chartFrequency,
+    );
+    const hit = byKey.get(key);
+
+    out.push(
+      hit ?? {
+        key,
+        date: getBucketDate(
+          cursor,
+          chartFrequency,
+        ),
+        rows: [],
+      },
+    );
+
+    cursor = advanceBucketDate(
+      cursor,
+      chartFrequency,
+    );
+  }
+
+  return out;
 }
 
 function formatChargeStartTime(
@@ -2015,6 +2118,39 @@ export function prepareReportData(
       )}`,
   };
 }
+
+export const filterReportSectionsByScope = (
+  reportData: AnalyticsReportData,
+  scope: ReportScope,
+): AnalyticsReportData => {
+  if (scope === "all") {
+    return reportData;
+  }
+
+  const section =
+    reportData.sections.find(
+      (item) => item.key === scope,
+    );
+
+  if (!section) {
+    return {
+      ...reportData,
+      sections: [],
+    };
+  }
+
+  return {
+    ...reportData,
+    sections: [section],
+    reportTitle: `${section.title} Report`,
+    reportSubtitle:
+      `${reportData.frequency} ${section.title.toLowerCase()} report from ${formatReportDate(
+        reportData.range.start,
+      )} to ${formatReportDate(
+        reportData.range.end,
+      )}`,
+  };
+};
 
 /* ============================================================
    DURATION PROCESSING
@@ -3717,6 +3853,44 @@ export async function generateAdlaWattPdf(
     "F",
   );
 
+  // Logo inside PDF header: SAME trimmed logo as the app's
+  // upper Navbar (@/assets/images/adlawatt-logo-header.trimmed.png,
+  // 936x472, contain). Replaces image source only; size not
+  // "small"; fixed box; doesn't alter layout. Degrades silently.
+  // (reportPrint.buildReportPdfFile renders the same image.)
+  let titleX = horizontalMargin;
+  try {
+    const { loadLogoDataUrl } =
+      await import(
+        "@/services/reportPrint"
+      );
+
+    const logoDataUrl =
+      await loadLogoDataUrl();
+
+    if (logoDataUrl) {
+      const logoH = 44 / (96 / 25.4); // 44px -> mm
+      const logoW =
+        logoH * (936 / 472); // trimmed aspect
+      doc.addImage(
+        logoDataUrl,
+        "PNG",
+        horizontalMargin,
+        5.5,
+        logoW,
+        logoH,
+      );
+
+      // shift title/subtitle right of logo; no overlap
+      titleX =
+        horizontalMargin +
+        logoW +
+        4;
+    }
+  } catch {
+    // header renders without logo
+  }
+
   doc.setFont(
     "helvetica",
     "bold",
@@ -3734,7 +3908,7 @@ export async function generateAdlaWattPdf(
 
   doc.text(
     reportData.reportTitle,
-    horizontalMargin,
+    titleX,
     13,
   );
 
@@ -3749,7 +3923,7 @@ export async function generateAdlaWattPdf(
 
   doc.text(
     reportData.reportSubtitle,
-    horizontalMargin,
+    titleX,
     21,
   );
 

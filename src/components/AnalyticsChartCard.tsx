@@ -13,6 +13,7 @@ import {
   ChartFrequency,
   FREQUENCIES,
 } from "@/services/analyticsService";
+import { Card, Type } from "@/constants/sizing";
 import {
   SlidingToggle,
 } from "@/components/ui/SlidingToggle";
@@ -30,6 +31,7 @@ export interface AnalyticsChartCardProps {
     frequency: ChartFrequency,
   ) => void;
   children: React.ReactNode;
+  footer?: React.ReactNode;
 }
 
 /* ============================================================
@@ -43,6 +45,7 @@ export default function AnalyticsChartCard({
   frequency,
   onFrequencyChange,
   children,
+  footer,
 }: AnalyticsChartCardProps) {
   const colors = useAppColors();
 
@@ -59,20 +62,27 @@ export default function AnalyticsChartCard({
           styles.headerPanel
         }
       >
-        <Ionicons
-          name={icon}
-          size={30}
-          color={colors.headerContent}
-        />
+        <View style={styles.headerLeft}>
+          <View style={styles.iconChip}>
+            <Ionicons
+              name={icon}
+              size={22}
+              color={colors.dashboard.cardBorder}
+            />
+          </View>
 
-        <AppText
-          variant="heading"
-          style={
-            styles.headerTitle
-          }
-        >
-          {title}
-        </AppText>
+          <View style={styles.headerText}>
+            <View style={styles.titleRow}>
+              <AppText
+                variant="caption"
+                style={styles.headerTitle}
+                numberOfLines={1}
+              >
+                {title}
+              </AppText>
+            </View>
+          </View>
+        </View>
       </View>
 
       {/* Body */}
@@ -115,6 +125,8 @@ export default function AnalyticsChartCard({
         >
           {children}
         </View>
+
+        {footer}
       </View>
     </View>
   );
@@ -128,12 +140,10 @@ const getStyles = (colors: AppColors) =>
   StyleSheet.create({
     card: {
       width: "100%",
-      backgroundColor:
-        colors.glass.white,
-      borderWidth: 3,
-      borderColor:
-        colors.cardBorder,
-      borderRadius: 15,
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderColor: colors.dashboard.cardBorder,
+      borderRadius: 16,
       flexDirection: "column",
       alignItems: "stretch",
       overflow: "hidden",
@@ -142,21 +152,22 @@ const getStyles = (colors: AppColors) =>
 
     headerPanel: {
       width: "100%",
-      backgroundColor:
-        colors.headerBackground,
       flexDirection: "row",
       alignItems: "center",
-      justifyContent:
-        "flex-start",
-      paddingHorizontal: 14,
+      justifyContent: "space-between",
+      gap: 8,
+      paddingHorizontal: Card.padding,
       paddingVertical: 9,
     },
 
+    headerLeft: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", flexShrink: 1, minWidth: 0, gap: 10 },
+    iconChip: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", flexShrink: 0, backgroundColor: colors.dashboard.pvIconBg },
+    headerText: { flex: 1, minWidth: 0 },
+    titleRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
     headerTitle: {
-      color: colors.headerContent,
-      fontSize: 16,
-      fontWeight: "600",
-      marginLeft: 8,
+      color: colors.dashboard.cardBorder,
+      fontSize: Type.caption,
+      fontWeight: "800",
       flexShrink: 1,
     },
 

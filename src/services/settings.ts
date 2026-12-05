@@ -25,6 +25,10 @@ export const DEFAULT_TYPOGRAPHY: TypographyPreferences =
     fontFamily: "Inter",
   };
 
+/** Dashboard screen rendered at Medium is the app-wide sizing standard. */
+export const CANONICAL_FONT_SIZE: TypographyPreferences["fontSize"] =
+  DEFAULT_TYPOGRAPHY.fontSize;
+
 export const TYPOGRAPHY_STORAGE_KEY =
   "adlawatt.typography.v1";
 
@@ -45,9 +49,10 @@ function sanitize(
     candidate.fontFamily === "Times New Roman" ||
     candidate.fontFamily === "Roboto" ||
     candidate.fontFamily === "Inter" ||
-    candidate.fontFamily === "Monospace"
+    candidate.fontFamily === "Monospace" ||
+    candidate.fontFamily === "System Default"
       ? candidate.fontFamily
-      : "System Default";
+      : DEFAULT_TYPOGRAPHY.fontFamily;
 
   // Old saves may still carry fontWeight: ignored (no migration).
 

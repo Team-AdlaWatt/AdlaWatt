@@ -15,21 +15,31 @@ import React, {
 import {
   AppState,
   BackHandler,
+  Pressable,
   type ScrollViewInstance,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 
 import ActivityCard from "@/components/ActivityCard";
-import ChartCard from "@/components/ChartCard";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
-import BatteryEnergyCard from "@/components/recommendation/BatteryEnergyCard";
+import AcLoadCard from "@/components/dashboard/AcLoadCard";
+import BatteryStatusCard from "@/components/dashboard/BatteryStatusCard";
+import DeviceOfflineCard from "@/components/dashboard/DeviceOfflineCard";
+import PowerHeadroomCard from "@/components/dashboard/PowerHeadroomCard";
+import PvCard from "@/components/dashboard/PvCard";
+import SystemAdvisoryBanner from "@/components/dashboard/SystemAdvisoryBanner";
+import WeatherCard from "@/components/dashboard/WeatherCard";
 import BatteryProtectionPanels from "@/components/recommendation/BatteryProtectionPanels";
 import Copyright from "@/components/ui/Copyright";
-import ElectronicsModal from "@/components/forms/ElectronicsModal";
+import AppText from "@/components/ui/AppText";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
-import AppText from "@/components/ui/AppText";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
+import TemporaryDemoCard from "@/components/dashboard/TemporaryDemoCard";
+import PlugInLoadModal from "@/components/forms/PlugInLoadModal";
+import UnpluggedPopupModal from "@/components/forms/UnpluggedPopupModal";
 import {
   useAppColors,
   type AppColors,
@@ -78,11 +88,13 @@ import {
 import {
   evaluateSelection,
 } from "@/services/recommendationSelection";
-import { formatLastSeen } from "@/utils/monitoringDisplay";
 import {
-  getEstimatedTimeRemaining,
-  MISSING_ETR,
-} from "@/utils/estimatedTimeRemaining";
+  deriveSystemAdvisories,
+  getSystemFlowMetrics,
+} from "@/services/systemFlow";
+import { DashboardMedium } from "@/constants/dashboardMedium";
+import { logPower } from "@/services/activityLogService";
+import { formatLastSeen } from "@/utils/monitoringDisplay";
 import { useConnectivity } from "@/hooks/useConnectivity";
 import { maybeScheduleLowSunAdvisory } from "@/services/reminderService";
 import { useTranslation } from "react-i18next";
@@ -91,11 +103,6 @@ import { useTranslation } from "react-i18next";
 // WEATHER AUTO-REFRESH
 // ============================================================
 
-// The weather is re-fetched on this interval so the displayed
-// temperature never stays frozen for too long. The forecast
-// changes slowly, so it polls every 3 hours instead — faster
-// returns the same 3-hour slots and wastes free calls. All
-// values come from weather.json.
 const WEATHER_REFRESH_INTERVAL_MS =
   weatherJson.timing.autoRefreshMs;
 
@@ -122,8 +129,9 @@ export default function DashboardScreen() {
   const navigation =
     useNavigation() as unknown as BeforeRemoveNavigation;
 
-  // Responsive gutter: 16/20/24 by phone width (UI-STANDARDS.md).
   const screenPadding = useScreenPadding();
+  const { width: windowWidth } = useWindowDimensions();
+  const isTablet = windowWidth >= 640;
 
   const styles = useMemo(
     () => getStyles(colors),
@@ -135,18 +143,8 @@ export default function DashboardScreen() {
   const scrollToTop =
     useScrollToTopController(scrollRef);
 
-  // ==========================================================
-  // ADLAWATT MONITORING
-  //
-  // Source:
-  // Supabase / monitoringService
-  //
-  // This remains completely independent from weather.
-  // ==========================================================
-
   const {
     monitoring,
-    loading,
     stale,
     cachedAt,
     refresh: refreshMonitoring,
@@ -163,6 +161,9 @@ export default function DashboardScreen() {
     forcedElectronicsModalVisible,
     setForcedElectronicsModalVisible,
   ] = useState(false);
+
+  const [unpluggedModalVisible, setUnpluggedModalVisible] = useState(false);
+  const [unpluggedElectronics, setUnpluggedElectronics] = useState("");
 
   useEffect(() => {
     if (!forcedElectronicsModalVisible) {
@@ -222,15 +223,16 @@ export default function DashboardScreen() {
     setForcedElectronicsModalVisible(true);
   }, []);
 
-  useLoadDetection({
-    loadW: monitoring?.current_load ?? null,
-    lastSeenAt: monitoring?.last_seen ?? null,
-    enabled:
-      Boolean(deviceOnline) &&
-      !stale &&
-      !forcedElectronicsModalVisible,
-    onConfirmed: handleLoadConfirmed,
-  });
+  const { detected: unlistedLoadDetected } =
+    useLoadDetection({
+      loadW: monitoring?.current_load ?? null,
+      lastSeenAt: monitoring?.last_seen ?? null,
+      enabled:
+        Boolean(deviceOnline) &&
+        !stale &&
+        !forcedElectronicsModalVisible,
+      onConfirmed: handleLoadConfirmed,
+    });
 
   const handleForcedElectronicsDone = useCallback(() => {
     void reloadDashboardElectronics();
@@ -239,6 +241,11 @@ export default function DashboardScreen() {
   const handleForcedCustomChange = useCallback(() => {
     void reloadDashboardElectronics();
   }, [reloadDashboardElectronics]);
+
+  const handleUnplugged = useCallback((name: string) => {
+    setUnpluggedElectronics(name);
+    setUnpluggedModalVisible(true);
+  }, []);
 
   const recommendationBattery =
     useMemo<BatteryStateInput | null>(
@@ -319,30 +326,27 @@ export default function DashboardScreen() {
     ],
   );
 
-  const energyTimeRemaining = useMemo(() => {
-    if (
-      !monitoring ||
-      !deviceOnline ||
-      stale ||
-      batteryEnergy.status === "waiting"
-    ) {
-      return MISSING_ETR;
-    }
-
-    return getEstimatedTimeRemaining({
-      batteryStatus:
-        monitoring.battery_status,
-      wattHours: monitoring.watt_hours,
-      batteryLevel: monitoring.battery_level,
-      currentLoad: monitoring.current_load,
-      solarInput: monitoring.solar_input,
-    });
-  }, [
-    batteryEnergy.status,
-    deviceOnline,
-    monitoring,
-    stale,
-  ]);
+  const systemFlow = useMemo(
+    () =>
+      getSystemFlowMetrics({
+        soc: monitoring?.battery_level,
+        loadW: monitoring?.current_load,
+        solarW: monitoring?.solar_input,
+        usableWh: batteryEnergy.usableWh,
+        energyStatus: batteryEnergy.status,
+        online:
+          Boolean(deviceOnline) && !stale,
+      }),
+    [
+      batteryEnergy.status,
+      batteryEnergy.usableWh,
+      deviceOnline,
+      monitoring?.battery_level,
+      monitoring?.current_load,
+      monitoring?.solar_input,
+      stale,
+    ],
+  );
 
   const batteryProtection = useMemo(
     () =>
@@ -367,17 +371,75 @@ export default function DashboardScreen() {
     ],
   );
 
-  // Phone-side connectivity (distinct from device status):
-  // offline shows the cached readings plus a banner instead
-  // of nulls. Banner renders only on explicit false — never
-  // on first paint while NetInfo still resolves.
+  const previousUnlistedLoadRef = useRef(false);
+
+  useEffect(() => {
+    const deltaW =
+      batteryProtection.newLoadDeltaW > 0
+        ? batteryProtection.newLoadDeltaW
+        : Math.max(
+            0,
+            (monitoring?.current_load ?? 0) -
+              combinedRecommendation.selectedAcW,
+          );
+
+    if (
+      unlistedLoadDetected &&
+      !previousUnlistedLoadRef.current
+    ) {
+      logPower.unlistedLoad(deltaW);
+    }
+
+    if (
+      !unlistedLoadDetected &&
+      previousUnlistedLoadRef.current
+    ) {
+      logPower.recovered();
+    }
+
+    previousUnlistedLoadRef.current =
+      unlistedLoadDetected;
+  }, [
+    batteryProtection.newLoadDeltaW,
+    combinedRecommendation.selectedAcW,
+    monitoring?.current_load,
+    unlistedLoadDetected,
+  ]);
+
+  const systemAdvisories = useMemo(
+    () =>
+      deriveSystemAdvisories({
+        metrics: systemFlow,
+        soc: monitoring?.battery_level,
+        loadW: monitoring?.current_load,
+        selectedLoadW:
+          combinedRecommendation.selectedAcW,
+        usableWh: batteryEnergy.usableWh,
+        unlistedLoadDetected,
+      }),
+    [
+      batteryEnergy.usableWh,
+      combinedRecommendation.selectedAcW,
+      monitoring?.battery_level,
+      monitoring?.current_load,
+      systemFlow,
+      unlistedLoadDetected,
+    ],
+  );
+
+  const primarySystemAdvisory =
+    systemAdvisories.find(
+      (advisory) =>
+        advisory.key === "unlistedLoad" ||
+        advisory.key === "headroom" ||
+        advisory.key === "inverterGuidance",
+    ) ?? null;
+
   const { connected } = useConnectivity();
 
   const phoneOffline =
     connected === false;
 
-  // Only flag the device offline once a row exists; a null
-  // row is "no data yet", not a stale device.
   const deviceOffline =
     monitoring !== null && !deviceOnline;
 
@@ -418,12 +480,6 @@ export default function DashboardScreen() {
 
   // ==========================================================
   // WEATHER STATE
-  //
-  // Source:
-  // OpenWeatherMap API / weatherForecast.ts (current) and
-  // forecast.ts (upcoming 5 days). Forecast has its own
-  // loading and error states so it never affects the
-  // Supabase monitoring cards or the current-weather card.
   // ==========================================================
 
   const [weather, setWeather] =
@@ -432,26 +488,16 @@ export default function DashboardScreen() {
   const [weatherLoading, setWeatherLoading] =
     useState(true);
 
-  // Last live-fetch failure (code + message from
-  // WeatherError). Drives the Today card's location/error
-  // state — never masked by stored data, cleared on success.
   const [weatherError, setWeatherError] = useState<{
     code: string;
     message: string;
   } | null>(null);
 
-  // Manual Today-card refresh state: busy flag for the
-  // card plus an in-flight guard so tap storms collapse
-  // into one fetch. lastFetchRef stamps every attempt for
-  // the 2-minute tap block and the foreground age gate.
   const [todayRefreshing, setTodayRefreshing] =
     useState(false);
 
   const todayInflightRef = useRef(false);
 
-  // True while the most recent weather attempt failed.
-  // Lets "Try again" bypass the 2-minute quota gate —
-  // a failure must never lock the user out of a retry.
   const lastAttemptFailedRef = useRef(false);
 
   const lastFetchRef =
@@ -472,18 +518,12 @@ export default function DashboardScreen() {
 
   const screenMounted = useRef(true);
 
-  // ==========================================================
-  // LOAD CURRENT WEATHER
-  // ==========================================================
-
   const loadWeather = useCallback(
     async (options?: {
       fresh?: boolean;
       coordinates?: Coordinates;
     }) => {
       try {
-        // Only show the loading state on the first fetch;
-        // background refreshes keep the last known value.
         if (
           screenMounted.current &&
           !hasLoadedWeather.current
@@ -504,11 +544,6 @@ export default function DashboardScreen() {
         setWeather(current);
         setWeatherError(null);
       } catch (error) {
-        // Keep the last known value on background refresh
-        // failures; only blank the card if nothing has
-        // loaded yet. The error (code + message) always
-        // reaches the card so location problems surface as
-        // an explicit state instead of silent stale sky.
         console.warn(
           "Weather refresh failed:",
           error instanceof Error
@@ -551,10 +586,6 @@ export default function DashboardScreen() {
     [],
   );
 
-  // ==========================================================
-  // LOAD 5-DAY FORECAST
-  // ==========================================================
-
   const loadForecast = useCallback(
     async (coordinates?: Coordinates) => {
       try {
@@ -583,9 +614,6 @@ export default function DashboardScreen() {
 
         setForecast(result);
 
-        // Low-sun advisory: self-gated on the reminders
-        // switch inside the service (OFF cancels instead).
-        // Fire-and-forget so forecast rendering never waits.
         void maybeScheduleLowSunAdvisory(
           result,
         ).catch(() => {});
@@ -603,8 +631,6 @@ export default function DashboardScreen() {
           return;
         }
 
-        // Keep the last known strip on background failures;
-        // only surface the error when nothing loaded yet.
         if (!hasLoadedForecast.current) {
           setForecastError(
             error instanceof Error
@@ -620,20 +646,6 @@ export default function DashboardScreen() {
     },
     [t]
   );
-
-  // ==========================================================
-  // FRESH WEATHER SESSION (shared fix)
-  //
-  // One fresh GPS fix shared by the current-weather and
-  // forecast legs, which then fetch fully in parallel on
-  // the same cell. Previously the forecast fetch waited
-  // behind the weather leg — on web the unbounded browser
-  // fix plus a serial fetch pushed it past its 8s abort
-  // budget on slow links, so pulls timed out while mounts
-  // (parallel fast-path fetches) succeeded. If the shared
-  // fix itself fails, each leg falls back to resolving its
-  // own coordinates, exactly like before.
-  // ==========================================================
 
   const fetchFreshWeatherSession =
     useCallback(async () => {
@@ -662,23 +674,10 @@ export default function DashboardScreen() {
       await loadForecast();
     }, [loadWeather, loadForecast]);
 
-  // ==========================================================
-  // MANUAL TODAY REFRESH (tap the Today card)
-  //
-  // Blocked within 2 minutes of the last attempt (OWM model
-  // data will not have changed) and while a fetch is already
-  // in flight, so tap storms collapse into one request.
-  // Manual taps force a fresh GPS fix for accuracy; auto
-  // interval + foreground resume reuse the fast path.
-  // ==========================================================
-
   const refreshToday = useCallback(async () => {
     if (
       !screenMounted.current ||
       todayInflightRef.current ||
-      // A failed attempt (e.g. location denied) must stay
-      // retryable — the 2-minute quota gate only protects
-      // successful refreshes.
       (!lastAttemptFailedRef.current &&
         !canRefreshToday(lastFetchRef.current))
     ) {
@@ -690,8 +689,6 @@ export default function DashboardScreen() {
     setTodayRefreshing(true);
 
     try {
-      // Fresh GPS for Today; forecast shares the same fix,
-      // so both cards stay on the same location.
       await fetchFreshWeatherSession();
     } finally {
       todayInflightRef.current = false;
@@ -702,20 +699,9 @@ export default function DashboardScreen() {
     }
   }, [fetchFreshWeatherSession]);
 
-  // ==========================================================
-  // PULL-TO-REFRESH (drag from under the NavBar)
-  //
-  // Re-fetches the whole session: monitoring row plus fresh-
-  // GPS weather and forecast. Unlike the Today-card tap above,
-  // this path has no 2-minute gate — the shared hook's
-  // in-flight guard is the only lock, so the next pull works
-  // the moment this one finishes.
-  // ==========================================================
-
   const loadSession = useCallback(async () => {
     await Promise.all([
       refreshMonitoring(),
-
       fetchFreshWeatherSession(),
     ]);
   }, [
@@ -731,16 +717,10 @@ export default function DashboardScreen() {
   useEffect(() => {
     screenMounted.current = true;
 
-    // Initial fetch: one GPS fix is shared by the current
-    // weather and forecast legs so both describe the same
-    // resolved place.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount + interval weather fetch is the effect's purpose
-    void fetchFreshWeatherSession();
+    void (async () => {
+      await fetchFreshWeatherSession();
+    })();
 
-    // Keep the temperature from staying frozen by
-    // re-fetching on fixed intervals: live weather every
-    // 10 minutes, forecast every 3 hours (its 3-hour slots
-    // never change faster than that).
     const refreshInterval = setInterval(() => {
       loadWeather();
     }, WEATHER_REFRESH_INTERVAL_MS);
@@ -749,15 +729,6 @@ export default function DashboardScreen() {
       loadForecast();
     }, FORECAST_REFRESH_INTERVAL_MS);
 
-    // Refetch when the app returns to the foreground so a
-    // unit left open (or backgrounded past the interval)
-    // repaints without waiting for the next tick. The
-    // weather leg always re-runs: it re-requests location
-    // permission (the OS dialog shows only while undetermined;
-    // after a settings round-trip this is the recovery path)
-    // and pulls the latest OpenWeather reading. The forecast
-    // keeps its age gate — its 3-hour slots never change
-    // faster, so quick app switches would waste calls.
     const foregroundSub =
       AppState.addEventListener(
         "change",
@@ -796,20 +767,27 @@ export default function DashboardScreen() {
   }, [fetchFreshWeatherSession, loadForecast, loadWeather]);
 
   // ==========================================================
+  // DERIVED VALUES FOR PROTOTYPE UI
+  // ==========================================================
+
+  const isOnline = Boolean(deviceOnline) && !stale;
+  const batteryPct = monitoring?.battery_level ?? 0;
+  const isCutoff = batteryPct <= 20;
+  const isEarlyWarning = batteryPct > 20 && batteryPct <= 40;
+
+  const solarWatts = monitoring?.solar_input ?? 0;
+  const loadWatts = monitoring?.current_load ?? 0;
+  const batteryVoltage = monitoring?.voltage ?? 0;
+
+  const headroomW = Math.max(0, 750 - loadWatts);
+
+  // ==========================================================
   // RENDER
   // ==========================================================
 
   return (
     <ScreenContainer2 scrollToTop={scrollToTop}>
-      {/* ====================================================
-          FIXED NAVBAR
-          ==================================================== */}
-
       <NavBar />
-
-      {/* ====================================================
-          DASHBOARD
-          ==================================================== */}
 
       <PullRefreshScroll
         scrollRef={scrollRef}
@@ -829,84 +807,79 @@ export default function DashboardScreen() {
         refreshTint={colors.primary}
         testID="pull-scroll"
       >
-        {/* ==================================================
-            DASHBOARD HEADER
-            ================================================== */}
+        {/* TOP TITLE CARD */}
+        <ScreenHeaderCard
+          title={t("dashboard.home.title")}
+          subtitle={t("dashboard.home.subtitle")}
+        />
 
-        <View
-          style={styles.headerCard}
-        >
-          <AppText
-            variant="heading"
-            style={styles.headerTitle}
-          >
-            {t("dashboard.home.title")}
-          </AppText>
+        {/* TEMPORARY DEMO (test only; no ESP32). One panel at a time. */}
+        <TemporaryDemoCard
+          loadW={monitoring?.current_load ?? 0}
+          soc={monitoring?.battery_level ?? null}
+          usableWh={batteryEnergy.usableWh}
+          voltage={monitoring?.voltage ?? null}
+          safeMaxW={systemFlow.safeMaxW}
+          cutoff={systemFlow.cutoff}
+        />
 
-          <AppText
-            variant="caption"
-            style={styles.headerSubtitle}
-          >
-            {t("dashboard.home.subtitle")}
-          </AppText>
-        </View>
-
-        {/* ==================================================
-            STATUS BANNER (phone or device offline)
-            ================================================== */}
-
-        {showStatusBanner ? (
-          <View
-            style={styles.offlineBanner}
-            accessibilityRole="text"
-            accessibilityLabel={statusBannerTitle}
-          >
-            <Ionicons
-              name={
-                phoneOffline
-                  ? "cloud-offline-outline"
-                  : "hardware-chip-outline"
-              }
-              size={20}
-              color={colors.severity.elevated.text}
-            />
-
-            <View style={styles.offlineTextWrap}>
-              <AppText
-                variant="body"
-                style={styles.offlineTitle}
-              >
-                {statusBannerTitle}
+        {/* BATTERY CUTOFF WARNING (pulsing, red) */}
+        {isCutoff && (
+          <View style={[styles.warningBanner, styles.warningBannerCutoff]}>
+            <Ionicons name="alert-circle-outline" size={20} color="#7F1D1D" />
+            <View style={styles.warningTextWrap}>
+              <AppText variant="body" style={styles.warningTitle}>
+                {t("dashboard.home.batteryCutoffTitle", { defaultValue: "Battery at 20% Reserve Cutoff" })}
               </AppText>
-
-              {statusBannerSubtitle ? (
-                <AppText
-                  variant="caption"
-                  style={styles.offlineSubtitle}
-                >
-                  {statusBannerSubtitle}
-                </AppText>
-              ) : null}
+              <AppText variant="caption" style={styles.warningSubtitle}>
+                {t("dashboard.home.batteryCutoffSubtitle", { defaultValue: "CANNOT be used! Recharge required." })}
+              </AppText>
             </View>
           </View>
+        )}
+
+        {/* EARLY WARNING BANNER (amber, 30-40%) */}
+        {isEarlyWarning && (
+          <View style={[styles.warningBanner, styles.warningBannerEarly]}>
+            <Ionicons name="warning-outline" size={20} color="#92400E" />
+            <View style={styles.warningTextWrap}>
+              <AppText variant="body" style={styles.warningTitle}>
+                {t("dashboard.home.earlyWarningTitle", { defaultValue: "Battery Low (30-40%)" })}
+              </AppText>
+              <AppText variant="caption" style={styles.warningSubtitle}>
+                {t("dashboard.home.earlyWarningSubtitle", { defaultValue: "Safe limit reduced â€” add loads carefully." })}
+              </AppText>
+            </View>
+          </View>
+        )}
+
+        {/* STATUS BANNER (phone or device offline) */}
+        {showStatusBanner ? (
+          <DeviceOfflineCard
+            title={statusBannerTitle}
+            subtitle={phoneOffline ? statusBannerSubtitle : null}
+            rightLabel={deviceOffline ? lastSeenLabel : null}
+          />
         ) : null}
 
         <BatteryProtectionPanels
           protection={batteryProtection}
           usableWh={batteryEnergy.usableWh}
           usablePercent={batteryEnergy.usablePercent}
-          onCriticalReview={() =>
-            router.push(Routes.ELECTRONICS)
-          }
+          onCriticalReview={() => {
+            router.push(Routes.ELECTRONICS);
+          }}
         />
 
-        {/* ==================================================
-            REAL-TIME MONITORING
-            ================================================== */}
+        <SystemAdvisoryBanner
+          advisory={primarySystemAdvisory}
+          onAction={() => {
+            router.push(Routes.ELECTRONICS);
+          }}
+        />
 
-        <View
-          style={styles.section}
-        >
+        {/* REAL-TIME MONITORING */}
+        <View style={styles.section}>
           <AppText
             variant="body"
             style={styles.sectionTitle}
@@ -915,294 +888,195 @@ export default function DashboardScreen() {
           </AppText>
 
           <View
-            style={styles.monitorGrid}
+            style={[
+              styles.metricRow,
+              isTablet && styles.metricRowTablet,
+            ]}
           >
-            {/* ==============================================
-                BATTERY
+            <PvCard
+              monitoring={monitoring}
+              online={isOnline}
+              style={isTablet ? styles.metricHalfCard : undefined}
+            />
 
-                Source: Supabase
+            <BatteryStatusCard
+              monitoring={monitoring}
+              online={isOnline}
+              usableWh={batteryEnergy.usableWh}
+              cutoff={systemFlow.cutoff}
+              warning={systemFlow.warning}
+              style={isTablet ? styles.metricHalfCard : undefined}
+            />
 
-                ChartCard.tsx:
-                - Circular battery gauge
-                - Battery percentage
-                - Time remaining
-                - Battery status
-                - DoD Safe / Unsafe
-                ============================================== */}
-
-            <View
-              style={
-                styles.batteryCardContainer
-              }
-            >
-              <ChartCard
-                type="battery"
-                monitoring={monitoring}
-                loading={loading}
-              />
-            </View>
-
-            <View
-              style={styles.fullWidthCard}
-            >
-              <BatteryEnergyCard
-                snapshot={batteryEnergy}
-                evaluation={combinedRecommendation}
-                liveNetLoadW={
-                  energyProjection.liveNetLoadW
-                }
-                projectedDrainWh={
-                  energyProjection.projectedDrainWh
-                }
-                remainingAfterLoadWh={
-                  energyProjection.remainingAfterLoadWh
-                }
-                timeRemainingLabel={
-                  energyTimeRemaining
-                }
-              />
-            </View>
-
-            {/* ==============================================
-                BATTERY MONITORING
-
-                ChartCard.tsx internally renders:
-                - Voltage
-                - Watt-hour
-                - Load Now
-                - Interior
-
-                Only "voltage" is passed here because
-                ChartCard.tsx uses it as the grouped
-                Battery Monitoring card.
-                ============================================== */}
-
-            <View
-              style={styles.fullWidthCard}
-            >
-              <ChartCard
-                type="voltage"
-                monitoring={monitoring}
-                loading={loading}
-              />
-            </View>
-
-            {/* ==============================================
-                SOLAR MONITORING
-
-                ChartCard.tsx internally renders:
-                - Solar Timer
-                - Solar Input
-                - Solar Voltage
-                - Solar Current
-                - Total Energy
-                - Solar Panel Temperature
-                ============================================== */}
-
-            <View
-              style={styles.fullWidthCard}
-            >
-              <ChartCard
-                type="solar"
-                monitoring={monitoring}
-                loading={loading}
-              />
-            </View>
-
-            {/* ==============================================
-                WEATHER
-
-                Source: Open-Meteo API
-
-                ChartCard.tsx renders:
-                - Weather icon
-                - City
-                - Temperature
-                - Weather condition
-                ============================================== */}
-
-            <View
-              style={styles.fullWidthCard}
-            >
-              <ChartCard
-                type="weather"
-                monitoring={monitoring}
-                weather={weather}
-                weatherError={weatherError}
-                loading={weatherLoading}
-                forecast={forecast}
-                forecastLoading={forecastLoading}
-                forecastError={forecastError}
-                onRefreshToday={refreshToday}
-                todayRefreshing={todayRefreshing}
-              />
-            </View>
+            <AcLoadCard
+              monitoring={monitoring}
+              online={isOnline}
+              usableWh={batteryEnergy.usableWh}
+              cutoff={systemFlow.cutoff}
+              electronicsCount={dashboardElectronics.length}
+              onView={() => {
+                router.push(Routes.ELECTRONICS);
+              }}
+            />
           </View>
         </View>
 
-        {/* ==================================================
-            RECENT ACTIVITY
-            ================================================== */}
+        <PowerHeadroomCard
+          metrics={systemFlow}
+          detail={
+            forecast?.upcoming?.[0]
+              ?.peakDescription
+              ? `Forecast: ${forecast.upcoming[0].peakDescription}`
+              : null
+          }
+          onPress={() => {
+            router.push(Routes.ELECTRONICS);
+          }}
+        />
 
-        <View
-          style={styles.section}
-        >
+        {/* WEATHER */}
+        <View style={styles.section}>
+          <WeatherCard
+            weather={weather}
+            weatherError={weatherError}
+            loading={weatherLoading}
+            forecast={forecast}
+            forecastLoading={forecastLoading}
+            forecastError={forecastError}
+            onRefreshToday={refreshToday}
+            todayRefreshing={todayRefreshing}
+          />
+        </View>
+
+        {/* RECENT ACTIVITY */}
+        <View style={styles.section}>
           <ActivityCard />
         </View>
 
-        {/* ==================================================
-            COPYRIGHT
-            ================================================== */}
-
+        {/* COPYRIGHT */}
         <Copyright />
       </PullRefreshScroll>
 
-      <ElectronicsModal
+      {/* MODALS */}
+      <PlugInLoadModal
         visible={forcedElectronicsModalVisible}
-        mode="forced"
-        onClose={() =>
-          setForcedElectronicsModalVisible(false)
-        }
-        onDone={handleForcedElectronicsDone}
-        onCustomAdd={handleForcedCustomChange}
-        onCustomUpdate={handleForcedCustomChange}
-        onCustomDelete={handleForcedCustomChange}
-        selectedElectronics={dashboardElectronics.map(
-          (item) => ({
-            id: item.id,
-            name: item.name,
-            watts: item.display,
-            area: item.area,
-            imageUrl: item.imageUrl ?? null,
-          }),
-        )}
-        batteryState={recommendationBattery}
-        deviceOnline={deviceOnline ?? false}
-        reserveBlocked={
-          energyProjection.exceedsUsableEnergy
-        }
+        onClose={() => {
+          setForcedElectronicsModalVisible(false);
+        }}
+        onSubmit={(payload) => {
+          setForcedElectronicsModalVisible(false);
+          void reloadDashboardElectronics();
+        }}
+      />
+
+      <UnpluggedPopupModal
+        visible={unpluggedModalVisible}
+        electronicsName={unpluggedElectronics}
+        onClose={() => {
+          setUnpluggedModalVisible(false);
+        }}
+        onConfirm={() => {
+          setUnpluggedModalVisible(false);
+          void reloadDashboardElectronics();
+        }}
       />
 
       </ScreenContainer2>
-  );
-}
+    );
+  }
 
-const dashboardDimensions = {
-  horizontalPadding: 16,
-  sectionSpacing: 18,
-  cardRadius: 16,
-  monitorGap: 10,
-};
+const dashboardDimensions = DashboardMedium.dashboard;
 
 const getStyles = (colors: AppColors) =>
   StyleSheet.create({
     scrollView: {
       flex: 1,
-      backgroundColor:
-        colors.background,
+      backgroundColor: colors.background,
     },
 
-  scrollContent: {
-    paddingHorizontal:
-      dashboardDimensions.horizontalPadding,
-    paddingTop: 20,
-    paddingBottom: 24,
-  },
+    scrollContent: {
+      paddingHorizontal: dashboardDimensions.horizontalPadding,
+      paddingTop: 20,
+      paddingBottom: 24,
+    },
 
-  headerCard: {
-    backgroundColor:
-      colors.glass.white,
-    borderWidth: 3,
-    borderColor:
-      colors.cardBorder,
-    borderRadius:
-      dashboardDimensions.cardRadius,
-    padding: 18,
-    marginBottom: 18,
-  },
+    quickActionTitle: {
+      color: colors.text,
+      fontWeight: "700",
+    },
 
-  headerTitle: {
-    color: colors.text,
-    fontWeight: "700",
-  },
+    quickActionSubtitle: {
+      color: colors.textSecondary,
+      fontSize: 12,
+    },
 
-  headerSubtitle: {
-    color:
-      colors.textSecondary,
-    marginTop: 6,
-  },
+    warningBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      borderRadius: dashboardDimensions.cardRadius,
+      padding: 12,
+      marginBottom: 14,
+    },
 
-  offlineBanner: {
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor:
-      colors.severity.elevated.bg,
-    borderWidth: 2,
-    borderColor:
-      colors.severity.elevated.border,
-    borderRadius:
-      dashboardDimensions.cardRadius,
-    padding: 12,
-    marginBottom: 18,
-  },
+    warningBannerCutoff: {
+      backgroundColor: "#FEE2E2",
+      borderWidth: 2,
+      borderColor: "#7F1D1D",
+    },
 
-  offlineTextWrap: {
-    flex: 1,
-  },
+    warningBannerEarly: {
+      backgroundColor: "#FEF3C7",
+      borderWidth: 2,
+      borderColor: "#92400E",
+    },
 
-  offlineTitle: {
-    color:
-      colors.severity.elevated.text,
-    fontWeight: "700",
-    fontSize: 14,
-  },
+    warningTextWrap: {
+      flex: 1,
+      minWidth: 0,
+    },
 
-  offlineSubtitle: {
-    color:
-      colors.severity.elevated.text,
-    marginTop: 2,
-  },
+    warningTitle: {
+      color: "#1B241E",
+      fontWeight: "700",
+      fontSize: 14,
+    },
 
-  section: {
-    width: "100%",
-    marginBottom:
-      dashboardDimensions.sectionSpacing,
-  },
+    warningSubtitle: {
+      color: "#1B241E",
+      marginTop: 2,
+      fontSize: 12,
+    },
 
-  sectionTitle: {
-    color: colors.text,
-    fontWeight: "700",
-    marginBottom: 10,
-  },
 
-  monitorGrid: {
-    width: "100%",
-    flexDirection: "column",
-    gap:
-      dashboardDimensions.monitorGap,
-  },
+    section: {
+      width: "100%",
+      marginBottom: dashboardDimensions.sectionSpacing,
+    },
 
-  /*
-   * Battery occupies the complete row.
-   *
-   * ChartCard.tsx renders the battery gauge
-   * as a complete-width monitoring card.
-   */
-  batteryCardContainer: {
-    width: "100%",
-  },
+    sectionTitle: {
+      color: colors.text,
+      fontWeight: "700",
+      marginBottom: 10,
+    },
 
-  /*
-   * All remaining ChartCards are grouped cards
-   * that occupy their complete available width.
-   *
-   * ChartCard.tsx handles the internal layout
-   * of Battery Monitoring, Solar Monitoring,
-   * Weather, and Temperature Monitoring.
-   */
-  fullWidthCard: {
-    width: "100%",
-  },
-});
+    metricRow: {
+      width: "100%",
+      flexDirection: "column",
+      gap: dashboardDimensions.monitorGap,
+    },
+
+    metricRowTablet: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "stretch",
+    },
+
+    metricHalfCard: {
+      width: "auto",
+      flexBasis: "48%",
+      flexGrow: 1,
+    },
+  });
+
+
