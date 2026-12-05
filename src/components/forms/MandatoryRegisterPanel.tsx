@@ -218,7 +218,6 @@ function RegisterForm({
   const watts = useMemo(() => { const n = Number(wattsStr); return Number.isFinite(n) ? n : 0; }, [wattsStr]);
 
   const violation = watts > 0 ? capacityViolationFor(watts) : null;
-  const advice = watts > 0 ? adviceFor(watts) : null;
 
   // DETECTED requires strict name + watts + area; CATALOG selection requires not-advisable=blocked.
   const canSubmitDetected = nameValid(name) && watts > 0 && watts <= MAX_WATTS && area.trim().length > 0 && !violation;
@@ -342,7 +341,7 @@ function RegisterForm({
             <AppText style={styles.infoLabel}>Active Load Above 8W Inverter Baseline</AppText>
             <AppText style={styles.infoValue}>{`${detection.prevTotal} W → ${detection.newTotal} W (+${detection.deltaWatts} W)`}</AppText>
           </View>
-          {advice ? <View style={[styles.advicePill, { backgroundColor: advice.bg }]}><AppText style={[styles.advicePillText, { color: advice.text }]} numberOfLines={1}>{advice.label}</AppText></View> : null}
+          
         </View>
 
         {/* switch back to DETECTED -> fields reset */}
@@ -405,7 +404,7 @@ function RegisterForm({
           <AppText style={styles.infoLabel}>Active Load Above 8W Inverter Baseline</AppText>
           <AppText style={styles.infoValue}>{`${detection.prevTotal} W → ${detection.newTotal} W (+${detection.deltaWatts} W)`}</AppText>
         </View>
-        {advice ? <View style={[styles.advicePill, { backgroundColor: advice.bg }]}><AppText style={[styles.advicePillText, { color: advice.text }]} numberOfLines={1}>{advice.label}</AppText></View> : null}
+        
       </View>
 
       {/* DETECTED / CATALOG switch */}
@@ -494,8 +493,6 @@ const getStyles = (colors: ReturnType<typeof useAppColors>) =>
   infoRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: DIVIDER, borderWidth: 1, borderColor: colors.dashboard.gridBorder, borderRadius: 12, padding: 10 },
   infoLabel: { color: MUTED, fontSize: 12, fontWeight: "600" },
   infoValue: { color: colors.text, fontSize: 12, fontWeight: "800", marginTop: 2 },
-  advicePill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, flexShrink: 0 },
-  advicePillText: { fontSize: 12, fontWeight: "800" },
   sourceTabs: { flexDirection: "row", gap: 6 },
   sourceTab: { borderWidth: 1, borderColor: colors.dashboard.gridBorder, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.surface },
   sourceTabSpacing: { marginRight: 2 },
