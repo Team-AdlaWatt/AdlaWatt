@@ -32,11 +32,11 @@ type OverloadModalProps = {
   onClose: () => void;
   onUnplug: () => void;
   onCutoff: () => void;
-  /** Offending appliance name. */
-  applianceName?: string;
+  /** Offending electronics name. */
+  electronicsName?: string;
   /** Watts contributed by the offending load (shown as +N W). */
   watts?: number;
-  /** Projected total load (W) after the offending appliance. */
+  /** Projected total load (W) after the offending electronics. */
   totalLoadW?: number;
   /** Capacity-violation reason text. */
   reason?: string;
@@ -58,7 +58,7 @@ export default function OverloadModal({
   onClose,
   onUnplug,
   onCutoff,
-  applianceName,
+  electronicsName,
   watts,
   totalLoadW,
   reason,
@@ -82,7 +82,7 @@ export default function OverloadModal({
 
   const reasonText =
     reason ??
-    `You plugged in ${applianceName ?? "this appliance"}${
+    `You plugged in ${electronicsName ?? "this electronics"}${
       typeof watts === "number" ? ` (${Math.round(watts)} W)` : ""
     }, pushing total load to ${totalLabel}. Total exceeds safe limit!`;
 

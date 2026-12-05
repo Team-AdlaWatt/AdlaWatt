@@ -116,7 +116,7 @@ export default function AcLoadCard({
   const loadV = online ? (cutoff ? 0 : 220) : 0;
   const loadA = loadV > 0 ? loadW / loadV : 0;
   const inverterW = online && !cutoff ? INVERTER_IDLE_W : 0;
-  const applianceW = Math.max(0, Math.round(loadW - inverterW));
+  const electronicsW = Math.max(0, Math.round(loadW - inverterW));
 
   const borderColor = highlighted ? d.cardBorderLoad : d.cardBorder;
   const hlStyle = highlighted
@@ -183,7 +183,7 @@ export default function AcLoadCard({
       <View style={[styles.footer, { backgroundColor: d.loadFooterBg, borderColor: d.loadFooterBorder }]}>
         <AppText style={[styles.footerText, { color: colors.text }]}>
           Inverter: <AppText style={styles.footerBold}>{online ? `${inverterW}W` : "—"}</AppText> (Exempt idle) • Devices:{" "}
-          <AppText style={styles.footerBold}>{online ? `${applianceW}W` : "—"}</AppText>
+          <AppText style={styles.footerBold}>{online ? `${electronicsW}W` : "—"}</AppText>
         </AppText>
         {onView ? (
           <Pressable onPress={onView} hitSlop={8} style={styles.viewBtn} accessibilityRole="button" accessibilityLabel={`View ${electronicsCount} electronics`}>

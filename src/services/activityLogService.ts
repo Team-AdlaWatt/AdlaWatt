@@ -309,7 +309,7 @@ export const logPower = {
     logActivity({
       title: "Load Confirmed",
       description:
-        "Live load is back within the selected appliances.",
+        "Live load is back within the selected electronics.",
       type: "info",
     });
   },

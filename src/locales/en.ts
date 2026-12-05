@@ -786,7 +786,7 @@ const en = {
   batteryProtection: {
     warningTitle: "Usable energy is low",
     warningBody:
-      "Only {{wh}} Wh of usable energy remains. Avoid switching on new appliances.",
+      "Only {{wh}} Wh of usable energy remains. Avoid switching on new electronics.",
     criticalTitle:
       "Unplug unnecessary electronics",
     criticalBody:
@@ -796,17 +796,17 @@ const en = {
       "Live draw is about {{watts}} W above the selected load. Check what is plugged in.",
     review: "Review electronics",
     criticalInstructions:
-      "Unplug all nonessential appliances, then review the connected electronics.",
+      "Unplug all nonessential electronics, then review the connected electronics.",
     recovering:
       "Verifying stable load and usable energy...",
     dismiss: "Got it",
     blocked:
-      "New selections are paused while battery protection is active. You can still remove appliances.",
+      "New selections are paused while battery protection is active. You can still remove electronics.",
     closeA11y:
       "Dismiss battery protection notice",
     reviewTitle: "Electronics review",
     reviewBody:
-      "These are the appliances counted in the current recommendation.",
+      "These are the electronics counted in the current recommendation.",
     done: "Done",
   },
 
@@ -815,7 +815,7 @@ const en = {
     cutoff: {
       title: "Protected cutoff is active",
       body:
-        "Battery protection blocks new loads. Unplug nonessential appliances and recharge before adding anything.",
+        "Battery protection blocks new loads. Unplug nonessential electronics and recharge before adding anything.",
     },
     batteryWarning: {
       title: "Usable energy is low",
@@ -825,12 +825,12 @@ const en = {
     unlistedLoad: {
       title: "Unlisted load detected",
       body:
-        "Measured draw is about {{watts}} W above selected appliances. Check what is connected.",
+        "Measured draw is about {{watts}} W above selected electronics. Check what is connected.",
     },
     headroom: {
       title: "No safe headroom",
       body:
-        "Live draw is {{watts}} W. Remove a load before adding another appliance.",
+        "Live draw is {{watts}} W. Remove a load before adding another electronics.",
     },
     inverterGuidance: {
       title: "Inverter is estimate-only",
@@ -844,7 +844,7 @@ const en = {
     done: "Done",
     saving: "Saving...",
     selectAtLeastOne:
-      "Select at least one appliance before continuing.",
+      "Select at least one electronics before continuing.",
     notAdvisableBlocked:
       "This selection is not advisable. Change the selection and check again.",
     detectedHeader:
@@ -900,7 +900,7 @@ const en = {
     noAlternatives:
       "No alternatives available right now.",
     estimateNote:
-      "Estimates use catalog wattage, not live appliance detection.",
+      "Estimates use catalog wattage, not live electronics detection.",
   },
 } as const;
 

@@ -8,7 +8,7 @@ import {
   evaluateSelection,
   normalizeBatteryForSelection,
   normalizeSelection,
-  type SelectionAppliance,
+  type SelectionElectronics,
 } from "@/services/recommendationSelection";
 import type { BatteryStateInput } from "@/services/recommendation";
 
@@ -23,7 +23,7 @@ const freshBattery = (
   ...overrides,
 });
 
-const led: SelectionAppliance = {
+const led: SelectionElectronics = {
   id: "catalog:general:led-light-bulb",
   name: "LED Light Bulb",
   watts: "3-18W",

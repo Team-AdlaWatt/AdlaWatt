@@ -93,7 +93,7 @@ export default function PlugInLoadModal({
               <AppText style={styles.subtitle}>
                 {t("dashboard.plugInModal.subtitle", {
                   defaultValue:
-                    "A new appliance has been detected. Please confirm details before it is added to the system.",
+                    "A new electronics has been detected. Please confirm details before it is added to the system.",
                 })}
               </AppText>
             </View>
@@ -105,8 +105,8 @@ export default function PlugInLoadModal({
           >
             <View style={styles.fieldRow}>
               <AppText style={styles.fieldLabel}>
-                {t("dashboard.plugInModal.applianceName", {
-                  defaultValue: "Appliance Name",
+                {t("dashboard.plugInModal.electronicsName", {
+                  defaultValue: "Electronics Name",
                 })}
               </AppText>
               <TextInput
@@ -237,7 +237,7 @@ export default function PlugInLoadModal({
             >
               <AppText style={styles.submitText}>
                 {t("dashboard.plugInModal.submit", {
-                  defaultValue: "Add Appliance",
+                  defaultValue: "Add Electronics",
                 })}
               </AppText>
             </Pressable>

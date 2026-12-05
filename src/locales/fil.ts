@@ -806,7 +806,7 @@ const fil = {
   batteryProtection: {
     warningTitle: "Mababa na ang magagamit na enerhiya",
     warningBody:
-      "{{wh}} Wh na lang ang natitirang magagamit na enerhiya. Iwasang mag-on ng bagong appliances.",
+      "{{wh}} Wh na lang ang natitirang magagamit na enerhiya. Iwasang mag-on ng bagong electronics.",
     criticalTitle:
       "I-unplug ang hindi kinakailangang electronics",
     criticalBody:
@@ -817,17 +817,17 @@ const fil = {
       "Ang live draw ay humigit-kumulang {{watts}} W na mas mataas kaysa sa napiling load. Suriin ang mga naka-plug.",
     review: "Suriin ang electronics",
     criticalInstructions:
-      "I-unplug ang lahat ng hindi mahalagang appliances, pagkatapos ay suriin ang mga naka-connect na electronics.",
+      "I-unplug ang lahat ng hindi mahalagang electronics, pagkatapos ay suriin ang mga naka-connect na electronics.",
     recovering:
       "Sinusuri ang stable na load at magagamit na enerhiya...",
     dismiss: "Gets ko",
     blocked:
-      "Hintay muna ang bagong selection habang aktibo ang battery protection. Pwede mo pa ring tanggalin ang appliances.",
+      "Hintay muna ang bagong selection habang aktibo ang battery protection. Pwede mo pa ring tanggalin ang electronics.",
     closeA11y:
       "Isara ang abiso ng battery protection",
     reviewTitle: "Pagsusuri sa electronics",
     reviewBody:
-      "Ito ang mga appliances na kasama sa kasalukuyang rekomendasyon.",
+      "Ito ang mga electronics na kasama sa kasalukuyang rekomendasyon.",
     done: "Tapos",
   },
 
@@ -846,12 +846,12 @@ const fil = {
     unlistedLoad: {
       title: "May natukoy na hindi nalistang load",
       body:
-        "Ang sinusukat na draw ay humigit-kumulang {{watts}} W na mas mataas kaysa sa napiling appliances. Suriin ang mga naka-connect.",
+        "Ang sinusukat na draw ay humigit-kumulang {{watts}} W na mas mataas kaysa sa napiling electronics. Suriin ang mga naka-connect.",
     },
     headroom: {
       title: "Walang ligtas na headroom",
       body:
-        "Ang live draw ay {{watts}} W. Tanggalin muna ang isang load bago magdagdag ng appliance.",
+        "Ang live draw ay {{watts}} W. Tanggalin muna ang isang load bago magdagdag ng electronics.",
     },
     inverterGuidance: {
       title: "Inverter para sa tantya lamang",
@@ -865,7 +865,7 @@ const fil = {
     done: "Tapos",
     saving: "Sinisave...",
     selectAtLeastOne:
-      "Pumili ng kahit isang appliance bago magpatuloy.",
+      "Pumili ng kahit isang electronics bago magpatuloy.",
     notAdvisableBlocked:
       "Hindi ito kanais-nais. Baguhin ang napili at suriin muli.",
     detectedHeader:
@@ -924,7 +924,7 @@ const fil = {
     noAlternatives:
       "Walang available na alternatibo sa ngayon.",
     estimateNote:
-      "Gumagamit ng catalog wattage ang mga tantya, hindi live na pag-detect ng appliance.",
+      "Gumagamit ng catalog wattage ang mga tantya, hindi live na pag-detect ng electronics.",
   },
 } as const;
 

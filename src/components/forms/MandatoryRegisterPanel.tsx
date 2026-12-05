@@ -22,7 +22,7 @@ import { useAppColors } from "@/hooks/useAppColors";
 //
 // `+N W` = live `monitoring.current_load`, exact, NOT previous.
 // No inline warnings; strict. Minimize auto-returns in 10s.
-// "Electronics", not "Appliances". No Quick icon. No skip.
+// "Electronics", not "Electronics". No Quick icon. No skip.
 // ============================================================
 
 export type PlugInDetection = {

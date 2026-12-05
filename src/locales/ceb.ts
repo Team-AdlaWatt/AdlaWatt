@@ -804,7 +804,7 @@ const ceb = {
   batteryProtection: {
     warningTitle: "Ubos na ang magamit nga enerhiya",
     warningBody:
-      "{{wh}} Wh na lang ang nahabilin nga magamit nga enerhiya. Likayi ang pag-on ug bag-ong appliances.",
+      "{{wh}} Wh na lang ang nahabilin nga magamit nga enerhiya. Likayi ang pag-on ug bag-ong electronics.",
     criticalTitle:
       "I-unplug ang dili kinahanglan nga electronics",
     criticalBody:
@@ -815,17 +815,17 @@ const ceb = {
       "Ang live draw mga {{watts}} W nga mas taas kaysa sa napiling load. Susiha ang mga naka-plug.",
     review: "Susiha ang electronics",
     criticalInstructions:
-      "I-unplug tanan nga dili kinahanglan nga appliances, unya susiha ang mga naka-connect nga electronics.",
+      "I-unplug tanan nga dili kinahanglan nga electronics, unya susiha ang mga naka-connect nga electronics.",
     recovering:
       "Gisusi ang stable nga load ug magamit nga enerhiya...",
     dismiss: "Sabot na",
     blocked:
-      "Gihunong ang bag-ong selection samtang aktibo ang battery protection. Mahimo ka gihapon mokuha ug appliances.",
+      "Gihunong ang bag-ong selection samtang aktibo ang battery protection. Mahimo ka gihapon mokuha ug electronics.",
     closeA11y:
       "Isara ang pahibalo sa battery protection",
     reviewTitle: "Pagsusi sa electronics",
     reviewBody:
-      "Kini ang mga appliances nga giihap sa karon nga rekomendasyon.",
+      "Kini ang mga electronics nga giihap sa karon nga rekomendasyon.",
     done: "Tapos",
   },
 
@@ -844,12 +844,12 @@ const ceb = {
     unlistedLoad: {
       title: "Adunay bag-ong load nga wala nalista",
       body:
-        "Ang sukod maoy mga {{watts}} W nga mas taas kaysa sa napiling appliances. Susiha ang naka-connect.",
+        "Ang sukod maoy mga {{watts}} W nga mas taas kaysa sa napiling electronics. Susiha ang naka-connect.",
     },
     headroom: {
       title: "Walay luwas nga headroom",
       body:
-        "Ang live draw {{watts}} W. Kuhaa ang usa ka load sa dili pa magdugang appliance.",
+        "Ang live draw {{watts}} W. Kuhaa ang usa ka load sa dili pa magdugang electronics.",
     },
     inverterGuidance: {
       title: "Inverter alang sa banabana lamang",
@@ -863,7 +863,7 @@ const ceb = {
     done: "Tapos",
     saving: "Gi-save...",
     selectAtLeastOne:
-      "Pili labing menos usa ka appliance sa dili pa magpadayon.",
+      "Pili labing menos usa ka electronics sa dili pa magpadayon.",
     notAdvisableBlocked:
       "Dili kini maayo. Usba ang napili ug susiha pag-usab.",
     detectedHeader:
@@ -921,7 +921,7 @@ const ceb = {
     alternativesTitle: "Mas maayong mga kapilian",
     noAlternatives: "Walay alternatibo karon.",
     estimateNote:
-      "Ang mga tantya naggamit sa catalog wattage, dili aktuwal nga pag-detect sa appliance.",
+      "Ang mga tantya naggamit sa catalog wattage, dili aktuwal nga pag-detect sa electronics.",
   },
 } as const;
 

@@ -163,7 +163,7 @@ export default function DashboardScreen() {
   ] = useState(false);
 
   const [unpluggedModalVisible, setUnpluggedModalVisible] = useState(false);
-  const [unpluggedAppliance, setUnpluggedAppliance] = useState("");
+  const [unpluggedElectronics, setUnpluggedElectronics] = useState("");
 
   useEffect(() => {
     if (!forcedElectronicsModalVisible) {
@@ -243,7 +243,7 @@ export default function DashboardScreen() {
   }, [reloadDashboardElectronics]);
 
   const handleUnplugged = useCallback((name: string) => {
-    setUnpluggedAppliance(name);
+    setUnpluggedElectronics(name);
     setUnpluggedModalVisible(true);
   }, []);
 
@@ -971,7 +971,7 @@ export default function DashboardScreen() {
 
       <UnpluggedPopupModal
         visible={unpluggedModalVisible}
-        applianceName={unpluggedAppliance}
+        electronicsName={unpluggedElectronics}
         onClose={() => {
           setUnpluggedModalVisible(false);
         }}

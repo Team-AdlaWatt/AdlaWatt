@@ -146,7 +146,7 @@ export default function TemporaryDemoCard(props: TemporaryDemoCardProps) {
         onClose={close}
         onUnplug={close}
         onCutoff={close}
-        applianceName={OVERLOAD_PRESET.name}
+        electronicsName={OVERLOAD_PRESET.name}
         watts={OVERLOAD_PRESET.watts}
         totalLoadW={totalLoadW}
         reason={overloadReason}

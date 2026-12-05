@@ -484,7 +484,7 @@ export default function ElectronicsBox({
       ) : null}
 
       {/* ================================================= */}
-      {/* APPLIANCE IMAGE */}
+      {/* ELECTRONICS IMAGE */}
       {/* ================================================= */}
 
       <View
@@ -507,7 +507,7 @@ export default function ElectronicsBox({
       </View>
 
       {/* ================================================= */}
-      {/* APPLIANCE NAME */}
+      {/* ELECTRONICS NAME */}
       {/* ================================================= */}
 
       <AppText

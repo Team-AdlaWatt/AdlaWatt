@@ -34,7 +34,7 @@ export const BATTERY_CAPACITY_AH = 60;
 /** Maximum permitted depth of discharge. */
 export const BATTERY_DOD = 0.8;
 
-/** Inverter idle draw added to projected appliance load. */
+/** Inverter idle draw added to projected electronics load. */
 export const INVERTER_IDLE_W = 6;
 
 /** Inverter conversion efficiency used by the engine. */

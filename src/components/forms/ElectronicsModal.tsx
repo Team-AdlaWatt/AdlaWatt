@@ -1818,7 +1818,7 @@ export default function ElectronicsModal({
                   ) : null}
                 </View>
               )}
-            {/* Appliance Categories (Layer 1 only) */}
+            {/* Electronics Categories (Layer 1 only) */}
             {layer === 1 &&
               sections.map((section) => {
                 const items =

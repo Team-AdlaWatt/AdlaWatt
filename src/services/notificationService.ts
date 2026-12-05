@@ -23,7 +23,7 @@ import {
 } from "@/services/recommendation";
 import {
   evaluateSelection,
-  type SelectionAppliance,
+  type SelectionElectronics,
 } from "@/services/recommendationSelection";
 import {
   subscribeResilientChannel,
@@ -1731,7 +1731,7 @@ const toSelectionBattery = (
 
 const loadSelectionForRules = async (
   userId: string,
-): Promise<SelectionAppliance[]> => {
+): Promise<SelectionElectronics[]> => {
 
   try {
 
@@ -1780,7 +1780,7 @@ const loadSelectionForRules = async (
     }[];
 
     return rows
-      .map((row): SelectionAppliance | null => {
+      .map((row): SelectionElectronics | null => {
         const watts = Number(row.watts);
 
         if (!Number.isFinite(watts) || watts <= 0) {
@@ -1797,7 +1797,7 @@ const loadSelectionForRules = async (
         };
       })
       .filter(
-        (item): item is SelectionAppliance =>
+        (item): item is SelectionElectronics =>
           item !== null,
       );
   }

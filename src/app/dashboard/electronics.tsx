@@ -126,7 +126,7 @@ export default function ElectronicsScreen() {
 
   // ---- Unplugged popup (prototype parity) ----
   const [unpluggedModalVisible, setUnpluggedModalVisible] = useState(false);
-  const [unpluggedAppliance, setUnpluggedAppliance] = useState("");
+  const [unpluggedElectronics, setUnpluggedElectronics] = useState("");
 
   // ---- Mandatory register panel + pending queue ----
   const [mandatoryPanelVisible, setMandatoryPanelVisible] = useState(false);
@@ -271,7 +271,7 @@ export default function ElectronicsScreen() {
   // ==========================================================
   const capacityViolationFor = useCallback(
     (watts: number): string | null => {
-      if (!flowMetrics.online) return "Device is offline — cannot add appliances.";
+      if (!flowMetrics.online) return "Device is offline — cannot add electronicss.";
       if (flowMetrics.cutoff) return "Battery at 20% Reserve Cutoff — CANNOT be used! Recharge required.";
       const projectedTotal = totalLoadW + Math.max(0, watts);
       if (projectedTotal > flowMetrics.safeMaxW) {
@@ -294,7 +294,7 @@ export default function ElectronicsScreen() {
       if (capacityViolationFor(watts)) return { label: "Blocked", bg: BLOCKED_META.bg, text: BLOCKED_META.text };
       const evaluation = evaluateSelection(
         recommendationBattery,
-        [{ id: "preview", name: "Appliance", watts: String(watts), area: "—", imageKey: null, imageUrl: null }],
+        [{ id: "preview", name: "Electronics", watts: String(watts), area: "—", imageKey: null, imageUrl: null }],
         { deviceOnline: deviceOnline ?? false, readingFresh: dbReadingFresh, alternativesLimit: 0 },
       );
       if (evaluation.verdict === "notRecommended") return { label: "Blocked", bg: BLOCKED_META.bg, text: BLOCKED_META.text };
@@ -439,9 +439,9 @@ export default function ElectronicsScreen() {
   }, [overloadKey]);
 
   const handleOverloadUnplug = useCallback(() => {
-    const name = pendingRef.current[0]?.suggestedName || "Appliance";
+    const name = pendingRef.current[0]?.suggestedName || "Electronics";
     clearOverload();
-    setUnpluggedAppliance(name);
+    setUnpluggedElectronics(name);
     setUnpluggedModalVisible(true);
     void loadSelectedElectronics();
   }, [clearOverload, loadSelectedElectronics]);
@@ -455,7 +455,7 @@ export default function ElectronicsScreen() {
   // ---- Unplug (existing behavior) ----
   const handleUnplug = useCallback(
     async (item: SelectedElectronics) => {
-      setUnpluggedAppliance(item.name);
+      setUnpluggedElectronics(item.name);
       setUnpluggedModalVisible(true);
       try {
         const user = await getAuthenticatedUserSafe();
@@ -532,7 +532,7 @@ export default function ElectronicsScreen() {
             {!isOnline
               ? "Device is offline. Showing last known data."
               : flowMetrics.cutoff
-                ? `Battery hit 20% protected reserve (${BATTERY_RESERVE_WH} Wh). Recharge before running any appliances!`
+                ? `Battery hit 20% protected reserve (${BATTERY_RESERVE_WH} Wh). Recharge before running any electronicss!`
                 : `Remaining capacity: ${flowMetrics.headroomW} W (Advisory: ≤${flowMetrics.advisoryW} W).`}
           </AppText>
           {isOnline && !flowMetrics.cutoff && safePicks.length > 0 ? (
@@ -615,9 +615,9 @@ export default function ElectronicsScreen() {
           )}
         </View>
 
-        {/* 3. APPLIANCE ADVISABILITY GUIDE (existing electronics + images; nothing removed) */}
+        {/* 3. ELECTRONICS ADVISORY GUIDE (existing electronics + images; nothing removed) */}
         <View style={styles.guideSection}>
-          <AppText style={styles.sectionTitle}>Appliance Advisability Guide (Reference Only)</AppText>
+          <AppText style={styles.sectionTitle}>Electronics Advisory Guide (Reference Only)</AppText>
           <View style={styles.filterRow}>
             {(["All", "Safe", "Caution", "Blocked"] as SafetyFilter[]).map((f) => {
               const active = effectiveFilter === f;
@@ -734,7 +734,7 @@ export default function ElectronicsScreen() {
         onClose={clearOverload}
         onUnplug={handleOverloadUnplug}
         onCutoff={handleOverloadCutoff}
-        applianceName={pendingDetections[0]?.suggestedName}
+        electronicsName={pendingDetections[0]?.suggestedName}
         watts={overW}
         totalLoadW={totalLoadW}
         reason={overloadReason}
@@ -744,7 +744,7 @@ export default function ElectronicsScreen() {
 
       <UnpluggedPopupModal
         visible={unpluggedModalVisible}
-        applianceName={unpluggedAppliance}
+        electronicsName={unpluggedElectronics}
         onClose={() => setUnpluggedModalVisible(false)}
         onConfirm={() => setUnpluggedModalVisible(false)}
       />

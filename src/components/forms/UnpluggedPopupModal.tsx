@@ -17,18 +17,18 @@ import AppText from "@/components/ui/AppText";
 
 type UnpluggedPopupModalProps = {
   visible: boolean;
-  applianceName: string;
+  electronicsName: string;
   onClose: () => void;
   onConfirm: () => void;
 };
 
 /**
- * Appliance Unplugged popup modal — matches the prototype design.
- * Confirms an appliance was unplugged, with dismiss / confirm actions.
+ * Electronics Unplugged popup modal — matches the prototype design.
+ * Confirms an electronics was unplugged, with dismiss / confirm actions.
  */
 export default function UnpluggedPopupModal({
   visible,
-  applianceName,
+  electronicsName,
   onClose,
   onConfirm,
 }: UnpluggedPopupModalProps) {
@@ -54,13 +54,13 @@ export default function UnpluggedPopupModal({
           </View>
           <AppText style={styles.title}>
             {t("dashboard.unpluggedModal.title", {
-              defaultValue: "Appliance Unplugged",
+              defaultValue: "Electronics Unplugged",
             })}
           </AppText>
           <AppText style={styles.message}>
             {t("dashboard.unpluggedModal.message", {
               defaultValue: "{{name}} has been unplugged.",
-              name: applianceName,
+              name: electronicsName,
             })}
           </AppText>
           <View style={styles.actions}>
