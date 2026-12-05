@@ -254,7 +254,12 @@ function RegisterForm({
     // CATALOG read-only fields; no custom area; no editing watts/area
   }, []);
 
-  const submitCatalog = useCallback((item: CatalogItem) => {
+  // CATALOG `Save & Track Electronics` -> type='given' -> `electronics`.
+  const handleSubmitCatalog = useCallback(() => {
+    const item = GIVEN_CATALOG.find((c) => c.key === catalogKey);
+    if (!item) return;
+    const v = capacityViolationFor(item.watts);
+    if (v || adviceFor(item.watts).label === "Blocked") return; // only advisable catalog electronics
     onSubmit({
       name: item.name,
       watts: item.watts,
@@ -267,7 +272,7 @@ function RegisterForm({
       catalogKey: item.key,
       appId: null,
     });
-  }, [onSubmit, detection]);
+  }, [catalogKey, capacityViolationFor, adviceFor, onSubmit, detection]);
 
   const handlePickImage = useCallback(async () => {
     try {
@@ -302,6 +307,15 @@ function RegisterForm({
   if (isCatalog) {
     return (
       <ScrollView style={styles.scroll} contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
+        {/* ACTIVE LOAD INFO + SAFE/UNSAFE (same as Detected) */}
+        <View style={styles.infoRow}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AppText style={styles.infoLabel}>Active Load Above 8W Inverter Baseline</AppText>
+            <AppText style={styles.infoValue}>{`${detection.prevTotal} W → ${detection.newTotal} W (+${detection.deltaWatts} W)`}</AppText>
+          </View>
+          {advice ? <View style={[styles.advicePill, { backgroundColor: advice.bg }]}><AppText style={[styles.advicePillText, { color: advice.text }]} numberOfLines={1}>{advice.label}</AppText></View> : null}
+        </View>
+
         {/* switch back to DETECTED -> fields reset */}
         <View style={styles.sourceTabs}>
           <Pressable onPress={selectDetected} style={[styles.sourceTab, styles.sourceTabSpacing]} accessibilityRole="button" accessibilityLabel="Back to detected electronics">
@@ -321,7 +335,7 @@ function RegisterForm({
             return (
               <Pressable
                 key={item.key}
-                onPress={disabled ? undefined : () => { applyCatalog(item); submitCatalog(item); }}
+                onPress={disabled ? undefined : () => applyCatalog(item)}
                 disabled={disabled}
                 style={[styles.catalogCard, active ? styles.catalogItemActive : null, disabled ? styles.catalogDisabled : null]}
                 accessibilityRole="button"
@@ -340,6 +354,16 @@ function RegisterForm({
             );
           })}
         </ScrollView>
+
+        {/* Save & Track Electronics + Minimize (same as Detected) */}
+        <View style={styles.actions}>
+          <Pressable onPress={handleSubmitCatalog} disabled={!catalogKey} style={[styles.submitBtn, !catalogKey ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !catalogKey }} accessibilityLabel="Save and Track Electronics">
+            <AppText style={styles.submitText}>Save &amp; Track Electronics</AppText>
+          </Pressable>
+          <Pressable onPress={onMinimize} style={styles.minimizeBtn} accessibilityRole="button" accessibilityLabel="Minimize, auto-returns in 10 seconds">
+            <AppText style={styles.minimizeText}>Minimize (Auto-returns in 10s)</AppText>
+          </Pressable>
+        </View>
       </ScrollView>
     );
   }
