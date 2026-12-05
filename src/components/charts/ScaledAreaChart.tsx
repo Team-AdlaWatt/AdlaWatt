@@ -106,6 +106,8 @@ export default function ScaledAreaChart({
   return (
     <View style={[styles.wrap, { backgroundColor: surface, borderColor: grid }]}>
       <View style={styles.row}>
+      <YAxis gridLines={model.gridLines} axis={axis} tick={tick} surface={surface} />
+      {/* pinned vertical W axis on the LEFT; only X + graph scroll */}
       <ScrollView
         ref={scrollRef}
         horizontal
@@ -156,8 +158,7 @@ export default function ScaledAreaChart({
         ))}
       </Svg>
       </ScrollView>
-      {/* pinned vertical W axis; only X + graph scroll */}
-      <YAxis gridLines={model.gridLines} axis={axis} tick={tick} surface={surface} />
+      {/* pinned vertical W axis; only X + graph scroll */}
       </View>
 
       {/* legend */}
