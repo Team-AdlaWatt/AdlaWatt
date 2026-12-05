@@ -198,10 +198,10 @@ AdlaWatt/
 | Component | Purpose |
 |---|---|
 | ESP32-S3 | Main controller and Wi-Fi communication |
-| INA228 (Solar / Load) | Monitors solar and load voltage/current |
+| INA228 Solar + INA228 Load | Two individual current/voltage monitors (solar + load) |
 | DS18B20 | Monitors solar panel temperature |
-| DHT22 | Monitors interior temperature and humidity |
-| INA219 | Monitors battery voltage and current |
+| DHT11 | Monitors interior temperature and humidity |
+| INA228 | Monitors battery voltage and current |
 | Relay Module | Controls load and cooling fans |
 | SPI TFT Display | Shows local real-time info |
 | 2× 5V DC Fan | Cooling |

@@ -220,7 +220,7 @@ export default function BatteryStatusCard({
       </View>
 
       <View style={[styles.tempRow, { backgroundColor: d.batTempBg, borderColor: d.batTempBorder }]}>
-        <AppText style={[styles.tempLabel, { color: d.batTempLabel }]}>🌡️ Inside Box (DHT22)</AppText>
+        <AppText style={[styles.tempLabel, { color: d.batTempLabel }]}>🌡️ Inside Box (DHT11)</AppText>
         <AppText style={[styles.tempValue, { color: d.batTempText }]}>{online ? tempLabel : "—"}</AppText>
       </View>
     </View>

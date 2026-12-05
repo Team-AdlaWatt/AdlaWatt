@@ -52,16 +52,21 @@ const componentImages: Record<string, any> = {
     "@/assets/images/components/ESP32-S3.png",
   ),
 
-  INA219: require(
-    "@/assets/images/components/INA219.png",
+  // Two individual INA228 sensors (solar + load); shared image.
+  "INA228 Solar": require(
+    "@/assets/images/components/INA228.png",
+  ),
+
+  "INA228 Load": require(
+    "@/assets/images/components/INA228.png",
   ),
 
   DS18B20: require(
     "@/assets/images/components/DS18B20.png",
   ),
 
-  DHT22: require(
-    "@/assets/images/components/DHT22.png",
+  DHT11: require(
+    "@/assets/images/components/DHT11.png",
   ),
 
   "Relay Module 5V 1 Channel": require(
@@ -94,9 +99,10 @@ type ComponentData = {
 
 const CANONICAL_COMPONENT_NAMES = new Set([
   "ESP32-S3",
-  "INA219",
+  "INA228 Solar",
+  "INA228 Load",
   "DS18B20",
-  "DHT22",
+  "DHT11",
   "Relay Module 5V 1 Channel",
   "5V DC Fan",
   "SPI TFT Display",
@@ -114,9 +120,18 @@ const normalizeComponentName = (
     case "esp32":
     case "esp32-s3":
       return "ESP32-S3";
+    case "ina228 solar":
+      return "INA228 Solar";
+    case "ina228 load":
+      return "INA228 Load";
+    // Legacy rollout aliases (pre-migration rows / old firmware).
     case "voltage sensor":
     case "ina219":
-      return "INA219";
+      return "INA228 Solar";
+    case "dht11":
+      return "DHT11";
+    case "dht22":
+      return "DHT11";
     case "ds18b20":
     case "ds18b20 (battery)":
     case "ds18b20(battery)":
@@ -205,8 +220,10 @@ export default function ComponentsScreen() {
   //
   // Only segments holding components render; Active is
   // the default and Inactive the fallback. ESP32 follows
-  // monitoring.device_status, other rows use their flag.
-  // One shared rule feeds both the counts and the list.
+  // monitoring.device_status; other rows use their flag.
+  // If the ESP32 (device) is not active/online, EVERY
+  // component renders Inactive. One shared rule feeds the
+  // card status, the counts and the list.
   // ============================================
 
   const displayComponents = useMemo(
@@ -219,8 +236,14 @@ export default function ComponentsScreen() {
 
   const isComponentActive = useCallback(
     (component: ComponentData): boolean => {
+      // ESP32 gate: nothing is active while the device is offline.
+      // "Not active" = not online (offline / error / connecting /
+      // unknown); the ESP32's own DB flag is ignored for this check.
+      const esp32Active = connectionStatus === "online";
+      if (!esp32Active) return false;
+
       if (isESP32Name(component.component_name)) {
-        return connectionStatus === "online";
+        return true;
       }
 
       return component.status;
@@ -509,7 +532,7 @@ export default function ComponentsScreen() {
                       : connectionStatus === "error"
                         ? "Unavailable"
                         : "Connecting"
-                  : component.status
+                  : isComponentActive(component)
                     ? "Active"
                     : "Inactive";
 
