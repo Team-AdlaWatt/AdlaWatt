@@ -1,5 +1,5 @@
-import React, { useMemo } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import React, { useMemo, useRef } from "react";
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import Svg, {
   Circle,
   Line,
@@ -63,6 +63,7 @@ export default function ScaledAreaChart({
   const axis = colors.border;
   const tick = colors.textSecondary;
   const surface = colors.surface;
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const model = useMemo(() => {
     const safe = values.map((v) => (Number.isFinite(v) ? Math.max(0, v) : 0));
     const computedMax = maxScale ?? niceCeil(Math.max(1, ...safe, 1));
@@ -104,10 +105,14 @@ export default function ScaledAreaChart({
 
   return (
     <View style={[styles.wrap, { backgroundColor: surface, borderColor: grid }]}>
+      <View style={styles.row}>
       <ScrollView
+        ref={scrollRef}
         horizontal
         nestedScrollEnabled
         showsHorizontalScrollIndicator
+        onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
+        // newest date/day on the RIGHT; show latest (scroll to end), scroll LEFT for older
         style={styles.scroll}
         contentContainerStyle={{ paddingBottom: 2 }}
       >
@@ -123,22 +128,11 @@ export default function ScaledAreaChart({
               stroke={grid}
               strokeWidth={1}
               strokeDasharray="3,3"
-            />
-            <SvgText
-              x={PAD_L - 5}
-              y={g.y + 3}
-              textAnchor="end"
-              fontSize={12}
-              fontWeight="600"
-              fill={tick}
-            >
-              {g.label}
-            </SvgText>
+            />
           </React.Fragment>
         ))}
 
-        {/* axes */}
-        <Line x1={PAD_L} y1={PAD_T} x2={PAD_L} y2={PAD_T + PLOT_H} stroke={axis} strokeWidth={1} />
+        {/* axes */}
         <Line x1={PAD_L} y1={PAD_T + PLOT_H} x2={model.chartW - PAD_R} y2={PAD_T + PLOT_H} stroke={axis} strokeWidth={1} />
 
         {/* area + line + dots */}
@@ -162,6 +156,9 @@ export default function ScaledAreaChart({
         ))}
       </Svg>
       </ScrollView>
+      {/* pinned vertical W axis; only X + graph scroll */}
+      <YAxis gridLines={model.gridLines} axis={axis} tick={tick} surface={surface} />
+      </View>
 
       {/* legend */}
       <View style={styles.legend}>
@@ -174,6 +171,28 @@ export default function ScaledAreaChart({
   );
 }
 
+
+// Pinned vertical W axis (does NOT scroll horizontally).
+function YAxis({ gridLines, axis, tick, surface }: {
+  gridLines: { y: number; label: string; key: string }[];
+  axis: string;
+  tick: string;
+  surface: string;
+}) {
+  return (
+    <Svg width={PAD_L} height={SVG_H} viewBox={`0 0 ${PAD_L} ${SVG_H}`} style={styles.yAxis}>
+      {gridLines.map((g) => (
+        <React.Fragment key={g.key}>
+          <SvgText x={PAD_L - 5} y={g.y + 3} textAnchor="end" fontSize={12} fontWeight="600" fill={tick}>
+            {g.label}
+          </SvgText>
+        </React.Fragment>
+      ))}
+      <Line x1={PAD_L - 1} y1={PAD_T} x2={PAD_L - 1} y2={PAD_T + PLOT_H} stroke={axis} strokeWidth={1} />
+    </Svg>
+  );
+}
+
 function trimNum(n: number): string {
   if (!Number.isFinite(n)) return "0";
   const r = Math.round(n * 100) / 100;
@@ -181,7 +200,9 @@ function trimNum(n: number): string {
 }
 
 const styles = StyleSheet.create({
-  scroll: { width: "100%" },
+  row: { flexDirection: "row", alignItems: "flex-start" },
+  yAxis: { flexShrink: 0, backgroundColor: "transparent" },
+  scroll: { flex: 1 },
   wrap: {
     backgroundColor: "#FFFFFF",
     borderRadius: 12,
