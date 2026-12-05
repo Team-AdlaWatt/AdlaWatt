@@ -287,6 +287,30 @@ function RegisterForm({
     } catch { /* default `adlawatt-icon` used */ }
   }, []);
 
+  // Take a NEW photo with the device camera. Own button beside
+  // Upload Photo. requestCameraPermissionsAsync (app.json
+  // cameraPermission + android CAMERA). Feeds the SAME
+  // imageUri/imageMimeType -> handleSubmitDetected ->
+  // registerElectronics payload.imageUri -> uploadElectronicsPhoto
+  // -> image_url. (not gallery-only)
+  const handleTakePhoto = useCallback(async () => {
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) return;
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (result.canceled) return;
+      const asset = result.assets?.[0];
+      if (!asset?.uri) return;
+      setImageUri(asset.uri);
+      setImageMimeType(asset.mimeType ?? null);
+    } catch { /* default adlawatt-icon used */ }
+  }, []);
+
   const handleSubmitDetected = useCallback(() => {
     if (!canSubmitDetected) return;
     onSubmit({
@@ -423,6 +447,10 @@ function RegisterForm({
             <Ionicons name="camera-outline" size={14} color="#FFFFFF" />
             <AppText style={styles.uploadBtnText}>Upload Photo</AppText>
           </Pressable>
+          <Pressable onPress={() => void handleTakePhoto()} style={styles.cameraBtn} accessibilityRole="button" accessibilityLabel="Take Photo">
+            <Ionicons name="camera" size={14} color="#FFFFFF" />
+            <AppText style={styles.cameraBtnText}>Take Photo</AppText>
+          </Pressable>
         </View>
       </View>
 
@@ -484,6 +512,8 @@ const styles = StyleSheet.create({
   imagePreviewImg: { width: "100%", height: "100%" },
   uploadBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: GREEN, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
   uploadBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
+  cameraBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: GREEN, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  cameraBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
   actions: { gap: 8, paddingTop: 4 },
   submitBtn: { backgroundColor: GREEN, borderRadius: 12, paddingVertical: 10, alignItems: "center" },
   submitDisabled: { opacity: 0.5 },
