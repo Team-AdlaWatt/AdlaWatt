@@ -6,6 +6,7 @@ import { Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from
 import AppText from "@/components/ui/AppText";
 import { DropdownModal, RadioOptionRow } from "@/components/ui/DropdownModal";
 import { CATALOG_IMAGES, GIVEN_CATALOG, type CatalogItem } from "@/constants/electronicsCatalog";
+import { useAppColors } from "@/hooks/useAppColors";
 
 // ============================================================
 // MANDATORY REGISTER ELECTRONICS PANEL
@@ -75,7 +76,6 @@ const GREEN = "#0B7A4B";
 const GOLD = "#E5B80B";
 const CARD = "#FAF8F0";
 const BORDER = "#D5CCA8";
-const TEXT = "#1B241E";
 const MUTED = "#525D55";
 const RED = "#DC2626";
 const RED_BG = "#FEE2E2";
@@ -131,7 +131,9 @@ export default function MandatoryRegisterPanel({
   onSubmit,
   onMinimize,
 }: MandatoryRegisterPanelProps) {
-  const [minimized, setMinimized] = useState(false);
+  const colors = useAppColors();
+  const styles = getStyles(colors);
+const [minimized, setMinimized] = useState(false);
   const reopenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearReopen = useCallback(() => {
@@ -197,7 +199,10 @@ function RegisterForm({
   onSubmit: (payload: MandatoryRegisterPayload) => void;
   onMinimize: () => void;
 }) {
-  // DETECTED mode fields.
+  
+  const colors = useAppColors();
+  const styles = getStyles(colors);
+// DETECTED mode fields.
   const [name, setName] = useState(""); // empty when detected plugged electronics; user types
   const [wattsStr, setWattsStr] = useState(clampWattsStr(String(detection.deltaWatts), MAX_WATTS));
   const [area, setArea] = useState("");
@@ -471,51 +476,52 @@ function RegisterForm({
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (colors: ReturnType<typeof useAppColors>) =>
+  StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(15, 23, 42, 0.72)", justifyContent: "center", padding: 12 },
-  container: { backgroundColor: CARD, borderWidth: 2, borderColor: GREEN, borderRadius: 16, overflow: "hidden", maxHeight: "92%", width: "100%" },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: GREEN, paddingHorizontal: 16, paddingVertical: 12 },
+  container: { backgroundColor: CARD, borderWidth: 2, borderColor: colors.primary, borderRadius: 16, overflow: "hidden", maxHeight: "92%", width: "100%" },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: colors.primary, paddingHorizontal: 16, paddingVertical: 12 },
   headerText: { flex: 1, minWidth: 0 },
   headerBadges: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   mandatoryBadge: { backgroundColor: GOLD, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-  mandatoryBadgeText: { color: TEXT, fontSize: 12, fontWeight: "800", textTransform: "uppercase" },
+  mandatoryBadgeText: { color: colors.text, fontSize: 12, fontWeight: "800", textTransform: "uppercase" },
   queueLabel: { color: "rgba(255,255,255,0.9)", fontSize: 12 },
   title: { color: "#FFFFFF", fontSize: 14, fontWeight: "800", marginTop: 4 },
   deltaBadge: { backgroundColor: RED, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
   deltaBadgeText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
   scroll: { flexShrink: 1 },
   form: { padding: 16, gap: 12 },
-  infoRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: DIVIDER, borderWidth: 1, borderColor: BORDER, borderRadius: 12, padding: 10 },
+  infoRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: DIVIDER, borderWidth: 1, borderColor: colors.dashboard.gridBorder, borderRadius: 12, padding: 10 },
   infoLabel: { color: MUTED, fontSize: 12, fontWeight: "600" },
-  infoValue: { color: TEXT, fontSize: 12, fontWeight: "800", marginTop: 2 },
+  infoValue: { color: colors.text, fontSize: 12, fontWeight: "800", marginTop: 2 },
   advicePill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, flexShrink: 0 },
   advicePillText: { fontSize: 12, fontWeight: "800" },
   sourceTabs: { flexDirection: "row", gap: 6 },
-  sourceTab: { borderWidth: 1, borderColor: BORDER, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: "#FFFFFF" },
+  sourceTab: { borderWidth: 1, borderColor: colors.dashboard.gridBorder, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.surface },
   sourceTabSpacing: { marginRight: 2 },
-  sourceTabActive: { backgroundColor: GREEN, borderColor: GREEN },
-  sourceTabText: { fontSize: 12, fontWeight: "800", color: TEXT },
+  sourceTabActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  sourceTabText: { fontSize: 12, fontWeight: "800", color: colors.text },
   sourceTabTextActive: { fontSize: 12, fontWeight: "800", color: "#FFFFFF" },
-  fieldLabel: { color: TEXT, fontSize: 12, fontWeight: "800", marginBottom: 4 },
+  fieldLabel: { color: colors.text, fontSize: 12, fontWeight: "800", marginBottom: 4 },
   required: { color: RED },
-  input: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: GREEN, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 12, color: TEXT },
+  input: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 12, color: colors.text },
   inputBold: { fontWeight: "800" },
   gridRow: { flexDirection: "row", gap: 10 },
   gridCol: { flex: 1, minWidth: 0 },
-  dropdownTrigger: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: GREEN, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, minHeight: 40 },
-  dropdownText: { fontSize: 12, color: TEXT, flexShrink: 1 },
+  dropdownTrigger: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, minHeight: 40 },
+  dropdownText: { fontSize: 12, color: colors.text, flexShrink: 1 },
   dropdownPlaceholder: { color: "#6B7280" },
   areaInput: { marginTop: 6 },
   divider: { height: 1, backgroundColor: BORDER, marginVertical: 4 },
   imageRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  imagePreview: { width: 56, height: 56, borderRadius: 12, borderWidth: 2, borderStyle: "solid", borderColor: GREEN, alignItems: "center", justifyContent: "center", overflow: "hidden", backgroundColor: "#FFFFFF", flexShrink: 0 },
+  imagePreview: { width: 56, height: 56, borderRadius: 12, borderWidth: 2, borderStyle: "solid", borderColor: colors.primary, alignItems: "center", justifyContent: "center", overflow: "hidden", backgroundColor: colors.surface, flexShrink: 0 },
   imagePreviewImg: { width: "100%", height: "100%" },
-  uploadBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: GREEN, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  uploadBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.primary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
   uploadBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
-  cameraBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: GREEN, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  cameraBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.primary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
   cameraBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
   actions: { gap: 8, paddingTop: 4 },
-  submitBtn: { backgroundColor: GREEN, borderRadius: 12, paddingVertical: 10, alignItems: "center" },
+  submitBtn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 10, alignItems: "center" },
   submitDisabled: { opacity: 0.5 },
   submitText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
   minimizeBtn: { backgroundColor: "#FEF3C7", borderWidth: 1, borderColor: "#D97706", borderRadius: 12, paddingVertical: 8, alignItems: "center" },
@@ -523,12 +529,12 @@ const styles = StyleSheet.create({
   // CATALOG mode
   catalogScrollV: { maxHeight: 320 },
   catalogListV: { gap: 8, paddingBottom: 8 },
-  catalogCard: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: BORDER, borderRadius: 12, padding: 10, backgroundColor: "#FFFFFF" },
-  catalogItemActive: { borderColor: GREEN, backgroundColor: "#F0FDF4" },
+  catalogCard: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: colors.dashboard.gridBorder, borderRadius: 12, padding: 10, backgroundColor: colors.surface },
+  catalogItemActive: { borderColor: colors.primary, backgroundColor: "#F0FDF4" },
   catalogDisabled: { opacity: 0.5, borderColor: RED, backgroundColor: RED_BG },
   catalogImageWrap: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   catalogImage: { width: 44, height: 44 },
-  catalogName: { color: TEXT, fontSize: 12, fontWeight: "800", lineHeight: 14 },
+  catalogName: { color: colors.text, fontSize: 12, fontWeight: "800", lineHeight: 14 },
   catalogWatts: { color: GREEN, fontSize: 12, fontWeight: "800", marginTop: 2 },
   catalogArea: { color: MUTED, fontSize: 12 },
   advisableTag: { color: GREEN, fontSize: 12, fontWeight: "800", marginTop: 2 },

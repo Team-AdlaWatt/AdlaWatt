@@ -9,6 +9,7 @@ import Svg, {
 } from "react-native-svg";
 
 import AppText from "@/components/ui/AppText";
+import { useAppColors } from "@/hooks/useAppColors";
 import { niceCeil } from "@/services/chartMath";
 
 // ============================================================
@@ -34,9 +35,6 @@ const PLOT_H = SVG_H - PAD_T - PAD_B;
 // Min horizontal space per data point so gapless labels don't overlap.
 const MIN_POINT_SPACING = 44;
 
-const GRID = "#E5E7EB";
-const AXIS = "#CBD5E1";
-const TICK = "#636E66";
 const BORDER = "#E5DFC8";
 
 export type ScaledAreaChartProps = {
@@ -60,6 +58,11 @@ export default function ScaledAreaChart({
   fillColor = "rgba(11, 122, 75, 0.14)",
   legendLabel,
 }: ScaledAreaChartProps) {
+  const colors = useAppColors();
+  const grid = colors.dashboard.gridBorder;
+  const axis = colors.border;
+  const tick = colors.textSecondary;
+  const surface = colors.surface;
   const model = useMemo(() => {
     const safe = values.map((v) => (Number.isFinite(v) ? Math.max(0, v) : 0));
     const computedMax = maxScale ?? niceCeil(Math.max(1, ...safe, 1));
@@ -100,7 +103,7 @@ export default function ScaledAreaChart({
   }, [values, labels, ticks, maxScale]);
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { backgroundColor: surface, borderColor: grid }]}>
       <ScrollView
         horizontal
         nestedScrollEnabled
@@ -117,7 +120,7 @@ export default function ScaledAreaChart({
               y1={g.y}
               x2={model.chartW - PAD_R}
               y2={g.y}
-              stroke={GRID}
+              stroke={grid}
               strokeWidth={1}
               strokeDasharray="3,3"
             />
@@ -127,7 +130,7 @@ export default function ScaledAreaChart({
               textAnchor="end"
               fontSize={12}
               fontWeight="600"
-              fill={TICK}
+              fill={tick}
             >
               {g.label}
             </SvgText>
@@ -135,8 +138,8 @@ export default function ScaledAreaChart({
         ))}
 
         {/* axes */}
-        <Line x1={PAD_L} y1={PAD_T} x2={PAD_L} y2={PAD_T + PLOT_H} stroke={AXIS} strokeWidth={1} />
-        <Line x1={PAD_L} y1={PAD_T + PLOT_H} x2={model.chartW - PAD_R} y2={PAD_T + PLOT_H} stroke={AXIS} strokeWidth={1} />
+        <Line x1={PAD_L} y1={PAD_T} x2={PAD_L} y2={PAD_T + PLOT_H} stroke={axis} strokeWidth={1} />
+        <Line x1={PAD_L} y1={PAD_T + PLOT_H} x2={model.chartW - PAD_R} y2={PAD_T + PLOT_H} stroke={axis} strokeWidth={1} />
 
         {/* area + line + dots */}
         <Polygon points={model.areaPts} fill={fillColor} />
@@ -148,12 +151,12 @@ export default function ScaledAreaChart({
           strokeLinejoin="round"
         />
         {model.coords.map((c, i) => (
-          <Circle key={`d-${i}`} cx={c.x} cy={c.y} r={3} fill={strokeColor} stroke="#fff" strokeWidth={1.2} />
+          <Circle key={`d-${i}`} cx={c.x} cy={c.y} r={3} fill={strokeColor} stroke={surface} strokeWidth={1.2} />
         ))}
 
         {/* x labels */}
         {model.xLabels.map((x) => (
-          <SvgText key={x.key} x={x.x} y={SVG_H - 7} textAnchor="middle" fontSize={12} fontWeight="600" fill={TICK}>
+          <SvgText key={x.key} x={x.x} y={SVG_H - 7} textAnchor="middle" fontSize={12} fontWeight="600" fill={tick}>
             {x.label}
           </SvgText>
         ))}

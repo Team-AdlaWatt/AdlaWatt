@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import AppText from "@/components/ui/AppText";
 import { FREQUENCIES, type ChartFrequency } from "@/services/analyticsService";
 import { Control } from "@/constants/sizing";
+import { useAppColors } from "@/hooks/useAppColors";
 
 // ============================================================
 // SEGMENTED RANGE (prototype `renderSegmentedRange` port)
@@ -14,9 +15,6 @@ import { Control } from "@/constants/sizing";
 //   Daily / Weekly / Monthly / Yearly (ChartFrequency)
 // ============================================================
 
-const TRACK = "#EFE9D2";
-const ACTIVE = "#0B7A4B";
-const INACTIVE = "#525D55";
 
 export type SegmentedRangeProps = {
   value: ChartFrequency;
@@ -32,7 +30,8 @@ export default function SegmentedRange({
   cardKey,
   options = FREQUENCIES,
 }: SegmentedRangeProps) {
-  const styles = useMemo(() => createStyles(), []);
+  const colors = useAppColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const count = options.length;
 
   return (
@@ -53,7 +52,7 @@ export default function SegmentedRange({
             accessibilityState={{ selected: active }}
             accessibilityLabel={`${cardKey ? `${cardKey} ` : ""}${opt} view`}
           >
-            <AppText style={[styles.label, { color: active ? "#FFFFFF" : INACTIVE }]} numberOfLines={1}>
+            <AppText style={[styles.label, { color: active ? colors.onPrimary : colors.textSecondary }]} numberOfLines={1}>
               {opt}
             </AppText>
           </Pressable>
@@ -63,17 +62,17 @@ export default function SegmentedRange({
   );
 }
 
-const createStyles = () =>
+const createStyles = (colors: ReturnType<typeof useAppColors>) =>
   StyleSheet.create({
     track: {
       flexDirection: "row",
       gap: 4,
       padding: 3,
       borderRadius: 12,
-      backgroundColor: TRACK,
+      backgroundColor: colors.selectedWash,
     },
     segment: { paddingVertical: 4, minHeight: Control.buttonCompact, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-    active: { backgroundColor: ACTIVE },
+    active: { backgroundColor: colors.primary },
     pressed: { opacity: 0.85 },
     label: { fontSize: 12, fontWeight: "800" },
   });
