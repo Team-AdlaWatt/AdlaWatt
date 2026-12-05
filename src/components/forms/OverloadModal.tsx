@@ -46,12 +46,6 @@ type OverloadModalProps = {
   consequence2?: string;
 };
 
-const RED = "#DC2626";
-const RED_BG = "#FFF5F5";
-const CONSEQ_BG = "#FEE2E2";
-const CONSEQ_BORDER = "#FCA5A5";
-const CONSEQ_TEXT = "#7F1D1D";
-const GREEN = "#0B7A4B";
 
 export default function OverloadModal({
   visible,
@@ -165,7 +159,7 @@ export default function OverloadModal({
                 })}
               >
                 <AppText style={styles.cutoffText}>
-                  <Ionicons name="flash-outline" size={14} color={RED} /> {t("dashboard.overloadModal.cutoff", { defaultValue: "Trigger Smart Relay Auto-Cutoff" })}
+                  <Ionicons name="flash-outline" size={14} color={colors.error} /> {t("dashboard.overloadModal.cutoff", { defaultValue: "Trigger Smart Relay Auto-Cutoff" })}
                 </AppText>
               </Pressable>
             </View>
@@ -176,20 +170,20 @@ export default function OverloadModal({
   );
 }
 
-const createStyles = (_colors: AppColors) =>
+const createStyles = (colors: AppColors) =>
   StyleSheet.create({
     backdrop: {
       flex: 1,
-      backgroundColor: "rgba(127, 29, 29, 0.78)",
+      backgroundColor: colors.overlay,
       justifyContent: "center",
       alignItems: "center",
       padding: 12,
     },
     container: {
-      backgroundColor: RED_BG,
+      backgroundColor: colors.surface,
       borderRadius: 16,
       borderWidth: 2,
-      borderColor: RED,
+      borderColor: colors.error,
       overflow: "hidden",
       width: "100%",
       maxWidth: 420,
@@ -200,48 +194,48 @@ const createStyles = (_colors: AppColors) =>
       alignItems: "center",
       justifyContent: "space-between",
       gap: 8,
-      backgroundColor: RED,
+      backgroundColor: colors.error,
       paddingHorizontal: 16,
       paddingVertical: 12,
     },
     headerText: { flex: 1, minWidth: 0 },
     headerEyebrow: {
-      color: "rgba(255,255,255,0.9)",
+      color: colors.headerContent, opacity: 0.9,
       fontSize: 12,
       fontWeight: "800",
       textTransform: "uppercase",
       letterSpacing: 0.4,
     },
-    title: { color: "#FFFFFF", fontSize: 14, fontWeight: "800", marginTop: 2 },
-    wattsBadge: { backgroundColor: "#FFFFFF", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-    wattsBadgeText: { color: RED, fontSize: 12, fontWeight: "800" },
+    title: { color: colors.onPrimary, fontSize: 14, fontWeight: "800", marginTop: 2 },
+    wattsBadge: { backgroundColor: colors.surface, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+    wattsBadgeText: { color: colors.error, fontSize: 12, fontWeight: "800" },
 
     scroll: { flexShrink: 1 },
     body: { padding: 16, gap: 12 },
 
-    reason: { color: CONSEQ_TEXT, fontSize: 12, fontWeight: "800", lineHeight: 18 },
+    reason: { color: colors.error, fontSize: 12, fontWeight: "800", lineHeight: 18 },
 
     consequences: {
-      backgroundColor: CONSEQ_BG,
+      backgroundColor: colors.error + '22',
       borderWidth: 1,
-      borderColor: CONSEQ_BORDER,
+      borderColor: colors.error + '55',
       borderRadius: 12,
       padding: 12,
       gap: 6,
     },
-    consequencesTitle: { color: CONSEQ_TEXT, fontSize: 12, fontWeight: "800", textTransform: "uppercase" },
-    consequenceItem: { color: CONSEQ_TEXT, fontSize: 12, lineHeight: 17 },
+    consequencesTitle: { color: colors.error, fontSize: 12, fontWeight: "800", textTransform: "uppercase" },
+    consequenceItem: { color: colors.error, fontSize: 12, lineHeight: 17 },
 
     actions: { gap: 8, paddingTop: 4 },
-    unplugButton: { backgroundColor: GREEN, borderRadius: 12, paddingVertical: 10, alignItems: "center" },
-    unplugText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
+    unplugButton: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 10, alignItems: "center" },
+    unplugText: { color: colors.onPrimary, fontSize: 12, fontWeight: "800" },
     cutoffButton: {
-      backgroundColor: "#FFFFFF",
+      backgroundColor: colors.surface,
       borderWidth: 1,
-      borderColor: RED,
+      borderColor: colors.error,
       borderRadius: 12,
       paddingVertical: 8,
       alignItems: "center",
     },
-    cutoffText: { color: RED, fontSize: 12, fontWeight: "800" },
+    cutoffText: { color: colors.error, fontSize: 12, fontWeight: "800" },
   });

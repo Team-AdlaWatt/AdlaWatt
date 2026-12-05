@@ -4,9 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import AppText from "@/components/ui/AppText";
+import { useAppColors } from "@/hooks/useAppColors";
 import { DropdownModal, RadioOptionRow } from "@/components/ui/DropdownModal";
 import { CATALOG_IMAGES, GIVEN_CATALOG, type CatalogItem } from "@/constants/electronicsCatalog";
-import { useAppColors } from "@/hooks/useAppColors";
 
 // ============================================================
 // MANDATORY REGISTER ELECTRONICS PANEL
@@ -72,14 +72,6 @@ const NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} '&.\-/]*$/u;
 const MAX_WATTS = 720;
 const MINIMIZE_REOPEN_MS = 10_000;
 
-const GREEN = "#0B7A4B";
-const GOLD = "#E5B80B";
-const CARD = "#FAF8F0";
-const BORDER = "#D5CCA8";
-const MUTED = "#525D55";
-const RED = "#DC2626";
-const RED_BG = "#FEE2E2";
-const DIVIDER = "#EFE9D2";
 
 function sanitizeName(raw: string): string {
   let out = "";
@@ -377,7 +369,7 @@ function RegisterForm({
                   <AppText style={styles.catalogArea} numberOfLines={1}>{item.uiArea}</AppText>
                   {notAdvisable ? <AppText style={styles.notAdvisableTag}>Not advisable</AppText> : <AppText style={styles.advisableTag}>Advisable</AppText>}
                 </View>
-                <Ionicons name={disabled ? "close-circle" : "add-circle-outline"} size={20} color={disabled ? RED : GREEN} />
+                <Ionicons name={disabled ? "close-circle" : "add-circle-outline"} size={20} color={disabled ? colors.error : colors.primary} />
               </Pressable>
             );
           })}
@@ -420,14 +412,14 @@ function RegisterForm({
       {/* ELECTRONICS NAME (strict; empty when detected; user types) */}
       <View>
         <AppText style={styles.fieldLabel}>Electronics Name <AppText style={styles.required}>*</AppText></AppText>
-        <TextInput style={styles.input} value={name} onChangeText={(t) => setName(sanitizeName(t))} maxLength={NAME_MAX} placeholder="e.g., Stand Fan, Laptop, TV" placeholderTextColor="#6B7280" accessibilityLabel="Electronics Name" autoCapitalize="words" />
+        <TextInput style={styles.input} value={name} onChangeText={(t) => setName(sanitizeName(t))} maxLength={NAME_MAX} placeholder="e.g., Stand Fan, Laptop, TV" placeholderTextColor={colors.textSecondary} accessibilityLabel="Electronics Name" autoCapitalize="words" />
       </View>
 
       {/* EXACT WATTS + AREA (left / right) */}
       <View style={styles.gridRow}>
         <View style={styles.gridCol}>
           <AppText style={styles.fieldLabel}>Exact Watts (W) <AppText style={styles.required}>*</AppText></AppText>
-          <TextInput style={[styles.input, styles.inputBold]} value={wattsStr} onChangeText={(t) => setWattsStr(clampWattsStr(t, MAX_WATTS))} keyboardType="numeric" maxLength={6} placeholder="W" placeholderTextColor="#6B7280" accessibilityLabel="Exact Watts" />
+          <TextInput style={[styles.input, styles.inputBold]} value={wattsStr} onChangeText={(t) => setWattsStr(clampWattsStr(t, MAX_WATTS))} keyboardType="numeric" maxLength={6} placeholder="W" placeholderTextColor={colors.textSecondary} accessibilityLabel="Exact Watts" />
         </View>
         <View style={styles.gridCol}>
           <AppText style={styles.fieldLabel}>Area <AppText style={styles.required}>*</AppText></AppText>
@@ -435,7 +427,7 @@ function RegisterForm({
             <AppText style={[styles.dropdownText, area.trim() ? null : styles.dropdownPlaceholder]} numberOfLines={1}>{area.trim() || "Select area"}</AppText>
             <Ionicons name="chevron-down" size={18} color="#6B7280" />
           </Pressable>
-          <TextInput style={[styles.input, styles.areaInput]} value={area} onChangeText={setArea} placeholder="Or type a specific area" placeholderTextColor="#6B7280" accessibilityLabel="Area" maxLength={NAME_MAX} />
+          <TextInput style={[styles.input, styles.areaInput]} value={area} onChangeText={setArea} placeholder="Or type a specific area" placeholderTextColor={colors.textSecondary} accessibilityLabel="Area" maxLength={NAME_MAX} />
         </View>
       </View>
 
@@ -477,30 +469,30 @@ function RegisterForm({
 
 const getStyles = (colors: ReturnType<typeof useAppColors>) =>
   StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(15, 23, 42, 0.72)", justifyContent: "center", padding: 12 },
-  container: { backgroundColor: CARD, borderWidth: 2, borderColor: colors.primary, borderRadius: 16, overflow: "hidden", maxHeight: "92%", width: "100%" },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: colors.primary, paddingHorizontal: 16, paddingVertical: 12 },
+  backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: "center", padding: 12 },
+  container: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.primary, borderRadius: 16, overflow: "hidden", maxHeight: "92%", width: "100%" },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: colors.headerBackground, paddingHorizontal: 16, paddingVertical: 12 },
   headerText: { flex: 1, minWidth: 0 },
   headerBadges: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
-  mandatoryBadge: { backgroundColor: GOLD, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  mandatoryBadge: { backgroundColor: colors.secondary, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   mandatoryBadgeText: { color: colors.text, fontSize: 12, fontWeight: "800", textTransform: "uppercase" },
-  queueLabel: { color: "rgba(255,255,255,0.9)", fontSize: 12 },
-  title: { color: "#FFFFFF", fontSize: 14, fontWeight: "800", marginTop: 4 },
-  deltaBadge: { backgroundColor: RED, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  deltaBadgeText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
+  queueLabel: { color: colors.headerContent, fontSize: 12, opacity: 0.9 },
+  title: { color: colors.onPrimary, fontSize: 14, fontWeight: "800", marginTop: 4 },
+  deltaBadge: { backgroundColor: colors.error, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+  deltaBadgeText: { color: colors.onPrimary, fontSize: 12, fontWeight: "800" },
   scroll: { flexShrink: 1 },
   form: { padding: 16, gap: 12 },
-  infoRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: DIVIDER, borderWidth: 1, borderColor: colors.dashboard.gridBorder, borderRadius: 12, padding: 10 },
-  infoLabel: { color: MUTED, fontSize: 12, fontWeight: "600" },
+  infoRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.dashboard.gridBorder, borderRadius: 12, padding: 10 },
+  infoLabel: { color: colors.textSecondary, fontSize: 12, fontWeight: "600" },
   infoValue: { color: colors.text, fontSize: 12, fontWeight: "800", marginTop: 2 },
   sourceTabs: { flexDirection: "row", gap: 6 },
   sourceTab: { borderWidth: 1, borderColor: colors.dashboard.gridBorder, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.surface },
   sourceTabSpacing: { marginRight: 2 },
   sourceTabActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   sourceTabText: { fontSize: 12, fontWeight: "800", color: colors.text },
-  sourceTabTextActive: { fontSize: 12, fontWeight: "800", color: "#FFFFFF" },
+  sourceTabTextActive: { fontSize: 12, fontWeight: "800", color: colors.onPrimary },
   fieldLabel: { color: colors.text, fontSize: 12, fontWeight: "800", marginBottom: 4 },
-  required: { color: RED },
+  required: { color: colors.error },
   input: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 12, color: colors.text },
   inputBold: { fontWeight: "800" },
   gridRow: { flexDirection: "row", gap: 10 },
@@ -509,31 +501,31 @@ const getStyles = (colors: ReturnType<typeof useAppColors>) =>
   dropdownText: { fontSize: 12, color: colors.text, flexShrink: 1 },
   dropdownPlaceholder: { color: "#6B7280" },
   areaInput: { marginTop: 6 },
-  divider: { height: 1, backgroundColor: BORDER, marginVertical: 4 },
+  divider: { height: 1, backgroundColor: colors.cardBorder, marginVertical: 4 },
   imageRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   imagePreview: { width: 56, height: 56, borderRadius: 12, borderWidth: 2, borderStyle: "solid", borderColor: colors.primary, alignItems: "center", justifyContent: "center", overflow: "hidden", backgroundColor: colors.surface, flexShrink: 0 },
   imagePreviewImg: { width: "100%", height: "100%" },
   uploadBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.primary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
-  uploadBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
+  uploadBtnText: { color: colors.onPrimary, fontSize: 12, fontWeight: "600" },
   cameraBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.primary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
-  cameraBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
+  cameraBtnText: { color: colors.onPrimary, fontSize: 12, fontWeight: "600" },
   actions: { gap: 8, paddingTop: 4 },
   submitBtn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 10, alignItems: "center" },
   submitDisabled: { opacity: 0.5 },
-  submitText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
-  minimizeBtn: { backgroundColor: "#FEF3C7", borderWidth: 1, borderColor: "#D97706", borderRadius: 12, paddingVertical: 8, alignItems: "center" },
-  minimizeText: { color: "#92400E", fontSize: 12, fontWeight: "600" },
+  submitText: { color: colors.onPrimary, fontSize: 12, fontWeight: "800" },
+  minimizeBtn: { backgroundColor: colors.warning + "22", borderWidth: 1, borderColor: colors.warning, borderRadius: 12, paddingVertical: 8, alignItems: "center" },
+  minimizeText: { color: colors.warning, fontSize: 12, fontWeight: "600" },
   // CATALOG mode
   catalogScrollV: { maxHeight: 320 },
   catalogListV: { gap: 8, paddingBottom: 8 },
   catalogCard: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: colors.dashboard.gridBorder, borderRadius: 12, padding: 10, backgroundColor: colors.surface },
   catalogItemActive: { borderColor: colors.primary, backgroundColor: "#F0FDF4" },
-  catalogDisabled: { opacity: 0.5, borderColor: RED, backgroundColor: RED_BG },
+  catalogDisabled: { opacity: 0.5, borderColor: colors.error, backgroundColor: colors.error + '22' },
   catalogImageWrap: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   catalogImage: { width: 44, height: 44 },
   catalogName: { color: colors.text, fontSize: 12, fontWeight: "800", lineHeight: 14 },
-  catalogWatts: { color: GREEN, fontSize: 12, fontWeight: "800", marginTop: 2 },
-  catalogArea: { color: MUTED, fontSize: 12 },
-  advisableTag: { color: GREEN, fontSize: 12, fontWeight: "800", marginTop: 2 },
-  notAdvisableTag: { color: RED, fontSize: 12, fontWeight: "800", marginTop: 2 },
+  catalogWatts: { color: colors.primary, fontSize: 12, fontWeight: "800", marginTop: 2 },
+  catalogArea: { color: colors.textSecondary, fontSize: 12 },
+  advisableTag: { color: colors.primary, fontSize: 12, fontWeight: "800", marginTop: 2 },
+  notAdvisableTag: { color: colors.error, fontSize: 12, fontWeight: "800", marginTop: 2 },
 });
