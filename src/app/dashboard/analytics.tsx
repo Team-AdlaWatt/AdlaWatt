@@ -37,7 +37,6 @@ import { DashboardMedium } from "@/constants/dashboardMedium";
 import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useScrollToTopController } from "@/hooks/useScrollToTopController";
-import { niceCeil } from "@/services/chartMath";
 import {
   buildAnalyticsCardData,
   downloadCsvOnWeb,
