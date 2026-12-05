@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
 import AppText from "@/components/ui/AppText";
+import { useAppColors } from "@/hooks/useAppColors";
 import type { BatteryActivityKey, BatteryActivitySlice } from "@/services/analyticsService";
 
 // ============================================================
@@ -38,6 +39,7 @@ const pctOf = (slices: BatteryActivitySlice[], key: BatteryActivityKey, total: n
 };
 
 export default function BatteryActivityDonut({ slices }: { slices: BatteryActivitySlice[] }) {
+  const colors = useAppColors();
   const model = useMemo(() => {
     const total = slices.reduce((s, x) => s + (Number.isFinite(x.value) ? x.value : 0), 0);
     const chg = pctOf(slices, "charging", total);
@@ -69,7 +71,7 @@ export default function BatteryActivityDonut({ slices }: { slices: BatteryActivi
   }, [slices]);
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { backgroundColor: colors.surface, borderColor: colors.dashboard.gridBorder }]}>
       <Svg width={96} height={96} viewBox="0 0 100 100">
         <Circle cx={CX} cy={CY} r={R} fill="none" stroke={BASE} strokeWidth={SW} />
         <Circle
@@ -115,10 +117,11 @@ export default function BatteryActivityDonut({ slices }: { slices: BatteryActivi
 }
 
 function LegendRow({ color, label }: { color: string; label: string }) {
+  const colors = useAppColors();
   return (
     <View style={styles.legendRow}>
       <View style={[styles.swatch, { backgroundColor: color }]} />
-      <AppText style={styles.legendText}>{label}</AppText>
+      <AppText style={[styles.legendText, { color: colors.text }]}>{label}</AppText>
     </View>
   );
 }
@@ -128,14 +131,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "transparent",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: BORDER,
+    
     padding: 12,
   },
   legend: { gap: 4 },
   legendRow: { flexDirection: "row", alignItems: "center" },
   swatch: { width: 12, height: 12, borderRadius: 2, marginRight: 6 },
-  legendText: { fontSize: 12, color: "#1B241E" },
+  legendText: { fontSize: 12 },
 });

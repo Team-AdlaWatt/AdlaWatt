@@ -27,7 +27,7 @@ import { niceCeil } from "@/services/chartMath";
 const SVG_W = 310;
 const SVG_H = 144;
 const PAD_L = 38;
-const PAD_R = 12;
+const PAD_R = PAD_L; // same right extra space as left
 const PAD_T = 12;
 const PAD_B = 26;
 const MIN_PLOT_W = SVG_W - PAD_L - PAD_R;
