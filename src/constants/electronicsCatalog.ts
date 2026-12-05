@@ -141,10 +141,10 @@ export function resolveRow(
       level: levelFromWatts(item.watts),
       selected: row.selection ?? true,
       appId: row.app_id ?? null,
-      imageUrl:
-        typeof row.image_url === "string"
-          ? row.image_url
-          : null,
+      // Catalog image comes from CATALOG_IMAGES[key];
+      // a stray `image_url` (e.g. old default icon) must
+      // not shadow it.
+      imageUrl: null,
     };
   }
 
@@ -176,6 +176,7 @@ export function resolveRow(
 }
 
 export const CATALOG_IMAGES: Record<string, number> = {
+  default: require("@/assets/images/adlawatt-icon.png"),
   "catalog:general:led-light-bulb": require("@/assets/images/electronics/bulb.png"),
   "catalog:general:stand-fan": require("@/assets/images/electronics/stand-fan.png"),
   "catalog:general:exhaust-fan": require("@/assets/images/electronics/green-exhaust-fan.png"),

@@ -16,17 +16,10 @@ import type { MandatoryRegisterPayload } from "@/components/forms/MandatoryRegis
 // `electronics_watts_check watts>0 AND <=720`.
 // ============================================================
 
-// Resolve bundled `adlawatt-icon` for default `image_url`.
-async function resolveDefaultIconUri(): Promise<string | null> {
-  try {
-    const { Asset } = await import("expo-asset");
-    const asset = Asset.fromModule(require("@/assets/images/adlawatt-icon.png"));
-    await asset.downloadAsync();
-    return asset.localUri ?? asset.uri ?? null;
-  } catch {
-    return null;
-  }
-}
+// NOTE: we no longer upload a bundled `adlawatt-icon` into
+// `image_url`. Catalog rows resolve their image from
+// `CATALOG_IMAGES[catalog_key]`; custom rows use `image_url`
+// (user photo) ?? app `CATALOG_IMAGES["default"]`.
 
 export async function registerElectronics(payload: MandatoryRegisterPayload): Promise<void> {
   const user = await getAuthenticatedUserSafe();
@@ -37,11 +30,18 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
   const watts = Math.max(0.01, Math.min(720, Number(payload.watts) || 0));
   const area = (payload.area ?? "").trim() || null;
 
-  // Upload chosen image; else default `adlawatt-icon`, uploaded to `image_url`.
+  // Catalog electronics use the bundled per-catalog image
+  // (CATALOG_IMAGES[catalog_key]) on screen; never inject a
+  // default `adlawatt-icon` into `image_url` (it would shadow
+  // the catalog image). `image_url` = user-chosen photo ?? NULL.
   let imageUrl: string | null = null;
-  const localUri = payload.imageUri ?? (await resolveDefaultIconUri());
-  if (localUri) {
-    const upload = await uploadElectronicsPhoto(user.id, localUri, payload.imageMimeType ?? undefined);
+
+  if (payload.imageUri) {
+    const upload = await uploadElectronicsPhoto(
+      user.id,
+      payload.imageUri,
+      payload.imageMimeType ?? undefined,
+    );
     if (upload.success && upload.url) imageUrl = upload.url;
   }
 

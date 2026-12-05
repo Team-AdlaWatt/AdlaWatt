@@ -58,6 +58,30 @@ type SelectedElectronics = {
 type ElectronicsStatus = "advisable" | "care" | "notAdvisable";
 type SafetyFilter = "All" | "Safe" | "Caution" | "Blocked";
 
+// Resolve electronics image. Catalog items ALWAYS use the
+// bundled per-catalog image (CATALOG_IMAGES[key]) so a stray
+// `image_url` (e.g. old default icon) can't shadow it; custom
+// items use their uploaded `imageUrl`, then catalog/default.
+function imageSourceFor(item: {
+  id: string;
+  source?: "catalog" | "custom" | string;
+  catalogKey?: string | null;
+  imageUrl?: string | null;
+}) {
+  const key = item.catalogKey ?? item.id;
+  const catalog = CATALOG_IMAGES[key];
+
+  if (item.source === "catalog" && catalog) {
+    return catalog;
+  }
+
+  if (item.imageUrl) {
+    return { uri: item.imageUrl };
+  }
+
+  return catalog ?? CATALOG_IMAGES["default"];
+}
+
 const FILTER_STATUS: Record<Exclude<SafetyFilter, "All">, ElectronicsStatus> = {
   Safe: "advisable",
   Caution: "care",
@@ -553,9 +577,7 @@ export default function ElectronicsScreen() {
               const status = getElectronicsStatus(item);
               const meta = statusMeta(status);
               const soloHours = isOnline && item.watts > 0 ? formatHours(usableWh / item.watts) : "—";
-              const imageSource = item.imageUrl
-                ? { uri: item.imageUrl }
-                : CATALOG_IMAGES[item.catalogKey ?? item.id] ?? CATALOG_IMAGES["default"];
+              const imageSource = imageSourceFor(item);
               return (
                 <View key={item.id} style={styles.pluggedItem}>
                   {imageSource ? (
@@ -626,9 +648,7 @@ export default function ElectronicsScreen() {
               const estIfAdded = isOnline && !blocked
                 ? formatHours(usableWh / Math.max(1, totalLoadW + item.watts))
                 : "—";
-              const imageSource = item.imageUrl
-                ? { uri: item.imageUrl }
-                : CATALOG_IMAGES[item.catalogKey ?? item.id] ?? CATALOG_IMAGES["default"];
+              const imageSource = imageSourceFor(item);
               return (
                 <View
                   key={`guide-${item.id}`}
