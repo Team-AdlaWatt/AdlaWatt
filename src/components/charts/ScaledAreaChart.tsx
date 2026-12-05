@@ -103,8 +103,11 @@ export default function ScaledAreaChart({
     return { coords, linePts, areaPts, gridLines, xLabels, baseY, chartW };
   }, [values, labels, ticks, maxScale]);
 
+  // default scroll position = END (right side, newest); not left
+  useEffect(() => { scrollRef.current?.scrollToEnd({ animated: false }); }, [model.chartW, model.xLabels.length]);
+
   return (
-    <View style={[styles.wrap, { backgroundColor: surface, borderColor: grid }]}>
+    <View style={[styles.wrap, { backgroundColor: surface, borderColor: grid }]}>
       <View style={styles.row}>
       <YAxis gridLines={model.gridLines} axis={axis} tick={tick} surface={surface} />
       {/* pinned vertical W axis on the LEFT; only X + graph scroll */}
