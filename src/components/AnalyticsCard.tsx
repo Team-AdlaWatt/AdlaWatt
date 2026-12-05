@@ -224,7 +224,7 @@ export default function AnalyticsCards({
                 (exportingScope === "all" ||
                   exportingScope === null)
                   ? "Preparing PDF report"
-                  : "EXPORT PDF"
+                  : "Export PDF"
               }
               onPress={() =>
                 generateReport("PDF", "all")
@@ -243,10 +243,29 @@ export default function AnalyticsCards({
                 (exportingScope === "all" ||
                   exportingScope === null)
                   ? "Preparing..."
-                  : "EXPORT PDF"}
+                  : "Export PDF"}
               </AppText>
             </Pressable>
           </View>
+
+          {/* Generating message below Export CSV / Export PDF */}
+          {exporting ? (
+            <View
+              style={styles.generatingRow}
+              accessibilityLiveRegion="polite"
+            >
+              <AppText
+                variant="caption"
+                style={styles.generatingText}
+              >
+                {exportingType === "PDF"
+                  ? "Generating PDF…"
+                  : exportingType === "CSV"
+                    ? "Generating CSV…"
+                    : "Generating…"}
+              </AppText>
+            </View>
+          ) : null}
 
           {status ? (
             <View
@@ -372,6 +391,20 @@ const getStyles = (colors: AppColors) =>
       flexDirection: "row",
       gap: 8,
       marginTop: 10,
+    },
+    generatingRow: {
+      width: "100%",
+      marginTop: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      backgroundColor: colors.selectedWash,
+      borderColor: colors.border,
+    },
+    generatingText: {
+      color: colors.textSecondary,
+      fontWeight: "600",
     },
     exportPrimaryButton: {
       flex: 1,

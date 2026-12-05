@@ -330,6 +330,11 @@ export default function AnalyticsScreen() {
         reportScope,
       );
 
+      // Exporting state for BOTH web + native: drives button
+      // disabled + busy + "Generating CSV/PDF…" message.
+      setExportingReport(reportType);
+      setExportingScope(reportScope);
+
       if (Platform.OS === "web") {
         try {
           if (reportType === "CSV") {
@@ -347,11 +352,11 @@ export default function AnalyticsScreen() {
         } catch {
           setExportStatus({ kind: "error", message: "The report could not be generated. Please try again." });
           return;
+        } finally {
+          setExportingReport(null);
         }
       }
 
-      setExportingReport(reportType);
-      setExportingScope(reportScope);
       try {
         const { buildReportCsvFile, buildReportPdfFile } = await import("@/services/reportPrint");
         const reportFile =
@@ -400,8 +405,25 @@ export default function AnalyticsScreen() {
     }));
   }, []);
 
+  // Track whether the user manually picked From/To dates.
+  // If NOT manually edited, the Daily/Weekly/Monthly/Yearly
+  // toggle auto-fills the From + To range; manual picks are
+  // preserved.
+  const userEditedRangeRef = useRef(false);
+
+  // Latest `recorded_at` in `monitoring_history`, else now.
+  const latestRecordedAt = useCallback((): Date => {
+    let max = Number.NEGATIVE_INFINITY;
+    for (const row of monitoringHistory) {
+      const t = new Date(row.recorded_at).getTime();
+      if (Number.isFinite(t) && t > max) max = t;
+    }
+    return Number.isFinite(max) ? new Date(max) : new Date();
+  }, [monitoringHistory]);
+
   const handleFromDateChange = useCallback((date: Date) => {
     const start = startOfDay(date);
+    userEditedRangeRef.current = true;   // manual From edit
     setReportRange((prev) => ({
       start,
       end: start.getTime() > startOfDay(prev.end).getTime() ? start : prev.end,
@@ -410,11 +432,23 @@ export default function AnalyticsScreen() {
 
   const handleToDateChange = useCallback((date: Date) => {
     const end = startOfDay(date);
+    userEditedRangeRef.current = true;   // manual To edit
     setReportRange((prev) => ({
       start: end.getTime() < startOfDay(prev.start).getTime() ? end : prev.start,
       end,
     }));
   }, []);
+
+  // Daily/Weekly/Monthly/Yearly toggle = time range of data
+  // to generate. If the user did NOT input manual dates,
+  // recompute From + To from the toggle. `createFrequencyRange`
+  // (Daily -1d / Weekly -7d / Monthly -1mo / Yearly -1yr,
+  // inclusive end). `onFrequencyChange`. CSV/PDF follow.
+  const handleFrequencyChange = useCallback((next: ReportFrequency) => {
+    setReportFrequency(next);
+    if (userEditedRangeRef.current) return;   // don't override manual From/To
+    setReportRange(createFrequencyRange(next, latestRecordedAt()));
+  }, [latestRecordedAt]);
 
   /* ---------------- PROTOTYPE CARD DATA ---------------- */
 
@@ -502,7 +536,7 @@ export default function AnalyticsScreen() {
           {/* Overall report — old Generate Report card + dashboard shell */}
           <AnalyticsCard
             frequency={reportFrequency}
-            onFrequencyChange={setReportFrequency}
+            onFrequencyChange={handleFrequencyChange}
             range={reportRange}
             onFromDateChange={handleFromDateChange}
             onToDateChange={handleToDateChange}

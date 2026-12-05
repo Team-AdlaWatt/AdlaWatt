@@ -3853,6 +3853,44 @@ export async function generateAdlaWattPdf(
     "F",
   );
 
+  // Logo inside PDF header: SAME trimmed logo as the app's
+  // upper Navbar (@/assets/images/adlawatt-logo-header.trimmed.png,
+  // 936x472, contain). Replaces image source only; size not
+  // "small"; fixed box; doesn't alter layout. Degrades silently.
+  // (reportPrint.buildReportPdfFile renders the same image.)
+  let titleX = horizontalMargin;
+  try {
+    const { loadLogoDataUrl } =
+      await import(
+        "@/services/reportPrint"
+      );
+
+    const logoDataUrl =
+      await loadLogoDataUrl();
+
+    if (logoDataUrl) {
+      const logoH = 44 / (96 / 25.4); // 44px -> mm
+      const logoW =
+        logoH * (936 / 472); // trimmed aspect
+      doc.addImage(
+        logoDataUrl,
+        "PNG",
+        horizontalMargin,
+        5.5,
+        logoW,
+        logoH,
+      );
+
+      // shift title/subtitle right of logo; no overlap
+      titleX =
+        horizontalMargin +
+        logoW +
+        4;
+    }
+  } catch {
+    // header renders without logo
+  }
+
   doc.setFont(
     "helvetica",
     "bold",
@@ -3870,7 +3908,7 @@ export async function generateAdlaWattPdf(
 
   doc.text(
     reportData.reportTitle,
-    horizontalMargin,
+    titleX,
     13,
   );
 
@@ -3885,7 +3923,7 @@ export async function generateAdlaWattPdf(
 
   doc.text(
     reportData.reportSubtitle,
-    horizontalMargin,
+    titleX,
     21,
   );
 
