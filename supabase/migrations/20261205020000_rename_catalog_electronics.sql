@@ -1,0 +1,18 @@
+﻿begin;
+update public.electronics set electronics_name='Phone Fast Charger' where type='given' and catalog_key='catalog:general:smartphone-fast-charger';
+update public.electronics set electronics_name='Emergency Light' where type='given' and catalog_key='catalog:general:rechargeable-emergency-light';
+update public.electronics set electronics_name='LED Smart TV' where type='given' and catalog_key='catalog:living:led-smart-tv';
+update public.electronics set electronics_name='Digital TV Box' where type='given' and catalog_key='catalog:living:digital-tv-set-top-box';
+update public.electronics set electronics_name='Bluetooth Speaker' where type='given' and catalog_key='catalog:living:portable-bluetooth-speaker';
+update public.electronics set electronics_name='Handheld Fan' where type='given' and catalog_key='catalog:bedroom:rechargeable-handheld-fan';
+update public.electronics set electronics_name='Mosquito Swatter' where type='given' and catalog_key='catalog:bedroom:electric-mosquito-swatter';
+update public.electronics set electronics_name='Inverter Refrigerator' where type='given' and catalog_key='catalog:kitchen:small-inverter-refrigerator';
+update public.electronics set electronics_name='Electric Multi-Cooker' where type='given' and catalog_key='catalog:kitchen:mini-electric-multi-cooker';
+update public.electronics set electronics_name='Kitchen Blender' where type='given' and catalog_key='catalog:kitchen:basic-kitchen-blender';
+update public.electronics set electronics_name='Cold Water Dispenser' where type='given' and catalog_key='catalog:kitchen:tabletop-cold-water-dispenser';
+update public.electronics set electronics_name='Water Dispenser Pump' where type='given' and catalog_key='catalog:kitchen:rechargeable-water-dispenser-pump';
+update public.electronics set electronics_name='LED Desk Lamp' where type='given' and catalog_key='catalog:work:led-study-desk-lamp';
+update public.electronics set electronics_name='Inkjet Printer' where type='given' and catalog_key='catalog:work:basic-inkjet-printer';
+update public.electronics set electronics_name='Earbuds Charging Case' where type='given' and catalog_key='catalog:work:wireless-earbuds-charging-case';
+update public.electronics set electronics_name='Hair Clipper' where type='given' and catalog_key='catalog:bath:rechargeable-hair-clipper';
+commit;
