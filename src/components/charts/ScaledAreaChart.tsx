@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import Svg, {
   Circle,
