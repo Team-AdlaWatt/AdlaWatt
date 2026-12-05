@@ -85,7 +85,8 @@ export default function ScaledAreaChart({
 
     const gridLines = computedTicks.map((tLabel, idx) => {
       const y = PAD_T + (idx / Math.max(computedTicks.length - 1, 1)) * PLOT_H;
-      return { y, label: tLabel, key: `g-${idx}` };
+      // Vertical axis in Watts: append unit.
+      return { y, label: `${tLabel} W`, key: `g-${idx}` };
     });
 
     const xCount = labels.length;

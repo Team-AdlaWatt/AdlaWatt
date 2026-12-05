@@ -132,6 +132,10 @@ function createAnalyticsViews(anchor = new Date()): AnalyticsViews {
   };
 }
 
+// Fixed W vertical scale for Solar Yield + Load Consumption.
+const SOLAR_LOAD_W_MAX = 160;
+const SOLAR_LOAD_W_TICKS = ["160", "120", "80", "40", "0"] as const;
+
 const QUICK_NAV_SCROLL_BOTTOM_MS = 650;
 const QUICK_NAV_CATCH_UP_MS = 420;
 const QUICK_NAV_BOTTOM_PIN_MS = 900;
@@ -477,8 +481,9 @@ export default function AnalyticsScreen() {
     const pts = solarData.solar;
     const values = pts.map((p) => p.solarInputW || 0);
     const labels = pts.map((p) => p.label);
-    const maxScale = niceCeil(Math.max(1, ...values, 1));
-    return { values, labels, maxScale };
+    // Vertical axis fixed W scale 0,40,80,120,160 W.
+    const maxScale = SOLAR_LOAD_W_MAX;
+    return { values, labels, maxScale, ticks: [...SOLAR_LOAD_W_TICKS] };
   }, [solarData.solar]);
 
   const loadMetrics = useMemo(() => {
@@ -497,8 +502,9 @@ export default function AnalyticsScreen() {
     const pts = loadData.load;
     const values = pts.map((p) => p.value || 0);
     const labels = pts.map((p) => p.label);
-    const maxScale = niceCeil(Math.max(1, ...values, 1));
-    return { values, labels, maxScale };
+    // Vertical axis fixed W scale 0,40,80,120,160 W.
+    const maxScale = SOLAR_LOAD_W_MAX;
+    return { values, labels, maxScale, ticks: [...SOLAR_LOAD_W_TICKS] };
   }, [loadData.load]);
 
   const activityMetrics = useMemo(() => {
@@ -572,6 +578,7 @@ export default function AnalyticsScreen() {
               values={solarChart.values}
               labels={solarChart.labels}
               maxScale={solarChart.maxScale}
+              ticks={solarChart.ticks}
               strokeColor={SOLAR}
               fillColor={SOLAR_FILL}
               legendLabel={`Solar PV Output (${views.solar.frequency} • W)`}
@@ -590,6 +597,7 @@ export default function AnalyticsScreen() {
               values={loadChart.values}
               labels={loadChart.labels}
               maxScale={loadChart.maxScale}
+              ticks={loadChart.ticks}
               strokeColor={LOAD}
               fillColor={LOAD_FILL}
               legendLabel={`Load Demand (${views.load.frequency} • W)`}
