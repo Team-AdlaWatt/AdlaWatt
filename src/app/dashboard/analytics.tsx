@@ -94,6 +94,32 @@ function createFrequencyRange(frequency: ChartFrequency, anchor: Date): Analytic
   return { start, end };
 }
 
+// Min->max `recorded_at` actually present in `monitoring_history`
+// (valid timestamps only); empty -> now..now. Not Jan-1->now.
+function rangeFromAvailable(
+  rows: MonitoringHistoryRow[],
+): AnalyticsRange {
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+
+  for (const row of rows) {
+    const t = new Date(row.recorded_at).getTime();
+    if (!Number.isFinite(t)) continue;
+    if (t < min) min = t;
+    if (t > max) max = t;
+  }
+
+  if (min === Number.POSITIVE_INFINITY) {
+    const now = new Date();
+    return { start: now, end: now };
+  }
+
+  return {
+    start: startOfDay(new Date(min)),
+    end: new Date(max),
+  };
+}
+
 function createAnalyticsViews(anchor = new Date()): AnalyticsViews {
   const make = (frequency: ChartFrequency): AnalyticsView => ({
     frequency,
@@ -157,23 +183,34 @@ export default function AnalyticsScreen() {
   const analyticsRequestRef = useRef(0);
   const [views, setViews] = useState<AnalyticsViews>(createAnalyticsViews());
 
+  // Analytics-card axis span: min->max `recorded_at` actually
+  // loaded from `monitoring_history`, NOT a synthetic fixed
+  // window and NOT Jan-1->now. (Bounded by `reportRange` /
+  // ANALYTICS_MAX_ROWS at `loadAnalyticsData`.) Per-card
+  // `view.range` is preserved; gapless consecutive min->max is
+  // built in `groupMonitoringHistoryForAnalytics`.
+  const availableRange = useMemo(
+    () => rangeFromAvailable(monitoringHistory),
+    [monitoringHistory],
+  );
+
   const solarData = useMemo(() => {
     const view = views.solar;
-    const rows = filterMonitoringHistoryByRange(monitoringHistory, view.range);
-    return buildAnalyticsCardData(rows, view.frequency, view.range);
-  }, [monitoringHistory, views.solar]);
+    const rows = filterMonitoringHistoryByRange(monitoringHistory, availableRange);
+    return buildAnalyticsCardData(rows, view.frequency, availableRange);
+  }, [monitoringHistory, views.solar, availableRange]);
 
   const loadData = useMemo(() => {
     const view = views.load;
-    const rows = filterMonitoringHistoryByRange(monitoringHistory, view.range);
-    return buildAnalyticsCardData(rows, view.frequency, view.range);
-  }, [monitoringHistory, views.load]);
+    const rows = filterMonitoringHistoryByRange(monitoringHistory, availableRange);
+    return buildAnalyticsCardData(rows, view.frequency, availableRange);
+  }, [monitoringHistory, views.load, availableRange]);
 
   const activityData = useMemo(() => {
     const view = views.activity;
-    const rows = filterMonitoringHistoryByRange(monitoringHistory, view.range);
-    return buildAnalyticsCardData(rows, view.frequency, view.range);
-  }, [monitoringHistory, views.activity]);
+    const rows = filterMonitoringHistoryByRange(monitoringHistory, availableRange);
+    return buildAnalyticsCardData(rows, view.frequency, availableRange);
+  }, [monitoringHistory, views.activity, availableRange]);
 
   const loadAnalytics = useCallback(async () => {
     const requestId = ++analyticsRequestRef.current;

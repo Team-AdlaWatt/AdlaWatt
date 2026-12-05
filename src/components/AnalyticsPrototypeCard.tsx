@@ -79,5 +79,12 @@ const getStyles = (colors: AppColors) =>
     headerText: { flex: 1, minWidth: 0 },
     titleRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
     headerTitle: { color: colors.dashboard.cardBorder, fontSize: Type.caption, fontWeight: "800", flexShrink: 1 },
-    body: { padding: Card.padding, gap: 10 },
+    body: {
+      padding: Card.padding,
+      gap: 10,
+      // Divider line under header, same as AnalyticsCard.reportBody
+      // ("Generate Overall Report"): borderTopWidth 1 + gridBorder.
+      borderTopWidth: 1,
+      borderTopColor: colors.dashboard.gridBorder,
+    },
   });
