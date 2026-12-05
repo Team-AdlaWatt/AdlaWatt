@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import Svg, {
   Circle,
   Line,
@@ -29,8 +29,10 @@ const PAD_L = 38;
 const PAD_R = 12;
 const PAD_T = 12;
 const PAD_B = 26;
-const PLOT_W = SVG_W - PAD_L - PAD_R;
+const MIN_PLOT_W = SVG_W - PAD_L - PAD_R;
 const PLOT_H = SVG_H - PAD_T - PAD_B;
+// Min horizontal space per data point so gapless labels don't overlap.
+const MIN_POINT_SPACING = 44;
 
 const GRID = "#E5E7EB";
 const AXIS = "#CBD5E1";
@@ -67,8 +69,10 @@ export default function ScaledAreaChart({
       [safeMax, safeMax * 0.75, safeMax * 0.5, safeMax * 0.25, 0].map((n) => trimNum(n));
 
     const count = safe.length;
+    const plotW = Math.max(MIN_PLOT_W, (count - 1) * MIN_POINT_SPACING);
+    const chartW = plotW + PAD_L + PAD_R;
     const coords = safe.map((v, i) => {
-      const x = count === 1 ? PAD_L + PLOT_W / 2 : PAD_L + (i / (count - 1)) * PLOT_W;
+      const x = count === 1 ? PAD_L + plotW / 2 : PAD_L + (i / (count - 1)) * plotW;
       const clamped = Math.min(safeMax, v);
       const y = PAD_T + PLOT_H - (clamped / safeMax) * PLOT_H;
       return { x, y };
@@ -76,7 +80,7 @@ export default function ScaledAreaChart({
 
     const linePts = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
     const baseY = PAD_T + PLOT_H;
-    const lastX = coords.length ? coords[coords.length - 1].x.toFixed(1) : (PAD_L + PLOT_W).toFixed(1);
+    const lastX = coords.length ? coords[coords.length - 1].x.toFixed(1) : (PAD_L + plotW).toFixed(1);
     const areaPts = `${PAD_L},${baseY} ${linePts} ${lastX},${baseY}`;
 
     const gridLines = computedTicks.map((tLabel, idx) => {
@@ -86,24 +90,31 @@ export default function ScaledAreaChart({
 
     const xCount = labels.length;
     const xLabels = labels.map((lbl, i) => ({
-      x: xCount === 1 ? PAD_L + PLOT_W / 2 : PAD_L + (i / (xCount - 1)) * PLOT_W,
+      x: xCount === 1 ? PAD_L + plotW / 2 : PAD_L + (i / (xCount - 1)) * plotW,
       label: lbl,
       key: `x-${i}`,
     }));
 
-    return { coords, linePts, areaPts, gridLines, xLabels, baseY };
+    return { coords, linePts, areaPts, gridLines, xLabels, baseY, chartW };
   }, [values, labels, ticks, maxScale]);
 
   return (
     <View style={styles.wrap}>
-      <Svg width="100%" height={SVG_H} viewBox={`0 0 ${SVG_W} ${SVG_H}`}>
+      <ScrollView
+        horizontal
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: 2 }}
+      >
+      <Svg width={model.chartW} height={SVG_H} viewBox={`0 0 ${model.chartW} ${SVG_H}`}>
         {/* dashed grid + y ticks */}
         {model.gridLines.map((g) => (
           <React.Fragment key={g.key}>
             <Line
               x1={PAD_L}
               y1={g.y}
-              x2={SVG_W - PAD_R}
+              x2={model.chartW - PAD_R}
               y2={g.y}
               stroke={GRID}
               strokeWidth={1}
@@ -124,7 +135,7 @@ export default function ScaledAreaChart({
 
         {/* axes */}
         <Line x1={PAD_L} y1={PAD_T} x2={PAD_L} y2={PAD_T + PLOT_H} stroke={AXIS} strokeWidth={1} />
-        <Line x1={PAD_L} y1={PAD_T + PLOT_H} x2={SVG_W - PAD_R} y2={PAD_T + PLOT_H} stroke={AXIS} strokeWidth={1} />
+        <Line x1={PAD_L} y1={PAD_T + PLOT_H} x2={model.chartW - PAD_R} y2={PAD_T + PLOT_H} stroke={AXIS} strokeWidth={1} />
 
         {/* area + line + dots */}
         <Polygon points={model.areaPts} fill={fillColor} />
@@ -146,6 +157,7 @@ export default function ScaledAreaChart({
           </SvgText>
         ))}
       </Svg>
+      </ScrollView>
 
       {/* legend */}
       <View style={styles.legend}>
@@ -165,6 +177,7 @@ function trimNum(n: number): string {
 }
 
 const styles = StyleSheet.create({
+  scroll: { width: "100%" },
   wrap: {
     backgroundColor: "#FFFFFF",
     borderRadius: 12,

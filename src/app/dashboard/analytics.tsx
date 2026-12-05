@@ -212,13 +212,22 @@ export default function AnalyticsScreen() {
     return buildAnalyticsCardData(rows, view.frequency, availableRange);
   }, [monitoringHistory, views.activity, availableRange]);
 
+  // 3 analytics-card data is loaded ONCE from `monitoring_history`
+  // for the CURRENT USER, INDEPENDENT of the Generate Overall
+  // Report `reportRange`/`reportFrequency`. The Generate Report
+  // card must NOT affect the 3 graphs. `reportRange` is only
+  // applied at `generateReport` time (CSV/PDF). Full available
+  // span; `ANALYTICS_MAX_ROWS` cap + paginated + timed fetch.
   const loadAnalytics = useCallback(async () => {
     const requestId = ++analyticsRequestRef.current;
-    const { monitoringHistory: monitoringRows } = await loadAnalyticsData(reportRange);
+    const { monitoringHistory: monitoringRows } = await loadAnalyticsData({
+      start: new Date(0),
+      end: new Date(),
+    });
     if (requestId === analyticsRequestRef.current) {
       setMonitoringHistory(monitoringRows);
     }
-  }, [reportRange.start.getTime(), reportRange.end.getTime()]);
+  }, []);
 
   useEffect(() => {
     void loadAnalytics();
