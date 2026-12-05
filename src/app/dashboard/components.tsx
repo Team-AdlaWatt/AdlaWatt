@@ -121,9 +121,21 @@ const normalizeComponentName = (
     case "esp32-s3":
       return "ESP32-S3";
     case "ina228 solar":
+    case "ina228 solar side":
+    case "ina228 (solar)":
+    case "ina228 solar (input)":
+    case "ina228 (input)":
       return "INA228 Solar";
     case "ina228 load":
+    case "ina228 load side":
+    case "ina228 (load)":
+    case "ina228 (output)":
+    case "ina228 load (output)":
       return "INA228 Load";
+    // bare 'INA228' (single-name hardware): treat as solar side;
+    // the individual solar/load rows above win when present.
+    case "ina228":
+      return "INA228 Solar";
     // Legacy rollout aliases (pre-migration rows / old firmware).
     case "voltage sensor":
     case "ina219":
