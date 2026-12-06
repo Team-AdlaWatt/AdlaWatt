@@ -412,7 +412,18 @@ export default function ElectronicsScreen() {
   // OVERLOAD DETECTED
   // ==========================================================
   const safeMaxW = flowMetrics.safeMaxW;
-  const overloadActive = flowMetrics.online && !flowMetrics.cutoff && safeMaxW >= 0 && totalLoadW > safeMaxW;
+  // Overload panel ONLY when the DEVICE is online (battery
+  // status available); never on offline device, even if the
+  // app itself is connected to the internet. `flowMetrics.online`
+  // == `isOnline` == `deviceOnline && !stale` == monitoring
+  // device_status==='Online' + fresh reading + soc != null.
+  // Same gate as the detected plugged-electronics panel.
+  const overloadActive =
+    isOnline &&
+    flowMetrics.online &&
+    !flowMetrics.cutoff &&
+    safeMaxW >= 0 &&
+    totalLoadW > safeMaxW;
   const overW = Math.max(1, Math.round(totalLoadW - safeMaxW));
   const overloadKey = overloadActive ? `o:${Math.round(totalLoadW)}:${Math.round(safeMaxW)}` : null;
   const overloadVisible = overloadActive && overloadClearedKey !== overloadKey;
