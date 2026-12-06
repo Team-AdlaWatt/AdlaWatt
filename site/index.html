@@ -87,7 +87,7 @@
         "name": "AdlaWatt",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Android",
-        "downloadUrl": "https://drive.google.com/file/d/1OU-o7K0NxLU5B2fuiVyrTMxbY3-TYjZO/view?usp=sharing",
+        "downloadUrl": "https://drive.google.com/file/d/1_U6wsfmGzkR7SAsvuEIvkj5s4hmyQvyV/view?usp=drive_link",
         "description": "A mobile app and ESP32 IoT system for real-time monitoring and appliance recommendations in an off-grid solar backup power system.",
         "url": "https://team-adlawatt.github.io/AdlaWatt/",
         "codeRepository": "https://github.com/Team-AdlaWatt/AdlaWatt",
@@ -309,7 +309,7 @@
           <img src="./assets/system-diagram.svg" alt="AdlaWatt system architecture: solar power flows through a charge controller and battery to an inverter and AC outlet, while an ESP32 sends sensor data through Supabase to the AdlaWatt mobile app." width="1200" height="520" loading="lazy">
         </div>
 
-        <p class="status-line"><span class="status-dot" aria-hidden="true"></span><strong>Current status:</strong> the mobile app is integrated with Supabase; the ESP32 hardware feed is being wired up end to end.</p>
+        <p class="status-line"><span class="status-dot" aria-hidden="true"></span><strong>Current status:</strong> the mobile app is integrated with Supabase and an ESP32-S3 hardware feed; exact-watt appliance recommendation, mandatory plug-in registration, online-gated notifications, CSV/PDF reports, a read-only admin dashboard, and an updated User Manual are shipping.</p>
       </div>
     </section>
 
@@ -362,7 +362,7 @@
             </span>
             <p class="mono feature-label">04 · Alerts</p>
             <h3>Notifications</h3>
-            <p>Push notifications for critical battery, temperature, solar, load, and device-status alerts.</p>
+            <p>Critical battery, temperature, solar, load, and device-status alerts. Hardware and stale alerts run only while the unit is Online; a Device Offline event and alert-only email cover the rest, with offline reminders.</p>
           </article>
 
           <article class="feature">
@@ -371,7 +371,7 @@
             </span>
             <p class="mono feature-label">05 · Reports</p>
             <h3>Historical data and reports</h3>
-            <p>Historical charts and reports for selected date ranges and frequencies.</p>
+            <p>Scrollable historical charts with rolling Daily / Weekly / Monthly / Yearly ranges, a pinned axis, and CSV/PDF export via share sheet or download.</p>
           </article>
 
           <article class="feature">
@@ -391,11 +391,11 @@
         <div class="guidance-copy">
           <p class="eyebrow eyebrow-light">Appliance guidance</p>
           <h2 id="guidance-title">Know what your battery can carry.</h2>
-          <p class="guidance-lede">Pick the appliances you plan to use. AdlaWatt compares three inputs and gives a clear recommendation before the load is connected.</p>
+          <p class="guidance-lede">Pick the appliances you plan to use. AdlaWatt compares your remaining energy, current battery voltage, and each appliance's exact wattage and gives a clear recommendation before the load is connected. New loads above 8 W require quick registration.</p>
           <ul class="input-list">
             <li><span class="mono">01</span>Remaining energy in watt-hours</li>
             <li><span class="mono">02</span>Current battery voltage</li>
-            <li><span class="mono">03</span>Appliance power draw in watts</li>
+            <li><span class="mono">03</span>Appliance exact power draw in watts (1–600 W)</li>
           </ul>
         </div>
         <div class="decision-card">
@@ -442,12 +442,13 @@
             <h3 class="hardware-heading">Sensing and control</h3>
             <dl class="hardware-list">
               <div><dt>ESP32-S3</dt><dd>Controller and Wi-Fi communication</dd></div>
-              <div><dt>INA228</dt><dd>Solar and load voltage/current</dd></div>
-              <div><dt>INA219</dt><dd>Battery voltage and current</dd></div>
+              <div><dt>INA228 Solar</dt><dd>Solar voltage / current</dd></div>
+              <div><dt>INA228 Load</dt><dd>Load voltage / current</dd></div>
               <div><dt>DS18B20</dt><dd>Solar panel temperature</dd></div>
-              <div><dt>DHT22</dt><dd>Interior temperature and humidity</dd></div>
-              <div><dt>Relay + 2× 5V fan</dt><dd>Load and cooling control</dd></div>
-              <div><dt>SPI TFT display</dt><dd>Local real-time information</dd></div>
+              <div><dt>DHT11</dt><dd>Interior temperature</dd></div>
+              <div><dt>Relay Module 5V 1 Channel</dt><dd>Load control</dd></div>
+              <div><dt>5V DC Fan</dt><dd>Cooling</dd></div>
+              <div><dt>SPI TFT Display</dt><dd>Local real-time information</dd></div>
             </dl>
           </div>
         </div>
@@ -460,6 +461,23 @@
       </div>
     </section>
 
+    <section id="team" class="section section-tint" aria-labelledby="team-title">
+      <div class="wrap">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">The team</p>
+            <h2 id="team-title">Developers.</h2>
+          </div>
+          <p class="section-aside">AdlaWatt Research and Development Team, Northern Bukidnon State College, Bukidnon, Philippines. Academic capstone project.</p>
+        </div>
+        <ul class="input-list">
+          <li><span class="mono">01</span><strong>Francis Adrian Idul</strong> — Programmer</li>
+          <li><span class="mono">02</span><strong>Rhics T. Geonzon</strong> — Documenter</li>
+          <li><span class="mono">03</span><strong>Troy M. Rojo</strong> — Data Analyst</li>
+        </ul>
+      </div>
+    </section>
+
     <section id="get-app" class="section app-download" aria-labelledby="get-app-title">
       <div class="wrap app-download-grid">
         <div class="app-download-copy">
@@ -467,7 +485,7 @@
           <h2 id="get-app-title">Put AdlaWatt on your Android phone.</h2>
           <p class="section-lede">Using AdlaWatt requires an AdlaWatt account. Scan the QR code or open the download page, then sign in or create an account.</p>
           <div class="app-download-actions">
-            <a class="button" href="https://drive.google.com/file/d/1OU-o7K0NxLU5B2fuiVyrTMxbY3-TYjZO/view?usp=sharing">
+            <a class="button" href="https://drive.google.com/file/d/1_U6wsfmGzkR7SAsvuEIvkj5s4hmyQvyV/view?usp=drive_link">
               Open the download page
               <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </a>
@@ -485,8 +503,8 @@
         </div>
         <figure class="app-qr">
           <div class="app-qr-frame">
-            <a class="app-qr-link" href="https://drive.google.com/file/d/1OU-o7K0NxLU5B2fuiVyrTMxbY3-TYjZO/view?usp=sharing">
-              <img src="./assets/adlawatt-app-qr.png" alt="QR code for the AdlaWatt Android app download page" width="1148" height="1148" loading="lazy">
+            <a class="app-qr-link" href="https://drive.google.com/file/d/1_U6wsfmGzkR7SAsvuEIvkj5s4hmyQvyV/view?usp=drive_link">
+              <img src="./assets/adlawatt-app-qr.png" alt="QR code for the AdlaWatt Android app download page" width="1125" height="1125" loading="lazy">
             </a>
           </div>
           <figcaption class="mono">Scan to install · Android</figcaption>
@@ -597,7 +615,7 @@
       </div>
     </div>
     <div class="wrap footer-bottom">
-      <p>© 2025 AdlaWatt Research and Development Team</p>
+      <p>© 2026 AdlaWatt Research and Development Team</p>
       <p>Academic capstone project · No commercial license</p>
     </div>
   </footer>

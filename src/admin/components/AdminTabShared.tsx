@@ -78,35 +78,6 @@ export function AdminTabError({
   );
 }
 
-interface AdminTabHeaderProps {
-  title: string;
-  subtitle: string;
-}
-
-export function AdminTabHeader({
-  title,
-  subtitle,
-}: AdminTabHeaderProps) {
-  const colors = useAppColors();
-
-  const styles = useMemo(
-    () => getStyles(colors),
-    [colors],
-  );
-
-  return (
-    <View style={styles.headerCard}>
-      <AppText variant="title" style={styles.headerTitle}>
-        {title}
-      </AppText>
-
-      <AppText variant="caption" style={styles.headerSub}>
-        {subtitle}
-      </AppText>
-    </View>
-  );
-}
-
 interface AdminFreshnessProps {
   lastUpdated: string | null;
   stale: boolean;
@@ -173,25 +144,6 @@ const getStyles = (colors: AppColors) =>
 
     pressed: {
       opacity: 0.7,
-    },
-
-    headerCard: {
-      width: "100%",
-      backgroundColor: colors.glass.white,
-      borderWidth: 3,
-      borderColor: colors.cardBorder,
-      borderRadius: 15,
-      padding: 18,
-      gap: 6,
-    },
-
-    headerTitle: {
-      color: colors.text,
-      fontWeight: "700",
-    },
-
-    headerSub: {
-      color: colors.textSecondary,
     },
 
     freshnessRow: {

@@ -408,7 +408,7 @@ static void uiDrawDashboardStatic() {
 
   uiLabel("BATTERY",    CX_M, MAIN_Y + 4,   UI_DIM, UI_PANEL);
 
-  uiLabel("INVERTER",   CX_R, MAIN_Y + 4,   UI_DIM, UI_PANEL);
+  uiLabel("LOAD",       CX_R, MAIN_Y + 4,   UI_DIM, UI_PANEL);
 
   // Bottom row boxes
   uiPanel(B1_X, BOT_Y, B_W, BOT_H);
@@ -508,32 +508,29 @@ static void uiUpdateDashboard() {
   }
 
   // ---------------- SOLAR ----------------
-  // power, activity, % of rated power, output voltage/current, energy
-  if (d.solarValid) snprintf(buf, sizeof(buf), "%.0f", d.solarW);
-  else              strcpy(buf, "--");
+  // power, % of rated power, battery voltage, total energy obtained
+  if (d.battValid) snprintf(buf, sizeof(buf), "%.0f", d.solarW);
+  else             strcpy(buf, "--");
   if (uiChanged(F_SOLP, buf)) {
     uiValue(12, MAIN_Y + 24, 132, 42, CX_L, MAIN_Y + 24,
-            buf, d.solarValid ? "W" : "", false, f18b, f12b, UI_WHITE, UI_PANEL);
+            buf, d.battValid ? "W" : "", false, f18b, f12b, UI_WHITE, UI_PANEL);
   }
 
-  int solPct = d.solarValid ? constrain(d.solarPct, 0, 100) : 0;
+  int solPct = d.battValid ? constrain(d.solarPct, 0, 100) : 0;
   snprintf(key, sizeof(key), "%d", solPct);
   if (uiChanged(F_SOLBAR, key)) {
     uiPctBar(16, MAIN_Y + 70, 124, 12, solPct, UI_YELLOW);
   }
 
-  if (d.solarValid) snprintf(buf, sizeof(buf), "%s %d%%",
-                             d.solarActive ? "ACTIVE" : "IDLE", solPct);
-  else              strcpy(buf, "--");
+  if (d.battValid) snprintf(buf, sizeof(buf), "%d%% of rated", solPct);
+  else             strcpy(buf, "-- % of rated");
   if (uiChanged(F_SOLPCT, buf)) {
     tft.fillRect(12, MAIN_Y + 86, 132, 20, UI_PANEL);
-    uiLabel(buf, CX_L, MAIN_Y + 86,
-            d.solarActive ? UI_GREEN : UI_DIM, UI_PANEL);
+    uiLabel(buf, CX_L, MAIN_Y + 86, UI_WHITE, UI_PANEL);
   }
 
-  if (d.solarValid) snprintf(buf, sizeof(buf), "%.1f V  %.1f A",
-                             d.solarV, d.solarA);
-  else              strcpy(buf, "-- V  -- A");
+  if (d.battValid) snprintf(buf, sizeof(buf), "%.1f V", d.solarV);
+  else             strcpy(buf, "-- V");
   if (uiChanged(F_SOLV, buf)) {
     tft.fillRect(12, MAIN_Y + 106, 132, 20, UI_PANEL);
     uiLabel(buf, CX_L, MAIN_Y + 106, UI_DIM, UI_PANEL);
@@ -601,16 +598,16 @@ static void uiUpdateDashboard() {
     uiLabel(buf, CX_M, MAIN_Y + 128, UI_WHITE, UI_PANEL);
   }
 
-  // ---------------- INVERTER ----------------
-  // power, activity, % of rated power, DC voltage/current, energy
-  if (d.inverterValid) snprintf(buf, sizeof(buf), "%.0f", d.loadW);
-  else                 strcpy(buf, "--");
+  // ---------------- LOAD ----------------
+  // power, % of rated power, total energy consumed
+  if (d.battValid) snprintf(buf, sizeof(buf), "%.0f", d.loadW);
+  else             strcpy(buf, "--");
   if (uiChanged(F_LOAD, buf)) {
     uiValue(336, MAIN_Y + 24, 132, 42, CX_R, MAIN_Y + 24,
-            buf, d.inverterValid ? "W" : "", false, f18b, f12b, UI_CYAN, UI_PANEL);
+            buf, d.battValid ? "W" : "", false, f18b, f12b, UI_CYAN, UI_PANEL);
   }
 
-  int loadPct = d.inverterValid ? constrain(d.loadPct, 0, 100) : 0;
+  int loadPct = d.battValid ? constrain(d.loadPct, 0, 100) : 0;
   uint16_t loadCol = (loadPct < 50) ? UI_CYAN : (loadPct < 80 ? UI_YELLOW : UI_RED);
 
   snprintf(key, sizeof(key), "%d|%d", loadPct, (int)loadCol);
@@ -618,27 +615,17 @@ static void uiUpdateDashboard() {
     uiPctBar(346, MAIN_Y + 70, 112, 12, loadPct, loadCol);
   }
 
-  if (d.inverterValid) snprintf(buf, sizeof(buf), "%s %d%%",
-                                d.inverterActive ? "ACTIVE" : "IDLE", loadPct);
-  else                 strcpy(buf, "--");
+  if (d.battValid) snprintf(buf, sizeof(buf), "%d%% of rated", loadPct);
+  else             strcpy(buf, "-- % of rated");
   if (uiChanged(F_LTXT, buf)) {
     tft.fillRect(336, MAIN_Y + 86, 132, 20, UI_PANEL);
-    uiLabel(buf, CX_R, MAIN_Y + 86,
-            d.inverterActive ? UI_GREEN : UI_DIM, UI_PANEL);
-  }
-
-  if (d.inverterValid) snprintf(buf, sizeof(buf), "%.1f V  %.1f A",
-                                d.inverterV, d.inverterA);
-  else                 strcpy(buf, "-- V  -- A");
-  if (uiChanged(F_LCUR, buf)) {
-    tft.fillRect(336, MAIN_Y + 106, 132, 20, UI_PANEL);
-    uiLabel(buf, CX_R, MAIN_Y + 106, UI_DIM, UI_PANEL);
+    uiLabel(buf, CX_R, MAIN_Y + 86, UI_WHITE, UI_PANEL);
   }
 
   uiFormatEnergy(buf, sizeof(buf), "Used ", d.loadWhTotal);
   if (uiChanged(F_LWH, buf)) {
-    tft.fillRect(336, MAIN_Y + 126, 132, 20, UI_PANEL);
-    uiLabel(buf, CX_R, MAIN_Y + 126, UI_CYAN, UI_PANEL);
+    tft.fillRect(336, MAIN_Y + 110, 132, 20, UI_PANEL);
+    uiLabel(buf, CX_R, MAIN_Y + 110, UI_CYAN, UI_PANEL);
   }
 
   // ---------------- BOTTOM ROW ----------------

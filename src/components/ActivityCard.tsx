@@ -14,7 +14,6 @@ import {
 } from "react-native";
 
 import ActivityLogCard, {
-  ACTIVITY_LOG_GAP,
   ActivityLogItem,
   ActivityLogType,
 } from "@/components/ActivityLogCard";
@@ -155,6 +154,7 @@ export default function ActivityCard() {
           <ActivityLogCard
             key={activity.id}
             item={activity}
+            compact
           />
         ))}
       </View>
@@ -168,34 +168,37 @@ const getStyles = (colors: AppColors) =>
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 6,
   },
 
   title: {
     color: colors.text,
     fontWeight: "700",
-    marginBottom: 10,
+    flex: 1,
+    minWidth: 0,
   },
 
   viewAllButton: {
     minHeight: Touch.target,
-    alignItems: "center",
+    alignItems: "flex-end",
     justifyContent: "center",
-    marginTop: -14,
-    marginRight: 2,
+    flexShrink: 0,
   },
 
   viewAll: {
     color: colors.onPrimary,
     fontWeight: "700",
     backgroundColor: colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 15,
-    fontSize: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    fontSize: 11,
+    overflow: "hidden",
   },
 
   list: {
     width: "100%",
-    gap: ACTIVITY_LOG_GAP,
+    gap: 10,
   },
 });

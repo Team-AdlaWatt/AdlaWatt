@@ -71,7 +71,7 @@ export default function ElectronicsStatusBox({
         { borderColor: statusColor },
       ]}
     >
-      {/* Appliance Image */}
+      {/* Electronics Image */}
       <View
         style={[
           electronicsCardStyles.imageContainer,
@@ -88,7 +88,7 @@ export default function ElectronicsStatusBox({
         />
       </View>
 
-      {/* Appliance Name */}
+      {/* Electronics Name */}
       <AppText
         variant="caption"
         style={electronicsCardStyles.name}

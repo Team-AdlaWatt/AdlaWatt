@@ -112,8 +112,10 @@ function getActivityLabel(
 
 export default function ActivityLogCard({
   item,
+  compact = false,
 }: {
   item?: ActivityLogItem | null;
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const colors = useAppColors();
@@ -167,6 +169,7 @@ export default function ActivityLogCard({
       <View
         style={[
           styles.activityCard,
+          compact && styles.activityCardCompact,
           { borderColor: color },
         ]}
       >
@@ -176,7 +179,7 @@ export default function ActivityLogCard({
             name={getActivityIcon(
               safeItem.type,
             )}
-            size={24}
+            size={compact ? 22 : 24}
             color={color}
             accessibilityRole="text"
             accessibilityLabel={t("activityCard.typeA11y", {
@@ -189,7 +192,10 @@ export default function ActivityLogCard({
           <View style={styles.content}>
             <AppText
               variant="body"
-              style={styles.title}
+              style={[
+                styles.title,
+                compact && styles.titleCompact,
+              ]}
               numberOfLines={2}
             >
               {safeItem.title}
@@ -197,7 +203,10 @@ export default function ActivityLogCard({
 
             <AppText
               variant="caption"
-              style={styles.details}
+              style={[
+                styles.details,
+                compact && styles.detailsCompact,
+              ]}
               numberOfLines={3}
             >
               {safeItem.details}
@@ -208,6 +217,7 @@ export default function ActivityLogCard({
                 <View
                   style={[
                     styles.divider,
+                    compact && styles.dividerCompact,
                     stampWidth
                       ? { width: stampWidth }
                       : null,
@@ -217,7 +227,10 @@ export default function ActivityLogCard({
 
                 <AppText
                   variant="caption"
-                  style={styles.timestamp}
+                  style={[
+                    styles.timestamp,
+                    compact && styles.timestampCompact,
+                  ]}
                   numberOfLines={1}
                   onLayout={(event) => {
                     const measured = Math.round(
@@ -275,6 +288,10 @@ const getStyles = (colors: AppColors) =>
     overflow: "hidden",
   },
 
+  activityCardCompact: {
+    padding: 12,
+  },
+
   wrapper: {
     width: "100%",
     flexDirection: "row",
@@ -284,6 +301,7 @@ const getStyles = (colors: AppColors) =>
 
   content: {
     flex: 1,
+    minWidth: 0,
   },
 
   title: {
@@ -291,10 +309,21 @@ const getStyles = (colors: AppColors) =>
     fontWeight: "700",
   },
 
+  titleCompact: {
+    fontSize: 13,
+    lineHeight: 17,
+  },
+
   details: {
     color: colors.textSecondary,
     marginTop: 3,
     lineHeight: 18,
+  },
+
+  detailsCompact: {
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 16,
   },
 
   divider: {
@@ -304,6 +333,10 @@ const getStyles = (colors: AppColors) =>
     marginVertical: 8,
   },
 
+  dividerCompact: {
+    marginVertical: 6,
+  },
+
   footer: {
     alignItems: "flex-start",
   },
@@ -311,5 +344,9 @@ const getStyles = (colors: AppColors) =>
   timestamp: {
     color: colors.textSecondary,
     fontSize: 12,
+  },
+
+  timestampCompact: {
+    fontSize: 11,
   },
 });

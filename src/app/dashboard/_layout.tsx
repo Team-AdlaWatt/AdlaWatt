@@ -5,7 +5,6 @@ import { useEffect, useRef } from "react";
 
 import { CriticalWarningProvider } from "@/context/CriticalWarningContext";
 import { MonitoringProvider } from "@/context/MonitoringContext";
-import { SettingsProvider } from "@/context/SettingsContext";
 import {
   ThemeProvider,
   useTheme,
@@ -25,13 +24,13 @@ import {
 // ============================================================
 // DASHBOARD LAYOUT (household-only)
 //
-// Single shared typography + theme instances for the whole
-// dashboard, behind an auth + household-role guard. Admin
-// sessions bounce to /admin (see useHouseholdGuard); the
-// mirror useAdminGuard keeps household out of /admin.
-// Save in Menu propagates typography to all dashboard screens;
-// the Dark Mode toggle applies instantly. Auth screens live in
-// their own layout with the saved theme.
+// Single shared theme instance for the whole dashboard, behind
+// an auth + household-role guard. Typography is shared at the
+// app root. Admin sessions bounce to /admin (see
+// useHouseholdGuard); the mirror useAdminGuard keeps household
+// out of /admin. Save in Menu propagates typography app-wide;
+// Dark Mode applies instantly. Auth screens share the saved
+// theme.
 // StatusBar follows the active theme.
 // ============================================================
 
@@ -108,7 +107,7 @@ function ThemedDashboard() {
   }
 
   return (
-    <SettingsProvider>
+    <>
       {/* Native-only: expo-status-bar is a no-op on web. */}
       {Platform.OS !== "web" && (
         <StatusBar
@@ -123,7 +122,7 @@ function ThemedDashboard() {
         </MonitoringProvider>
       </RouteErrorBoundary>
       <VibrationGuidancePanel />
-    </SettingsProvider>
+    </>
   );
 }
 

@@ -11,6 +11,7 @@ import {
 import Copyright from "@/components/ui/Copyright";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import { useScreenPadding } from "@/constants/sizing";
 import AppText from "@/components/ui/AppText";
 import {
@@ -46,21 +47,10 @@ export default function AboutUsScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* About Us Header */}
-        <View style={styles.headerCard}>
-          <AppText
-            variant="heading"
-            style={styles.headerTitle}
-          >
-            {t("dashboard.about.title")}
-          </AppText>
-
-          <AppText
-            variant="caption"
-            style={styles.headerSubtitle}
-          >
-            {t("dashboard.about.subtitle")}
-          </AppText>
-        </View>
+        <ScreenHeaderCard
+          title={t("dashboard.about.title")}
+          subtitle={t("dashboard.about.subtitle")}
+        />
 
         {/* Team AdlaWatt */}
         <View style={styles.teamCard}>
@@ -293,40 +283,6 @@ const getStyles = (colors: AppColors) =>
 
     paddingBottom:
       aboutDimensions.contentBottomPadding,
-  },
-
-  /* -------------------------------------------------------
-     About Us Header
-     ------------------------------------------------------- */
-
-  headerCard: {
-    backgroundColor: colors.glass.white,
-
-    borderWidth:
-      aboutDimensions.headerBorderWidth,
-
-    borderColor: colors.cardBorder,
-
-    borderRadius:
-      aboutDimensions.headerRadius,
-
-    padding: 18,
-
-    marginBottom: 20,
-  },
-
-  headerTitle: {
-    color: colors.text,
-
-    fontWeight: "700",
-  },
-
-  headerSubtitle: {
-    color: colors.textSecondary,
-
-    marginTop: 6,
-
-    lineHeight: 20,
   },
 
   /* -------------------------------------------------------

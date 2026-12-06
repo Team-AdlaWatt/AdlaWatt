@@ -25,6 +25,7 @@ import { useTranslation } from "react-i18next";
 import Copyright from "@/components/ui/Copyright";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import AppText from "@/components/ui/AppText";
 import {
   DropdownModal,
@@ -543,21 +544,10 @@ export default function PreferencesScreen() {
           maybeScrollToVibration
         }
       >
-        <View style={styles.headerCard}>
-          <AppText
-            variant="heading"
-            style={styles.headerTitle}
-          >
-            {t("dashboard.preferences.title")}
-          </AppText>
-
-          <AppText
-            variant="caption"
-            style={styles.headerSubtitle}
-          >
-            {t("dashboard.preferences.subtitle")}
-          </AppText>
-        </View>
+        <ScreenHeaderCard
+          title={t("dashboard.preferences.title")}
+          subtitle={t("dashboard.preferences.subtitle")}
+        />
 
         {/* ================= APPEARANCE ================= */}
 
@@ -997,17 +987,6 @@ const getStyles = (colors: AppColors) =>
       borderRadius: preferenceDimensions.borderRadius,
       padding: 18,
       marginBottom: preferenceDimensions.sectionGap,
-    },
-
-    headerTitle: {
-      color: colors.text,
-      fontWeight: "700",
-    },
-
-    headerSubtitle: {
-      color: colors.textSecondary,
-      marginTop: 6,
-      lineHeight: 20,
     },
 
     card: {

@@ -19,6 +19,11 @@ const ceb = {
     authRequired: "Walay naka-authenticate nga user.",
     accountLoadFailed:
       "Dili ma-load ang impormasyon sa imong account.",
+    routeErrorTitle:
+      "Dili maipakita kini nga screen.",
+    routeErrorBody:
+      "Sulayi pag-usab. Kung magpadayon ang problema, ablihi pag-usab ang app.",
+    routeErrorRetry: "Sulayi Pag-usab",
   },
 
   validation: {
@@ -536,12 +541,13 @@ const ceb = {
       title: "Dashboard",
       subtitle: "I-monitor ang imong AdlaWatt system nga real time.",
       electronicsRecommendation: "Electronics Recommendation",
+      electronicsSubtitle: "Pamahal ug monitora ang mga electronics na naka-plug in.",
       realtimeMonitoring: "Real-Time Monitoring",
       goToElectronicsRecommendation: "Adto sa Electronics Recommendation",
       offlineBanner:
         "Wala kay koneksyon — katapusang readings ang gipakita.",
       deviceOfflineBanner:
-        "Offline ang device — katapusang readings ang gipakita.",
+        "Offline ang Device — Gi-pause",
       lastUpdated:
         "Katapusang na-update {{time}}.",
       deviceLastSeen:
@@ -580,6 +586,34 @@ const ceb = {
     electronics: {
       title: "Mga Electronics",
       subtitle: "Dumalaha ug i-monitor ang gisuportahang mga electronics.",
+      pluggedIn: "Karon naka-plug in",
+      pluggedEmpty:
+        "Wala pay naka-plug in. Pagdugang og electronics aron makita sila dinhi.",
+      pluggedMore: "+{{count}} pa",
+      selectElectronics: "Pilia ang Electronics",
+      emptyTitle: "Walay Electronics",
+      emptySafeTitle: "Walay Luwas nga Electronics",
+      emptyCareTitle:
+        "Walay Electronics nga Gamiton nga Amping",
+      emptyNotAdvisableTitle:
+        "Walay Electronics nga Dili Girekomendar",
+      emptyDescription:
+        "Wala pay napili nga electronics.",
+      emptyFilterDescription:
+        "Walay electronics nga mohaum sa napiling filter.",
+      filterAll: "Tanan",
+      filterSafe: "Luwas",
+      filterCareful: "Amping",
+      filterNotAdvisable: "Dili Girekomendar",
+      statusOk: "Puwede gamiton",
+      statusCare: "Gamita nga amping",
+      statusNotAdvisable: "Dili girekomendar",
+      showAll: "Ipakita tanan nga electronics",
+      showSafe: "Ipakita ang luwas nga electronics",
+      showCareful:
+        "Ipakita ang electronics nga gamiton nga amping",
+      showNotAdvisable:
+        "Ipakita ang electronics nga dili girekomendar",
     },
     components: {
       title: "Mga Komponente",
@@ -770,7 +804,7 @@ const ceb = {
   batteryProtection: {
     warningTitle: "Ubos na ang magamit nga enerhiya",
     warningBody:
-      "{{wh}} Wh na lang ang nahabilin nga magamit nga enerhiya. Likayi ang pag-on ug bag-ong appliances.",
+      "{{wh}} Wh na lang ang nahabilin nga magamit nga enerhiya. Likayi ang pag-on ug bag-ong electronics.",
     criticalTitle:
       "I-unplug ang dili kinahanglan nga electronics",
     criticalBody:
@@ -781,18 +815,47 @@ const ceb = {
       "Ang live draw mga {{watts}} W nga mas taas kaysa sa napiling load. Susiha ang mga naka-plug.",
     review: "Susiha ang electronics",
     criticalInstructions:
-      "I-unplug tanan nga dili kinahanglan nga appliances, unya susiha ang mga naka-connect nga electronics.",
+      "I-unplug tanan nga dili kinahanglan nga electronics, unya susiha ang mga naka-connect nga electronics.",
     recovering:
       "Gisusi ang stable nga load ug magamit nga enerhiya...",
     dismiss: "Sabot na",
     blocked:
-      "Gihunong ang bag-ong selection samtang aktibo ang battery protection. Mahimo ka gihapon mokuha ug appliances.",
+      "Gihunong ang bag-ong selection samtang aktibo ang battery protection. Mahimo ka gihapon mokuha ug electronics.",
     closeA11y:
       "Isara ang pahibalo sa battery protection",
     reviewTitle: "Pagsusi sa electronics",
     reviewBody:
-      "Kini ang mga appliances nga giihap sa karon nga rekomendasyon.",
+      "Kini ang mga electronics nga giihap sa karon nga rekomendasyon.",
     done: "Tapos",
+  },
+
+  systemAdvisory: {
+    review: "Susiha ang electronics",
+    cutoff: {
+      title: "Aktibo ang protektadong cutoff",
+      body:
+        "Gihunong sa battery protection ang bag-ong load. I-unplug ang dili kinahanglan ug i-charge sa dili pa magdugang.",
+    },
+    batteryWarning: {
+      title: "Ubos na ang magamit nga enerhiya",
+      body:
+        "{{wh}} Wh na lang ang nahabilin ibabaw sa protektadong reserve. Likayi ang bag-ong load.",
+    },
+    unlistedLoad: {
+      title: "Adunay bag-ong load nga wala nalista",
+      body:
+        "Ang sukod maoy mga {{watts}} W nga mas taas kaysa sa napiling electronics. Susiha ang naka-connect.",
+    },
+    headroom: {
+      title: "Walay luwas nga headroom",
+      body:
+        "Ang live draw {{watts}} W. Kuhaa ang usa ka load sa dili pa magdugang electronics.",
+    },
+    inverterGuidance: {
+      title: "Inverter alang sa banabana lamang",
+      body:
+        "Ang allowance sa inverter giihap sa banabana. Dili ma-switch sa app ang inverter remotely.",
+    },
   },
 
   electronicsModal: {
@@ -800,7 +863,7 @@ const ceb = {
     done: "Tapos",
     saving: "Gi-save...",
     selectAtLeastOne:
-      "Pili labing menos usa ka appliance sa dili pa magpadayon.",
+      "Pili labing menos usa ka electronics sa dili pa magpadayon.",
     notAdvisableBlocked:
       "Dili kini maayo. Usba ang napili ug susiha pag-usab.",
     detectedHeader:
@@ -858,7 +921,7 @@ const ceb = {
     alternativesTitle: "Mas maayong mga kapilian",
     noAlternatives: "Walay alternatibo karon.",
     estimateNote:
-      "Ang mga tantya naggamit sa catalog wattage, dili aktuwal nga pag-detect sa appliance.",
+      "Ang mga tantya naggamit sa catalog wattage, dili aktuwal nga pag-detect sa electronics.",
   },
 } as const;
 

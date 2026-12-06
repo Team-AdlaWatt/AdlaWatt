@@ -1,5 +1,11 @@
 # AdlaWatt UI Standards — Responsive Native Feel (Phones, Portrait)
 
+> **Canonical:** Dashboard screen at `FontSizeOption.Medium` (`scale = 1`) =
+> app-wide sizing standard. Shared `DashboardMedium`, `Type`, `Spacing`,
+> `Radius`, `Card`, `Touch`, `Bar`, `Control`, `Field`, `OptionRow`, `Sheet`;
+> `AppText`/`useTypography` apply `Medium`. `Small`/`Big` scale relative.
+> `src/constants/dashboardMedium.ts`. Colors/font-family unchanged.
+>
 > Single source for sizing, type, and layout rules. Follows the polished-native
 > baseline (Facebook / Instagram density): 4/8-point grid, 16 screen margins,
 > 48 minimum touch target (exceeds Apple's 44pt). In React Native, Android `dp`
@@ -46,7 +52,7 @@ Few sizes, each with a role. Line heights included so cards never clip.
 | Display / onboarding headline | 28–32 | 36–40 | 700 |
 | Screen title | 24–28 | 32–34 | 700 |
 | Section heading | 20–22 | 28 | 600–700 |
-| Card title | 16–18 | 24 | 600 |
+| Card title | 12 (Dashboard `Medium`) | 16 | 700 (`Inter_700Bold`) |
 | Body text | 14–16 | 20–24 | 400 |
 | Input text | 16 | 24 | 400 |
 | Secondary / caption | 12–13 | 16–18 | 400–500 |

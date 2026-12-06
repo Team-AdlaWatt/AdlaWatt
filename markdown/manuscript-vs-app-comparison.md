@@ -315,7 +315,7 @@ checklist, rather than removed from the app.
 | 9 | Predefined appliance catalog (29 items) plus custom items, photos, archive | `src/constants/electronicsCatalog.ts`, `src/services/electronicsService.ts` |
 | 10 | GPS weather snapping to 467 Bukidnon sample points (10 km radius) | `src/services/weatherConfig.ts` |
 | 11 | OTA updates (Expo Updates) and EAS build pipeline | `app.json`, `eas.json` |
-| 12 | Sentry crash reporting | `src/services/sentry.ts` |
+| 12 | Crash reporting removed | no replacement |
 | 13 | Public website + QR code | `site/` |
 | 14 | Automated test suite (24 Jest files) | `src/**/__tests__/`, `jest.config.js` |
 | 15 | Onboarding flow | `src/app/onboarding/`, `src/constants/onboardingSlides.ts` |

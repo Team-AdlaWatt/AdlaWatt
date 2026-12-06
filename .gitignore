@@ -44,11 +44,9 @@ app-example
 
 # local scratch / tooling artifacts
 package/
-sentry-wizard-*.tgz
 web.err
 web.log
 wizard.log
-src/services/sentry.ts.bak.*
 ota-*.txt
 out.txt
 run-ota.bat

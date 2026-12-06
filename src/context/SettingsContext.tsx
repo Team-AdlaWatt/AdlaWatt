@@ -17,12 +17,13 @@ import {
 // ============================================================
 // SETTINGS CONTEXT (typography v1)
 //
-// Local-only. Single shared instance for the dashboard via
-// app/dashboard/_layout. Auth screens are intentionally
-// excluded and fall back to defaults (no provider mounted).
+// Local-only. Single shared instance at the app root covering
+// dashboard, admin, auth, and onboarding. Dashboard at
+// FontSizeOption.Medium is canonical; Medium scale = 1.
 // Save-to-apply, no preview: Menu commits drafts via
-// setPreferences; other dashboard screens update via the
-// shared instance. PDF export stays on helvetica.
+// setPreferences; screens update via the shared instance.
+// Outside-provider consumers fall back to DEFAULT_TYPOGRAPHY.
+// PDF export stays on helvetica.
 // ============================================================
 
 interface SettingsContextValue {

@@ -17,10 +17,6 @@ const REQUIRED = [
   "EXPO_PUBLIC_SUPABASE_KEY",
 ];
 
-const RECOMMENDED = [
-  "EXPO_PUBLIC_SENTRY_DSN",
-];
-
 function readDotEnv(fileName) {
   const filePath = resolve(
     process.cwd(),
@@ -94,14 +90,7 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-for (const name of RECOMMENDED) {
-  if (!isSet(name)) {
-    console.warn(
-      `[check-env] ${name} is not set; crash reports will be silent.`,
-    );
-  }
-}
-
+// No optional crash-reporting recommendation.
 console.log(
   `[check-env] Required build variables present: ${REQUIRED.join(
     ", ",

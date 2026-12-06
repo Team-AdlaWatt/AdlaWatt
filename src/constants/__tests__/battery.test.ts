@@ -37,7 +37,7 @@ describe("battery reference constants", () => {
     ).toBeCloseTo(BATTERY_CAPACITY_WH, 6);
   });
 
-  test("electronics cap is the 600 W appliance limit", () => {
+  test("electronics cap is the 600 W electronics limit", () => {
     expect(BATTERY_MAX_ELECTRONICS_W).toBe(600);
   });
 

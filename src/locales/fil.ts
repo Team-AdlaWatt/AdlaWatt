@@ -19,6 +19,11 @@ const fil = {
     authRequired: "Walang naka-authenticate na user.",
     accountLoadFailed:
       "Hindi ma-load ang impormasyon ng iyong account.",
+    routeErrorTitle:
+      "Hindi maipakita ang screen na ito.",
+    routeErrorBody:
+      "Subukang muli. Kung magpapatuloy ang problema, muling buksan ang app.",
+    routeErrorRetry: "Subukang Muli",
   },
 
   validation: {
@@ -536,12 +541,13 @@ const fil = {
       title: "Dashboard",
       subtitle: "I-monitor ang iyong AdlaWatt system nang real time.",
       electronicsRecommendation: "Electronics Recommendation",
+      electronicsSubtitle: "Pamahalaga at i-monitor ang mga electronics na naka-plug in.",
       realtimeMonitoring: "Real-Time Monitoring",
       goToElectronicsRecommendation: "Pumunta sa Electronics Recommendation",
       offlineBanner:
         "Wala kang koneksyon — huling readings ang ipinapakita.",
       deviceOfflineBanner:
-        "Offline ang device — huling readings ang ipinapakita.",
+        "Offline ang Device — Naka-pause",
       lastUpdated:
         "Huling na-update {{time}}.",
       deviceLastSeen:
@@ -580,6 +586,34 @@ const fil = {
     electronics: {
       title: "Mga Electronics",
       subtitle: "Pamahalaan at i-monitor ang mga sinusuportahang electronics.",
+      pluggedIn: "Kasalukuyang naka-plug in",
+      pluggedEmpty:
+        "Wala pang naka-plug in. Magdagdag ng electronics para makita sila rito.",
+      pluggedMore: "+{{count}} pa",
+      selectElectronics: "Pumili ng Electronics",
+      emptyTitle: "Walang Electronics",
+      emptySafeTitle: "Walang Ligtas na Electronics",
+      emptyCareTitle:
+        "Walang Electronics na Dapat Gamitin nang Maingat",
+      emptyNotAdvisableTitle:
+        "Walang Electronics na Hindi Inirerekomenda",
+      emptyDescription:
+        "Wala pang napiling electronics.",
+      emptyFilterDescription:
+        "Walang electronics na tumutugma sa napiling filter.",
+      filterAll: "Lahat",
+      filterSafe: "Ligtas",
+      filterCareful: "Maingat",
+      filterNotAdvisable: "Hindi Inirerekomenda",
+      statusOk: "Puwedeng gamitin",
+      statusCare: "Gamitin nang maingat",
+      statusNotAdvisable: "Hindi inirerekomenda",
+      showAll: "Ipakita lahat ng electronics",
+      showSafe: "Ipakita ang ligtas na electronics",
+      showCareful:
+        "Ipakita ang electronics na gamitin nang maingat",
+      showNotAdvisable:
+        "Ipakita ang electronics na hindi inirerekomenda",
     },
     components: {
       title: "Mga Komponente",
@@ -772,7 +806,7 @@ const fil = {
   batteryProtection: {
     warningTitle: "Mababa na ang magagamit na enerhiya",
     warningBody:
-      "{{wh}} Wh na lang ang natitirang magagamit na enerhiya. Iwasang mag-on ng bagong appliances.",
+      "{{wh}} Wh na lang ang natitirang magagamit na enerhiya. Iwasang mag-on ng bagong electronics.",
     criticalTitle:
       "I-unplug ang hindi kinakailangang electronics",
     criticalBody:
@@ -783,18 +817,47 @@ const fil = {
       "Ang live draw ay humigit-kumulang {{watts}} W na mas mataas kaysa sa napiling load. Suriin ang mga naka-plug.",
     review: "Suriin ang electronics",
     criticalInstructions:
-      "I-unplug ang lahat ng hindi mahalagang appliances, pagkatapos ay suriin ang mga naka-connect na electronics.",
+      "I-unplug ang lahat ng hindi mahalagang electronics, pagkatapos ay suriin ang mga naka-connect na electronics.",
     recovering:
       "Sinusuri ang stable na load at magagamit na enerhiya...",
     dismiss: "Gets ko",
     blocked:
-      "Hintay muna ang bagong selection habang aktibo ang battery protection. Pwede mo pa ring tanggalin ang appliances.",
+      "Hintay muna ang bagong selection habang aktibo ang battery protection. Pwede mo pa ring tanggalin ang electronics.",
     closeA11y:
       "Isara ang abiso ng battery protection",
     reviewTitle: "Pagsusuri sa electronics",
     reviewBody:
-      "Ito ang mga appliances na kasama sa kasalukuyang rekomendasyon.",
+      "Ito ang mga electronics na kasama sa kasalukuyang rekomendasyon.",
     done: "Tapos",
+  },
+
+  systemAdvisory: {
+    review: "Suriin ang electronics",
+    cutoff: {
+      title: "Aktibo ang protektadong cutoff",
+      body:
+        "Hinaharangan ng battery protection ang bagong load. I-unplug ang hindi mahalaga at mag-charge bago magdagdag.",
+    },
+    batteryWarning: {
+      title: "Mababa na ang magagamit na enerhiya",
+      body:
+        "{{wh}} Wh na lang ang natitira sa itaas ng protektadong reserve. Iwasan ang bagong load.",
+    },
+    unlistedLoad: {
+      title: "May natukoy na hindi nalistang load",
+      body:
+        "Ang sinusukat na draw ay humigit-kumulang {{watts}} W na mas mataas kaysa sa napiling electronics. Suriin ang mga naka-connect.",
+    },
+    headroom: {
+      title: "Walang ligtas na headroom",
+      body:
+        "Ang live draw ay {{watts}} W. Tanggalin muna ang isang load bago magdagdag ng electronics.",
+    },
+    inverterGuidance: {
+      title: "Inverter para sa tantya lamang",
+      body:
+        "Kasama sa tantya ang allowance ng inverter. Hindi maaaring i-switch ng app ang inverter nang malayo.",
+    },
   },
 
   electronicsModal: {
@@ -802,7 +865,7 @@ const fil = {
     done: "Tapos",
     saving: "Sinisave...",
     selectAtLeastOne:
-      "Pumili ng kahit isang appliance bago magpatuloy.",
+      "Pumili ng kahit isang electronics bago magpatuloy.",
     notAdvisableBlocked:
       "Hindi ito kanais-nais. Baguhin ang napili at suriin muli.",
     detectedHeader:
@@ -861,7 +924,7 @@ const fil = {
     noAlternatives:
       "Walang available na alternatibo sa ngayon.",
     estimateNote:
-      "Gumagamit ng catalog wattage ang mga tantya, hindi live na pag-detect ng appliance.",
+      "Gumagamit ng catalog wattage ang mga tantya, hindi live na pag-detect ng electronics.",
   },
 } as const;
 

@@ -19,6 +19,10 @@ const en = {
     authRequired: "No authenticated user found.",
     accountLoadFailed:
       "Unable to load your account information.",
+    routeErrorTitle: "This screen could not be displayed.",
+    routeErrorBody:
+      "Try again. If the problem continues, reopen the app.",
+    routeErrorRetry: "Try Again",
   },
 
   validation: {
@@ -517,11 +521,12 @@ const en = {
       title: "Dashboard",
       subtitle: "Monitor your AdlaWatt system in real time.",
       electronicsRecommendation: "Electronics Recommendation",
+      electronicsSubtitle: "Manage and monitor your plugged-in electronics.",
       realtimeMonitoring: "Real-Time Monitoring",
       offlineBanner:
         "You're offline — showing last readings.",
       deviceOfflineBanner:
-        "Device is offline — showing last readings.",
+        "Device Offline — Paused",
       lastUpdated:
         "Last updated {{time}}.",
       deviceLastSeen:
@@ -562,6 +567,30 @@ const en = {
     electronics: {
       title: "Electronics",
       subtitle: "Manage and monitor supported electronics.",
+      pluggedIn: "Currently plugged in",
+      pluggedEmpty:
+        "Nothing plugged in yet. Add electronics to see them here.",
+      pluggedMore: "+{{count}} more",
+      selectElectronics: "Select Electronics",
+      emptyTitle: "No Electronics",
+      emptySafeTitle: "No Safe Electronics",
+      emptyCareTitle: "No Electronics to Use With Care",
+      emptyNotAdvisableTitle: "No Not Advisable Electronics",
+      emptyDescription:
+        "No electronics have been selected yet.",
+      emptyFilterDescription:
+        "No electronics match the selected filter.",
+      filterAll: "All",
+      filterSafe: "Safe",
+      filterCareful: "Careful",
+      filterNotAdvisable: "Not Advisable",
+      statusOk: "OK to use",
+      statusCare: "Use with care",
+      statusNotAdvisable: "Not advisable",
+      showAll: "Show all electronics",
+      showSafe: "Show safe electronics",
+      showCareful: "Show electronics to use with care",
+      showNotAdvisable: "Show not advisable electronics",
     },
     components: {
       title: "Components",
@@ -757,7 +786,7 @@ const en = {
   batteryProtection: {
     warningTitle: "Usable energy is low",
     warningBody:
-      "Only {{wh}} Wh of usable energy remains. Avoid switching on new appliances.",
+      "Only {{wh}} Wh of usable energy remains. Avoid switching on new electronics.",
     criticalTitle:
       "Unplug unnecessary electronics",
     criticalBody:
@@ -767,18 +796,47 @@ const en = {
       "Live draw is about {{watts}} W above the selected load. Check what is plugged in.",
     review: "Review electronics",
     criticalInstructions:
-      "Unplug all nonessential appliances, then review the connected electronics.",
+      "Unplug all nonessential electronics, then review the connected electronics.",
     recovering:
       "Verifying stable load and usable energy...",
     dismiss: "Got it",
     blocked:
-      "New selections are paused while battery protection is active. You can still remove appliances.",
+      "New selections are paused while battery protection is active. You can still remove electronics.",
     closeA11y:
       "Dismiss battery protection notice",
     reviewTitle: "Electronics review",
     reviewBody:
-      "These are the appliances counted in the current recommendation.",
+      "These are the electronics counted in the current recommendation.",
     done: "Done",
+  },
+
+  systemAdvisory: {
+    review: "Review electronics",
+    cutoff: {
+      title: "Protected cutoff is active",
+      body:
+        "Battery protection blocks new loads. Unplug nonessential electronics and recharge before adding anything.",
+    },
+    batteryWarning: {
+      title: "Usable energy is low",
+      body:
+        "Only {{wh}} Wh remains above the protected reserve. Keep new loads off.",
+    },
+    unlistedLoad: {
+      title: "Unlisted load detected",
+      body:
+        "Measured draw is about {{watts}} W above selected electronics. Check what is connected.",
+    },
+    headroom: {
+      title: "No safe headroom",
+      body:
+        "Live draw is {{watts}} W. Remove a load before adding another electronics.",
+    },
+    inverterGuidance: {
+      title: "Inverter is estimate-only",
+      body:
+        "Inverter allowance is included in estimates. The app cannot switch inverter power remotely.",
+    },
   },
 
   electronicsModal: {
@@ -786,7 +844,7 @@ const en = {
     done: "Done",
     saving: "Saving...",
     selectAtLeastOne:
-      "Select at least one appliance before continuing.",
+      "Select at least one electronics before continuing.",
     notAdvisableBlocked:
       "This selection is not advisable. Change the selection and check again.",
     detectedHeader:
@@ -842,7 +900,7 @@ const en = {
     noAlternatives:
       "No alternatives available right now.",
     estimateNote:
-      "Estimates use catalog wattage, not live appliance detection.",
+      "Estimates use catalog wattage, not live electronics detection.",
   },
 } as const;
 

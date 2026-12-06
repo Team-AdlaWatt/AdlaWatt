@@ -12,7 +12,7 @@ import {
   useAppColors,
   type AppColors,
 } from "@/hooks/useAppColors";
-import { Bar, Type } from "@/constants/sizing";
+import { Bar, Touch } from "@/constants/sizing";
 import {
   ADMIN_TABS,
   type AdminTab,
@@ -121,7 +121,8 @@ const getStyles = (colors: AppColors) =>
     tab: {
       flex: 1,
       height: "100%",
-      minHeight: 48,
+      minHeight: Touch.target,
+      minWidth: Touch.target,
       alignItems: "center",
       justifyContent: "center",
       gap: 3,
@@ -129,7 +130,9 @@ const getStyles = (colors: AppColors) =>
 
     label: {
       color: colors.bar.muted,
-      fontSize: Type.caption,
+      // 11sp tab-label exception to the 12 minimum
+      // (UI-STANDARDS.md), matching NavBarBottom.
+      fontSize: 11,
       fontWeight: "600",
     },
 

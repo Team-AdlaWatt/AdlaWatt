@@ -23,7 +23,7 @@ import {
 } from "@/services/recommendation";
 import {
   evaluateSelection,
-  type SelectionAppliance,
+  type SelectionElectronics,
 } from "@/services/recommendationSelection";
 import {
   subscribeResilientChannel,
@@ -1731,7 +1731,7 @@ const toSelectionBattery = (
 
 const loadSelectionForRules = async (
   userId: string,
-): Promise<SelectionAppliance[]> => {
+): Promise<SelectionElectronics[]> => {
 
   try {
 
@@ -1743,7 +1743,7 @@ const loadSelectionForRules = async (
     return resolved.map((item) => ({
       id: item.id,
       name: item.name,
-      watts: item.display,
+      watts: `${item.watts}W`,
       area: item.area,
       imageKey:
         item.source === "catalog"
@@ -1757,7 +1757,7 @@ const loadSelectionForRules = async (
     const { data, error } = await supabase
       .from("electronics")
       .select(
-        "app_id, electronics_name, wattage_min, wattage_max, catalog_key",
+        "app_id, electronics_name, watts, catalog_key",
       )
       .eq("user_id", userId)
       .eq("selection", true);
@@ -1775,22 +1775,15 @@ const loadSelectionForRules = async (
     const rows = (data ?? []) as {
       app_id: string | null;
       electronics_name: string | null;
-      wattage_min: number | string | null;
-      wattage_max: number | string | null;
+      watts: number | string | null;
       catalog_key: string | null;
     }[];
 
     return rows
-      .map((row): SelectionAppliance | null => {
-        const min = Number(row.wattage_min);
-        const max = Number(row.wattage_max);
+      .map((row): SelectionElectronics | null => {
+        const watts = Number(row.watts);
 
-        if (
-          !Number.isFinite(min) ||
-          !Number.isFinite(max) ||
-          min <= 0 ||
-          max < min
-        ) {
+        if (!Number.isFinite(watts) || watts <= 0) {
           return null;
         }
 
@@ -1799,12 +1792,12 @@ const loadSelectionForRules = async (
           name: String(
             row.electronics_name ?? "Electronics",
           ),
-          watts: `${min}-${max}W`,
+          watts: `${watts}W`,
           imageKey: row.catalog_key ?? null,
         };
       })
       .filter(
-        (item): item is SelectionAppliance =>
+        (item): item is SelectionElectronics =>
           item !== null,
       );
   }
@@ -3090,6 +3083,18 @@ const checkLastSeenStatus =
       await checkMonitoringRecordMissing(
         userId,
       );
+
+      return;
+    }
+
+    // ----------------------------------------------------------
+    // DEVICE-ONLY GATE: monitoring-stale / last-seen / hardware
+    // notifications fire ONLY while the DEVICE is online
+    // (device_status === 'Online'). Not while the device is
+    // offline, even if the app itself is connected to the
+    // internet. Battery status etc. require an online device.
+    // ----------------------------------------------------------
+    if (!isDeviceOnline(data.device_status)) {
 
       return;
     }

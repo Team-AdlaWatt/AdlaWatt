@@ -17,7 +17,10 @@ import {
   useAppColors,
   type AppColors,
 } from "@/hooks/useAppColors";
-import { Bar } from "@/constants/sizing";
+import {
+  Bar,
+  Touch,
+} from "@/constants/sizing";
 import { Routes } from "@/constants/routes";
 
 // ============================================================
@@ -98,7 +101,7 @@ export default function NavBarBottom() {
             >
               <Ionicons
                 name={tab.icon}
-                size={navBarBottomDimensions.iconSize}
+                size={Bar.bottomNavIcon}
                 color={
                   isActive
                     ? colors.bar.text
@@ -124,11 +127,6 @@ export default function NavBarBottom() {
   );
 }
 
-const navBarBottomDimensions = {
-  height: Bar.bottomNav,
-  iconSize: Bar.bottomNavIcon,
-};
-
 const getStyles = (colors: AppColors) =>
   StyleSheet.create({
     wrapper: {
@@ -142,7 +140,7 @@ const getStyles = (colors: AppColors) =>
     },
 
     container: {
-      height: navBarBottomDimensions.height,
+      height: Bar.bottomNav,
       width: "100%",
       flexDirection: "row",
       alignItems: "center",
@@ -153,6 +151,8 @@ const getStyles = (colors: AppColors) =>
   tab: {
     flex: 1,
     height: "100%",
+    minHeight: Touch.target,
+    minWidth: Touch.target,
     alignItems: "center",
     justifyContent: "center",
     gap: 3,

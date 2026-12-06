@@ -4,62 +4,106 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { StyleSheet } from "react-native";
+import {
+  StyleSheet,
+  type ScrollViewInstance,
+} from "react-native";
 
 import Copyright from "@/components/ui/Copyright";
 import PullRefreshScroll from "@/components/PullRefreshScroll";
+import { DashboardMedium } from "@/constants/dashboardMedium";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { useScrollToTopController } from "@/hooks/useScrollToTopController";
+import { useAppColors } from "@/hooks/useAppColors";
+
 import AdminNavBarTop from "@/admin/components/AdminNavBarTop";
 import AdminScreenContainer from "@/admin/components/AdminScreenContainer";
-import AdminOverviewTab from "@/admin/components/AdminOverviewTab";
-import AdminHistoryTab from "@/admin/components/AdminHistoryTab";
-import {
-  useAppColors,
-  type AppColors,
-} from "@/hooks/useAppColors";
-import { useScreenPadding } from "@/constants/sizing";
-import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import AdminAnalyticsTab from "@/admin/components/AdminAnalyticsTab";
+import AdminUsersTab from "@/admin/components/AdminUsersTab";
+import AdminUserDetailModal from "@/admin/components/AdminUserDetailModal";
 import {
   getAdminFleetHistory,
   getAdminFleetOverview,
+  getAdminUsers,
   type AdminFleetHistoryPoint,
   type AdminFleetOverview,
+  type AdminUser,
 } from "@/services/adminService";
 import type {
   AdminHistoryRange,
   AdminTab,
 } from "@/admin/constants";
 
+// ============================================================
+// ADMIN DASHBOARD SCREEN (2 controlled tabs, read-only)
+//
+// Exactly the user-dashboard layout tokens: horizontal padding
+// 16, section spacing 18, no extra `gap` (cards own margins).
+// Single Analytics tab (ScreenHeaderCard + 4 AnalyticsPrototype-
+// Cards) + Users tab. Pull-to-refresh + retry + poll cover
+// overview, history, AND users. No bell, no dark mode.
+// ============================================================
+
 const POLL_INTERVAL_MS = 20_000;
+
+type HistoryByRange = Partial<
+  Record<AdminHistoryRange, AdminFleetHistoryPoint[]>
+>;
 
 export default function AdminDashboardScreen() {
   const colors = useAppColors();
-  const styles = getStyles(colors);
-  const screenPadding = useScreenPadding();
+
   const [activeTab, setActiveTab] =
-    useState<AdminTab>("overview");
+    useState<AdminTab>("analytics");
+
   const [range, setRange] =
     useState<AdminHistoryRange>(24);
+
   const [overview, setOverview] =
     useState<AdminFleetOverview | null>(null);
-  const [history, setHistory] = useState<
-    AdminFleetHistoryPoint[] | null
-  >(null);
+  const [historyByRange, setHistoryByRange] =
+    useState<HistoryByRange>({});
+
+  const [users, setUsers] =
+    useState<AdminUser[] | null>(null);
+  const [usersLoading, setUsersLoading] =
+    useState(false);
+  const [usersError, setUsersError] =
+    useState<string | null>(null);
+
+  const [selectedUser, setSelectedUser] =
+    useState<AdminUser | null>(null);
+
   const [loading, setLoading] = useState(true);
-  const [overviewError, setOverviewError] = useState<
-    string | null
-  >(null);
-  const [historyError, setHistoryError] = useState<
-    string | null
-  >(null);
+  const [historyLoading, setHistoryLoading] =
+    useState(true);
+  const [overviewError, setOverviewError] =
+    useState<string | null>(null);
+  const [historyError, setHistoryError] =
+    useState<string | null>(null);
   const [stale, setStale] = useState(false);
 
-  const overviewRef = useRef<AdminFleetOverview | null>(
-    null,
-  );
-  const historyRef = useRef<
-    AdminFleetHistoryPoint[] | null
-  >(null);
+  const overviewRef =
+    useRef<AdminFleetOverview | null>(null);
   const inFlightRef = useRef(false);
+
+  // scroll-to-top parity with user ScreenContainer2
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollToTop = useScrollToTopController(scrollRef);
+
+  const history = historyByRange[range] ?? null;
+
+  // latest range/activeTab without re-arming the interval
+  const rangeRef = useRef(range);
+  const tabRef = useRef(activeTab);
+
+  useEffect(() => {
+    rangeRef.current = range;
+  }, [range]);
+
+  useEffect(() => {
+    tabRef.current = activeTab;
+  }, [activeTab]);
 
   const loadOverview = useCallback(async () => {
     const result = await getAdminFleetOverview();
@@ -68,65 +112,94 @@ export default function AdminDashboardScreen() {
       setOverview(result.data);
       overviewRef.current = result.data;
       setOverviewError(null);
-
       return true;
     }
 
     setOverviewError(result.error);
-
-    if (overviewRef.current === null) {
-      setOverview(null);
-    }
-
+    if (overviewRef.current === null) setOverview(null);
     return false;
   }, []);
 
   const loadHistory = useCallback(
-    async (nextRange: AdminHistoryRange) => {
-      const result = await getAdminFleetHistory(nextRange);
+    async (nextRange: AdminHistoryRange, force = false) => {
+      setHistoryLoading(true);
 
-      if (result.data) {
-        setHistory(result.data);
-        historyRef.current = result.data;
-        setHistoryError(null);
+      try {
+        const result = await getAdminFleetHistory(nextRange);
 
-        return true;
+        if (result.data) {
+          setHistoryByRange((prev) => ({
+            ...prev,
+            [nextRange]: result.data as AdminFleetHistoryPoint[],
+          }));
+          setHistoryError(null);
+          return true;
+        }
+
+        setHistoryError(result.error);
+        if (force) {
+          setHistoryByRange((prev) => {
+            const next = { ...prev };
+            delete next[nextRange];
+            return next;
+          });
+        }
+        return false;
+      } finally {
+        setHistoryLoading(false);
       }
-
-      setHistoryError(result.error);
-
-      if (historyRef.current === null) {
-        setHistory(null);
-      }
-
-      return false;
     },
     [],
   );
 
-  const refreshAll = useCallback(async () => {
-    if (inFlightRef.current) {
-      return;
-    }
-
-    inFlightRef.current = true;
-    setLoading(
-      overviewRef.current === null &&
-        historyRef.current === null,
-    );
+  const loadUsers = useCallback(async () => {
+    setUsersLoading(true);
 
     try {
-      const [overviewOk, historyOk] = await Promise.all([
+      const result = await getAdminUsers();
+
+      if (result.data) {
+        setUsers(result.data);
+        setUsersError(null);
+        return true;
+      }
+
+      setUsersError(result.error);
+      setUsers(null);
+      return false;
+    } finally {
+      setUsersLoading(false);
+    }
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    if (inFlightRef.current) return;
+
+    inFlightRef.current = true;
+    const currentRange = rangeRef.current;
+
+    setLoading(overviewRef.current === null);
+
+    try {
+      const tasks: Promise<boolean>[] = [
         loadOverview(),
-        loadHistory(range),
-      ]);
+        loadHistory(currentRange, true),
+      ];
+
+      if (tabRef.current === "users") {
+        tasks.push(loadUsers());
+      }
+
+      const [overviewOk, historyOk] =
+        await Promise.all(tasks);
 
       setStale(!overviewOk || !historyOk);
     } finally {
       inFlightRef.current = false;
       setLoading(false);
+      setHistoryLoading(false);
     }
-  }, [loadOverview, loadHistory, range]);
+  }, [loadOverview, loadHistory, loadUsers]);
 
   const refreshAllRef = useRef(refreshAll);
 
@@ -134,6 +207,7 @@ export default function AdminDashboardScreen() {
     refreshAllRef.current = refreshAll;
   }, [refreshAll]);
 
+  // initial + polling (unchanged pattern from household)
   useEffect(() => {
     void refreshAllRef.current();
 
@@ -147,23 +221,22 @@ export default function AdminDashboardScreen() {
       const hidden =
         browserDocument?.visibilityState === "hidden";
 
-      if (!hidden) {
-        void refreshAllRef.current();
-      }
+      if (!hidden) void refreshAllRef.current();
     }, POLL_INTERVAL_MS);
 
     return () => clearInterval(timer);
   }, []);
 
+  // range change: use cache if present, else fetch just history
   const handleRangeChange = useCallback(
     (nextRange: AdminHistoryRange) => {
       setRange(nextRange);
 
-      void loadHistory(nextRange).then((ok) => {
-        setStale(!ok);
-      });
+      if (!historyByRange[nextRange]) {
+        void loadHistory(nextRange);
+      }
     },
-    [loadHistory],
+    [loadHistory, historyByRange],
   );
 
   const { refreshing, onRefresh } =
@@ -173,64 +246,82 @@ export default function AdminDashboardScreen() {
     void refreshAll();
   };
 
+  const handleTabChange = (tab: AdminTab) => {
+    setActiveTab(tab);
+    scrollToTop.reset();
+    scrollToTop.scrollToTop();
+
+    // users: lazy-load when first opening the Users tab
+    if (tab === "users" && users === null) {
+      void loadUsers();
+    }
+  };
+
   return (
     <AdminScreenContainer
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={handleTabChange}
+      scrollToTop={scrollToTop}
     >
       <AdminNavBarTop />
 
       <PullRefreshScroll
+        scrollRef={scrollRef}
         style={styles.scrollView}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingHorizontal: screenPadding },
-        ]}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        onScroll={scrollToTop.reportScroll}
         refreshing={refreshing}
         onRefresh={onRefresh}
         refreshLabel="Pull down to refresh"
         refreshTint={colors.primary}
         testID="admin-pull-scroll"
       >
-        {activeTab === "overview" ? (
-          <AdminOverviewTab
-            data={overview}
+        {activeTab === "analytics" ? (
+          <AdminAnalyticsTab
+            overview={overview}
+            history={history}
+            range={range}
+            onRangeChange={handleRangeChange}
             loading={loading}
-            error={overviewError}
+            historyLoading={historyLoading}
+            error={overviewError ?? historyError}
             stale={stale}
+            lastUpdated={overview?.last_updated ?? null}
             onRetry={handleRetry}
           />
         ) : null}
 
-        {activeTab === "history" ? (
-          <AdminHistoryTab
-            data={history}
-            lastUpdated={overview?.last_updated ?? null}
-            range={range}
-            onRangeChange={handleRangeChange}
-            loading={loading}
-            error={historyError}
-            stale={stale}
+        {activeTab === "users" ? (
+          <AdminUsersTab
+            users={users}
+            loading={usersLoading}
+            error={usersError}
             onRetry={handleRetry}
+            onSelectUser={setSelectedUser}
           />
         ) : null}
 
         <Copyright />
       </PullRefreshScroll>
+
+      <AdminUserDetailModal
+        key={selectedUser?.id ?? "closed"}
+        visible={selectedUser !== null}
+        user={selectedUser}
+        onClose={() => setSelectedUser(null)}
+      />
     </AdminScreenContainer>
   );
 }
 
-const getStyles = (colors: AppColors) =>
-  StyleSheet.create({
-    scrollView: {
-      flex: 1,
-    },
+const styles = StyleSheet.create({
+  scrollView: { flex: 1 },
 
-    scrollContent: {
-      gap: 18,
-      paddingTop: 18,
-      paddingBottom: 24,
-    },
-  });
+  scrollContent: {
+    paddingHorizontal:
+      DashboardMedium.dashboard.horizontalPadding,
+    paddingTop: DashboardMedium.dashboard.sectionSpacing,
+    paddingBottom: 24,
+  },
+});

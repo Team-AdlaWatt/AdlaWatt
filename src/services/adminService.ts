@@ -1,5 +1,12 @@
 import { supabase } from "@/lib/supabase";
+import { withTimeout } from "@/lib/withTimeout";
 import type { AdminHistoryRange } from "@/admin/constants";
+import {
+  bucketHoursForDetailRange,
+  bucketSamples,
+  parseHistorySamples,
+  summarizeSamples,
+} from "@/admin/userHistory";
 
 export interface AdminFleetOverview {
   device_count: number;
@@ -41,15 +48,13 @@ interface HistoryRpcResult {
   sample_count?: number | null;
 }
 
-function toNumber(value: number | null | undefined): number {
+function toNumber(value: unknown): number {
   const parsed = Number(value ?? 0);
 
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function toNullableNumber(
-  value: number | null | undefined,
-): number | null {
+function toNullableNumber(value: unknown): number | null {
   if (value == null) {
     return null;
   }
@@ -154,6 +159,448 @@ export async function getAdminFleetHistory(
         error instanceof Error
           ? error.message
           : "Failed to load fleet history",
+    };
+  }
+}
+
+// ============================================================
+// ADMIN USER DIRECTORY
+//
+// Reads public.users, public.monitoring, and
+// public.monitoring_history directly. The admin SELECT policies
+// ("Admins can view all users" / "... monitoring" /
+// "... monitoring history", see pg_policies) let a
+// role = 'admin' session read every row; household sessions
+// still only see their own. The database is the gate — no RPC
+// and no SECURITY DEFINER function is involved.
+//
+// monitoring_history is written by a 5-minute cron, so a 30-day
+// window is ~8,640 rows. PostgREST caps a single response, so
+// history is read in 1,000-row pages and aggregated client-side
+// by `src/admin/userHistory.ts` (same math the old RPC used).
+// ============================================================
+
+const USER_COLUMNS =
+  "id, username, email, role, created_at, onboarding_completed";
+
+const MONITORING_DIRECTORY_COLUMNS =
+  "user_id, monitor_id, device_status, battery_level, last_seen";
+
+const MONITORING_DETAIL_COLUMNS = [
+  "monitor_id",
+  "battery_level",
+  "battery_status",
+  "device_status",
+  "last_seen",
+  "voltage",
+  "current_load",
+  "solar_input",
+  "interior_temp",
+  "time_remaining",
+  "cumulative_energy_input_wh",
+  "cumulative_energy_output_wh",
+].join(",");
+
+const HISTORY_COLUMNS = [
+  "recorded_at",
+  "battery_level",
+  "device_status",
+  "current_load",
+  "energy_input_wh",
+  "energy_output_wh",
+  "voltage",
+  "interior_temp",
+].join(",");
+
+export const ADMIN_HISTORY_PAGE_SIZE = 1000;
+export const ADMIN_HISTORY_MAX_ROWS = 20000;
+
+const HISTORY_TIMEOUT_MS = 15000;
+
+export interface AdminUser {
+  id: string;
+  username: string | null;
+  email: string | null;
+  role: string;
+  created_at: string | null;
+  onboarding_completed: boolean;
+  monitor_id: number | null;
+  device_status: string | null;
+  battery_level: number | null;
+  last_seen: string | null;
+  last_recorded_at: string | null;
+  samples_24h: number;
+}
+
+export interface AdminUserProfile {
+  id: string;
+  username: string | null;
+  email: string | null;
+  role: string;
+  created_at: string | null;
+  onboarding_completed: boolean;
+}
+
+export interface AdminUserLive {
+  monitor_id: number | null;
+  battery_level: number | null;
+  battery_status: string | null;
+  device_status: string | null;
+  last_seen: string | null;
+  voltage: number | null;
+  current_load: number | null;
+  solar_input: number | null;
+  interior_temp: number | null;
+  time_remaining: string | null;
+  energy_input_wh: number | null;
+  energy_output_wh: number | null;
+}
+
+export interface AdminUserSummary {
+  sample_count: number;
+  first_at: string | null;
+  last_at: string | null;
+  avg_battery: number | null;
+  min_battery: number | null;
+  max_battery: number | null;
+  avg_voltage: number | null;
+  solar_wh: number;
+  load_wh: number;
+  avg_current_load: number | null;
+  peak_current_load: number | null;
+  avg_interior_temp: number | null;
+  max_interior_temp: number | null;
+  online_samples: number;
+  offline_samples: number;
+  low_battery_samples: number;
+}
+
+export interface AdminUserSeriesPoint {
+  bucket_start: string;
+  avg_battery: number | null;
+  min_battery: number | null;
+  max_battery: number | null;
+  solar_wh: number;
+  avg_load_w: number | null;
+  load_wh: number;
+  sample_count: number;
+}
+
+export interface AdminUserDetail {
+  hours: AdminHistoryRange;
+  bucket_hours: number;
+  profile: AdminUserProfile;
+  live: AdminUserLive;
+  summary: AdminUserSummary;
+  series: AdminUserSeriesPoint[];
+  /** True when the range exceeded ADMIN_HISTORY_MAX_ROWS. */
+  truncated?: boolean;
+}
+
+export interface AdminUsersResult {
+  data: AdminUser[] | null;
+  error: string | null;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value != null &&
+    typeof value === "object" &&
+    !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function readString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function readBoolean(value: unknown): boolean {
+  return value === true;
+}
+
+function parseProfile(value: unknown): AdminUserProfile {
+  const row = asRecord(value);
+
+  return {
+    id: readString(row.id) ?? "",
+    username: readString(row.username),
+    email: readString(row.email),
+    role: readString(row.role) ?? "household",
+    created_at: readString(row.created_at),
+    onboarding_completed: readBoolean(
+      row.onboarding_completed,
+    ),
+  };
+}
+
+function parseLive(value: unknown): AdminUserLive {
+  const row = asRecord(value);
+
+  return {
+    monitor_id: toNullableNumber(row.monitor_id),
+    battery_level: toNullableNumber(
+      row.battery_level,
+    ),
+    battery_status: readString(row.battery_status),
+    device_status: readString(row.device_status),
+    last_seen: readString(row.last_seen),
+    voltage: toNullableNumber(row.voltage),
+    current_load: toNullableNumber(
+      row.current_load,
+    ),
+    solar_input: toNullableNumber(row.solar_input),
+    interior_temp: toNullableNumber(
+      row.interior_temp,
+    ),
+    time_remaining: readString(row.time_remaining),
+    energy_input_wh: toNullableNumber(
+      row.cumulative_energy_input_wh ??
+        row.energy_input_wh,
+    ),
+    energy_output_wh: toNullableNumber(
+      row.cumulative_energy_output_wh ??
+        row.energy_output_wh,
+    ),
+  };
+}
+
+export async function getAdminUsers(): Promise<AdminUsersResult> {
+  try {
+    const [usersResult, monitoringResult] =
+      await Promise.all([
+        supabase
+          .from("users")
+          .select(USER_COLUMNS)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("monitoring")
+          .select(MONITORING_DIRECTORY_COLUMNS),
+      ]);
+
+    if (usersResult.error) {
+      return {
+        data: null,
+        error:
+          usersResult.error.message || "Failed to load users",
+      };
+    }
+
+    if (monitoringResult.error) {
+      // The account list is still usable without live
+      // telemetry, so log and continue.
+      console.error(
+        "Admin users monitoring error:",
+        monitoringResult.error.message,
+      );
+    }
+
+    const liveByUser = new Map<
+      string,
+      Record<string, unknown>
+    >();
+
+    const monitoringRows = Array.isArray(
+      monitoringResult.data,
+    )
+      ? monitoringResult.data
+      : [];
+
+    for (const entry of monitoringRows) {
+      const row = asRecord(entry);
+      const userId = readString(row.user_id);
+
+      if (userId) {
+        liveByUser.set(userId, row);
+      }
+    }
+
+    const userRows = Array.isArray(usersResult.data)
+      ? usersResult.data
+      : [];
+
+    return {
+      data: userRows.map((entry) => {
+        const row = asRecord(entry);
+        const live =
+          liveByUser.get(readString(row.id) ?? "") ??
+          {};
+
+        return {
+          id: readString(row.id) ?? "",
+          username: readString(row.username),
+          email: readString(row.email),
+          role: readString(row.role) ?? "household",
+          created_at: readString(row.created_at),
+          onboarding_completed: readBoolean(
+            row.onboarding_completed,
+          ),
+          monitor_id: toNullableNumber(live.monitor_id),
+          device_status: readString(live.device_status),
+          battery_level: toNullableNumber(
+            live.battery_level,
+          ),
+          last_seen: readString(live.last_seen),
+          last_recorded_at: readString(live.last_seen),
+          samples_24h: 0,
+        } satisfies AdminUser;
+      }),
+      error: null,
+    };
+  } catch (error) {
+    return {
+      data: null,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Failed to load users",
+    };
+  }
+}
+
+async function loadUserHistory(
+  userId: string,
+  cutoff: string,
+): Promise<{
+  rows: unknown[];
+  truncated: boolean;
+  error: string | null;
+}> {
+  const rows: unknown[] = [];
+  let truncated = false;
+
+  for (
+    let pageStart = 0;
+    pageStart < ADMIN_HISTORY_MAX_ROWS;
+    pageStart += ADMIN_HISTORY_PAGE_SIZE
+  ) {
+    const page = await withTimeout(
+      supabase
+        .from("monitoring_history")
+        .select(HISTORY_COLUMNS)
+        .eq("user_id", userId)
+        .gte("recorded_at", cutoff)
+        .order("recorded_at", { ascending: true })
+        .range(
+          pageStart,
+          pageStart + ADMIN_HISTORY_PAGE_SIZE - 1,
+        ),
+      HISTORY_TIMEOUT_MS,
+      "User history request timed out.",
+    );
+
+    if (page.error) {
+      return {
+        rows,
+        truncated: false,
+        error:
+          page.error.message ||
+          "Failed to load user history",
+      };
+    }
+
+    const pageRows = Array.isArray(page.data)
+      ? page.data
+      : [];
+
+    rows.push(...pageRows);
+
+    if (pageRows.length < ADMIN_HISTORY_PAGE_SIZE) {
+      break;
+    }
+
+    if (
+      pageStart + ADMIN_HISTORY_PAGE_SIZE >=
+      ADMIN_HISTORY_MAX_ROWS
+    ) {
+      truncated = true;
+    }
+  }
+
+  return { rows, truncated, error: null };
+}
+
+export async function getAdminUserDetail(
+  userId: string,
+  range: AdminHistoryRange,
+): Promise<{
+  data: AdminUserDetail | null;
+  error: string | null;
+}> {
+  const now = Date.now();
+  const cutoff = new Date(
+    now - range * 3_600_000,
+  ).toISOString();
+
+  try {
+    const [profileResult, liveResult] =
+      await Promise.all([
+        supabase
+          .from("users")
+          .select(USER_COLUMNS)
+          .eq("id", userId)
+          .maybeSingle(),
+        supabase
+          .from("monitoring")
+          .select(MONITORING_DETAIL_COLUMNS)
+          .eq("user_id", userId)
+          .maybeSingle(),
+      ]);
+
+    if (profileResult.error) {
+      return {
+        data: null,
+        error:
+          profileResult.error.message ||
+          "Failed to load user profile",
+      };
+    }
+
+    if (!profileResult.data) {
+      return {
+        data: null,
+        error: "This account no longer exists.",
+      };
+    }
+
+    if (liveResult.error) {
+      console.error(
+        "Admin user detail monitoring error:",
+        liveResult.error.message,
+      );
+    }
+
+    const history = await loadUserHistory(
+      userId,
+      cutoff,
+    );
+
+    if (history.error) {
+      return { data: null, error: history.error };
+    }
+
+    const samples = parseHistorySamples(
+      history.rows,
+    );
+
+    return {
+      data: {
+        hours: range,
+        bucket_hours: bucketHoursForDetailRange(range),
+        profile: parseProfile(profileResult.data),
+        live: parseLive(liveResult.data ?? {}),
+        summary: summarizeSamples(samples, range, now),
+        series: bucketSamples(samples, range, now),
+        truncated: history.truncated,
+      },
+      error: null,
+    };
+  } catch (error) {
+    return {
+      data: null,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Failed to load user details",
     };
   }
 }

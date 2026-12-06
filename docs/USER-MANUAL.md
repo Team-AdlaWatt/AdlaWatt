@@ -1,6 +1,7 @@
 # AdlaWatt User Manual
 
-> **Version:** 1.0 — matches app version 1.0.0
+> **Version:** 1.1 — matches app version 1.0.0
+> **Last updated:** December 2026
 > **Language:** English (Filipino and Cebuano in-app translations cover screen labels; this guide is English-only)
 > **Scope:** Operating the AdlaWatt mobile app. Physical installation and wiring of the solar box are covered by the separate hardware setup guide from the research team.
 
@@ -148,9 +149,24 @@ Open the **Electronics** tab to see household electronics with a safety badge co
 - **OK to use** — the electronics item is within your safe energy budget (includes light "use with care" cases).
 - **Not advisable** — blocked: battery unsafe, peak draw over the charge-scaled limit, or the electronics item would drain too much per hour. Recharge first or pick a lighter electronics item.
 
-Each row shows the power range (e.g. `35-75W`) and estimated runtime from your usable energy.
+Each row shows exact watts (e.g. `75W`; no min/max range) and estimated runtime from your usable energy.
 
-### 7.1. Picking electronics from the catalog
+### 7.1. Plug-in detection and mandatory registration
+
+The outlet watches for new loads. When something starts drawing more than **8 W**, the app opens the **Electronics Detected (> 8W)** panel, marked **Mandatory • Cannot Skip**. Registration is required — it keeps the plugged-in list, recommendations, and reports accurate.
+
+1. The panel opens on the **Detected** tab with the watts the outlet measured.
+2. Enter the electronics **name**, **exact watts**, and **area** (pick one or type your own).
+3. Optionally add a photo: **Upload Photo** (gallery) or **Take Photo** (camera).
+4. Tap **Save & Track Electronics**.
+
+If several plug-ins are waiting, the panel shows `1 of N waiting` and moves to the next item after each save. **Minimize (Auto-returns in 10s)** hides the panel for 10 seconds, then it returns automatically. While entries are still pending, a red **N Mandatory Entry Pending** banner stays on the Electronics screen with **Open Now**.
+
+The panel has three tabs: **Detected**, **Recent**, **Catalog**. **Recent** lists electronics you already registered, newest first. Tap a recent item instead of typing it again — no re-entry. But a recent item can be added only if its watts match what's now plugged in: within a small tolerance (a little higher or lower), and its watts are still inside the current load detected. If the watts don't match, **Save & Track Electronics** stays disabled. Capacity + advisable checks still apply. Re-adding a recent item re-selects it (no duplicate).
+
+If the item is already in the catalog, switch to the **Catalog** tab: its watts and area are filled in and read-only.
+
+### 7.2. Picking electronics from the catalog
 
 1. Open the **Electronics** tab and tap **Select Electronics**.
 2. A selection modal appears with the electronics catalog — scroll through it.
@@ -160,16 +176,16 @@ Each row shows the power range (e.g. `35-75W`) and estimated runtime from your u
 
 **Why selection matters:** the boxes' selection circles mark what you plan to run. Selection feeds the Electronics recommendations — and a safety alert if your combined selected load exceeds the safe limit while the battery is at 20% or below.
 
-### 7.2. Adding a custom electronics item
+### 7.3. Adding a custom electronics item
 
 If your electronics item is not in the catalog:
 
 1. In the selection modal, tap **Add Custom** (if you have no customs yet, the empty state points you to the same button).
-2. A form modal appears. Enter the electronics **name**, **minimum wattage**, and **maximum wattage**. Look the wattage up online (nameplate or manufacturer specs) — accurate numbers make the recommendation accurate.
+2. A form modal appears. Enter the electronics **name** and **exact wattage** in watts — one value from 1 to 600, not a min/max range. Look the wattage up online (nameplate or manufacturer specs) — accurate numbers make the recommendation accurate.
 3. Optionally attach a photo: tap the photo area, then **Choose from Library**, and pick an image from your files (5 MB maximum, photo-library permission required). It attaches when you save. Without a photo, the default AdlaWatt icon is used.
 4. Tap **Add**. The electronics item registers and appears in your list, ready for recommendation.
 
-### 7.3. Edit, archive, or delete (3-dot menu)
+### 7.4. Edit, archive, or delete (3-dot menu)
 
 Each custom electronics box has a **3-dot icon** at its bottom-right. Tap it to open its menu:
 
@@ -179,21 +195,21 @@ Each custom electronics box has a **3-dot icon** at its bottom-right. Tap it to 
 
 The menu closes by itself after about **3 seconds** if you tap nothing, or tap the dots again to close it.
 
-### 7.4. Archives
+### 7.5. Archives
 
 1. Inside the selection modal, tap the **Archived** button (below the search box, showing how many items are archived).
 2. The archived viewer opens: here you can edit, **unarchive**, or delete archived electronics.
 3. Unarchiving returns the electronics item to the custom display.
 4. To go back to the selection screen, tap the **Back** button in the footer.
 
-### 7.5. Select all and reset
+### 7.6. Select all and reset
 
 The selection modal footer has two bulk actions:
 
 - **Select All** — selects every electronics item, catalog and custom.
 - **Reset** — clears all selections.
 
-### 7.6. Sorting the list
+### 7.7. Sorting the list
 
 On the Electronics screen, use the two dropdowns to sort by **power level** and **area**, plus the advisability segments (which only show segments that actually contain electronics). Play with the combinations until the list shows what you need.
 
@@ -208,19 +224,20 @@ Open the **Analytics** tab to review history. The screen has four cards:
 - **Solar Energy** — average solar input in watts, energy collected, peak output, peak sun, and charge start.
 - **Load Energy** — average load in watts, energy used, peak load, and average voltage.
 - **Battery Activity** — how often the battery charges, discharges, and idles.
-- **Generate Report** — view selection, date range, and export controls.
+- **Generate Overall Report** — view selection, date range, and export controls.
 
-Each of the three chart cards has its own full-width **Daily / Weekly / Monthly / Yearly** toggle. Changing one card does not change the others. The report card keeps its own chips: **Daily** shows 30 days, **Weekly** 90 days, **Monthly** 1 year, and **Yearly** 5 years. You can then set a custom **From/To date range** in the Generate Report card; dates cannot be in the future.
+Each of the three chart cards has its own full-width **Daily / Weekly / Monthly / Yearly** toggle. Changing one card does not change the others. The ranges are rolling windows ending at the newest recorded sample: **Daily** = the last 24 hours, **Weekly** = the last 7 days, **Monthly** = the last month, and **Yearly** = the last year. The report card has the same four buttons; choosing one fills **From** and **To** for you, and you can still adjust either date by hand (dates cannot be in the future). Manual dates stay put when you switch the report button. The report starts on the last 7 days.
+
+Charts are readable on a phone: swipe the graph sideways to scroll, the wattage axis stays pinned on the left, and the newest reading is on the right. The Solar and Load charts use a fixed 0–160 W scale.
 
 ### Exporting reports
 
-1. Open the **Analytics** tab and go to the **Generate Report** card.
-2. Choose **Daily, Weekly, Monthly, or Yearly**. There are no 7D/30D/90D/1Y presets.
-3. Tap the **From date**: a calendar modal appears — pick the start date. Do the same for the **To date**.
-4. Tap **Export CSV** for spreadsheet data, or **Export PDF** for a formatted report.
-5. Both exports mirror the four screen cards: Solar Energy, Load Energy, Battery Activity, and Generate Report.
-6. On phones the saved file opens directly in the system app; on web it downloads directly. No share sheet is used.
-7. While an export is running, the buttons show **Preparing...** and lock to prevent duplicate files.
+1. Open the **Analytics** tab and go to the **Generate Overall Report** card.
+2. Choose **Daily, Weekly, Monthly, or Yearly**, or set **From** and **To** yourself.
+3. Tap **Export CSV** for spreadsheet data, or **Export PDF** for a formatted report.
+4. Both exports mirror the four screen cards: Solar Energy, Load Energy, Battery Activity, and the report summary.
+5. While an export runs, the buttons show **Preparing...** and then **Generating CSV…** or **Generating PDF…**; they stay locked to prevent duplicate files.
+6. On phones the system share sheet opens so you can send or save the file (for example to Files or Drive). A confirmation panel then shows the filename, says it was saved to **Device storage**, and offers **Open file**. On web the file downloads directly.
 
 **Note:** very long periods produce large PDFs; the PDF table shows the head of the range and points you to the CSV for the complete dataset.
 
@@ -232,12 +249,14 @@ Each of the three chart cards has its own full-width **Daily / Weekly / Monthly 
 
 Open the **bell icon** or Notifications screen to see what the hardware did:
 
-- **Normal** (gray/info) — routine events: charging started, fully charged, solar input changed, device came online.
-- **Alert** (demands attention) — low battery (20% or below), unsafe depth of discharge, critical temperatures, stale or missing data, unsafe load while battery is low.
+- **Normal** (gray/info) — routine events: charging started, fully charged, solar input changed, device came online, device went offline.
+- **Alert** (demands attention) — low battery (20% or below), unsafe depth of discharge, critical temperatures, stale or missing data while the unit is online, unsafe load while battery is low.
+
+**Hardware alerts only work while the unit is online.** The app evaluates battery, temperature, load, and monitoring-stale alerts only while the unit reports **Online**. If the unit goes offline, those alerts pause; the **Device Offline** notification and the Dashboard Offline status tell you to check the unit instead of sending a stale-data alert.
 
 ### Email, vibration, and reminder alerts
 
-- **Email notifications** (Menu → Preferences, default **ON**) send alert-type events to your account email with AdlaWatt branding. Turning it off stops emails only — in-app notifications are always kept.
+- **Email notifications** (Menu → Preferences, default **ON**) send alert-type events to your account email with AdlaWatt branding. Turning it off stops emails only — in-app notifications are always kept. Hardware alerts email only while the unit is online.
 - **Reminders** (Menu → Preferences, default **ON**) are phone banners scheduled on-device: a daily evening review nudge and a next-morning advisory when the forecast shows a low-sun stretch. They work fully offline and need no account or server.
 - **Vibration** (Menu → Preferences, default **ON**) buzzes in a gentle pattern while unread alerts exist, and stops when you read them, when nothing is unread, or when you sign out.
 
@@ -261,7 +280,7 @@ Filter by **type** (Info, Warning, Error, Critical) and **time range**, and page
 
 ## 11. Components: Checking System Health
 
-The **Components** screen lists the seven parts currently installed in the unit (ESP32-S3 controller, INA219 solar/load monitor, DS18B20 solar temperature sensor, DHT22 interior sensor, relay, SPI TFT display, and 5 V DC fan) with live **Active / Inactive** status and photos.
+The **Components** screen lists the eight parts currently installed in the unit with live **Active / Inactive** status and photos. The eight parts are **ESP32-S3**, **INA228 Solar**, **INA228 Load**, **DS18B20**, **DHT11**, **Relay Module 5V 1 Channel**, **SPI TFT Display**, and **5V DC Fan**. If the ESP32 device is offline, **all** components show as Inactive.
 
 Use it to answer "is the unit itself healthy?" If the Dashboard shows Offline but your phone has internet, check here: an Inactive controller or sensor points to a hardware-side problem (power, wiring, or Wi-Fi at the unit) rather than an app problem.
 
@@ -297,7 +316,7 @@ Theme, fonts, language, vibration, and the email toggle survive restarts and hol
 ## 13. Troubleshooting and FAQs
 
 **Dashboard data is frozen or the device shows Offline.**
-First look for the offline banner: if your *phone* has no connection, the Dashboard shows your last readings with their time — reconnect and it goes live by itself. If the phone is online but the device reads Offline, the unit has likely lost Wi-Fi or power — confirm the unit is powered and within Wi-Fi range; the status updates within about 10 seconds of the heartbeat returning. A *Monitoring Data Stale* alert (fires after 60 seconds without fresh data) confirms the app side is working and the unit side is silent.
+First look for the offline banner: if your *phone* has no connection, the Dashboard shows your last readings with their time — reconnect and it goes live by itself. If the phone is online but the device reads Offline, the unit has likely lost Wi-Fi or power — confirm the unit is powered and within Wi-Fi range; the status updates within about 10 seconds of the heartbeat returning. Hardware alerts (including *Monitoring Data Stale*) only run while the unit is Online, so an offline unit shows the Offline status and a **Device Offline** notification instead of a stale-data alert.
 
 **My electronics item says Not advisable but I need it.**
 That badge means the battery cannot safely cover it right now (low charge, over the safe draw limit, or too costly per hour). Options: recharge via solar, switch to a lighter electronics item, or run it briefly and watch the battery gauge. Do not repeatedly override the warning below 20%.
@@ -306,10 +325,13 @@ That badge means the battery cannot safely cover it right now (low charge, over 
 Check spam, verify the address in Menu → Account Profile, and respect the resend throttle (wait ~1 minute). Only *alert*-type events send emails — routine events never do. If Email Notifications is OFF, turn it ON.
 
 **Photo upload fails.**
-The picker is library-only (5 MB max). "Over 5 MB" means pick a smaller image or screenshot; "needs photo access" means allow access in device Settings and retry.
+For custom electronics the picker is library-only (5 MB max). "Over 5 MB" means pick a smaller image or screenshot; "needs photo access" means allow access in device Settings and retry. The mandatory register panel can also use the device camera.
+
+**Why is the app asking me to register what I plugged in?**
+The outlet detected a new load above 8 W, so the app opened the required **Electronics Detected (> 8W)** panel. Enter the name, exact watts, and area, then tap **Save & Track Electronics**. **Minimize** only hides the panel for 10 seconds — it returns until the entry is saved. Registering keeps the plugged-in list, safety advice, and reports accurate.
 
 **Export fails or produces nothing.**
-Exports need history in the selected range — widen the dates. On phones, the share sheet needs a few seconds for large ranges (buttons show Exporting...). On web, check the browser's download bar and popup blocker.
+Exports need history in the selected range — widen the dates. On phones, the share sheet and the generating step need a few seconds for large ranges (buttons show **Preparing...** then **Generating...**). Use **Open file** in the confirmation panel to reopen the report. On web, check the browser's download bar and popup blocker.
 
 **Login keeps failing.**
 Confirm the email verification is done, check caps lock, and note that too many rapid attempts briefly lock sign-in. Use **Forgot Password?** if unsure about the password rather than guessing repeatedly.
@@ -328,9 +350,13 @@ This manual covers app operation. For hardware faults (damaged panel, enclosure,
 - **Load** — the combined wattage your connected electronics draw right now.
 - **Solar input / solar status** — incoming panel watts, rated Low / Moderate / High.
 - **Time remaining** — estimated runtime at the current load (e.g. `7h 45m`).
+- **Plug-in detection** — the outlet notices a new load above 8 W and asks you to register it.
 - **ESP32** — the unit's microcontroller that reads sensors and uploads data over Wi-Fi.
+- **INA228** — the current/voltage sensor; one monitors solar input, the other monitors load.
+- **DS18B20** — the solar-panel temperature sensor.
+- **DHT11** — the interior temperature sensor.
 - **Real-time updates** — the app streams database changes live; no pull-to-refresh needed while online.
-- **Normal vs Alert** — notification severities: informational vs needs-attention (alerts also email and vibrate).
+- **Normal vs Alert** — notification severities: informational vs needs-attention (alerts also email and vibrate while the unit is online).
 - **Activity log** — record of your actions, separate from hardware notifications.
 
 ---

@@ -22,6 +22,7 @@ import Copyright from "@/components/ui/Copyright";
 import NavBar from "@/components/layout/Navbar";
 
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
+import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 
 import { DropdownModal, RadioOptionRow, TintedOptionRow } from "@/components/ui/DropdownModal";
 
@@ -632,21 +633,10 @@ export default function NotificationsScreen() {
         testID="pull-scroll"
       >
         {/* Header */}
-        <View style={styles.headerCard}>
-          <AppText
-            variant="heading"
-            style={styles.title}
-          >
-            {t("dashboard.notifications.title")}
-          </AppText>
-
-          <AppText
-            variant="caption"
-            style={styles.subtitle}
-          >
-            {t("dashboard.notifications.subtitle")}
-          </AppText>
-        </View>
+        <ScreenHeaderCard
+          title={t("dashboard.notifications.title")}
+          subtitle={t("dashboard.notifications.subtitle")}
+        />
 
         {/* Total Notifications */}
         <View style={styles.totalContainer}>
@@ -1002,39 +992,6 @@ const getStyles = (colors: AppColors) =>
   content: {
     padding: 16,
     paddingBottom: 24,
-  },
-
-  /* Header */
-
-  headerCard: {
-    backgroundColor: colors.glass.white,
-
-    borderWidth:
-      notificationDimensions.borderWidth,
-
-    borderColor: colors.cardBorder,
-
-    borderRadius:
-      notificationDimensions.cardRadius,
-
-    padding: 18,
-
-    marginBottom: 10,
-  },
-
-  title: {
-    color: colors.text,
-    fontWeight: "700",
-  },
-
-  subtitle: {
-    color: colors.textSecondary,
-
-    marginTop: 6,
-
-    fontWeight: "400",
-
-    lineHeight: 19,
   },
 
   /* Total */

@@ -30,25 +30,25 @@ import {
 const row: MonitoringRow = {
   monitor_id: 1,
   user_id: "user-1",
-  "INA219 Voltage Percentage": 80,
-  "INA219 Load Battery status": "Charging",
-  "INA219 Load battery time remaining": "5h 00m",
-  "INA219 Solar Side input": 100,
-  "INA219 Solar Side timer": "00:00:00",
-  "INA219 Solar Side voltage": 18,
-  "INA219 Solar Side current": 5,
-  "INA219 Load Side total energy": 1200,
-  "INA219 Solar Side solar status": "Moderate",
-  "INA219 Load Side battery load": 50,
+  "INA228 Voltage Percentage": 80,
+  "INA228 Load Battery status": "Charging",
+  "INA228 Load battery time remaining": "5h 00m",
+  "INA228 Solar Side input": 100,
+  "INA228 Solar Side timer": "00:00:00",
+  "INA228 Solar Side voltage": 18,
+  "INA228 Solar Side current": 5,
+  "INA228 Load Side total energy": 1200,
+  "INA228 Solar Side solar status": "Moderate",
+  "INA228 Load Side battery load": 50,
   "ESP32S3 Status": "Online",
   "ESP32S3 Last seen": "2026-11-12T10:00:00.000Z",
-  "INA219 Load Side dod_status": "Safe",
+  "INA228 Load Side dod_status": "Safe",
   "DS18B20 2 Solar Temp": 35,
   "DS18B20 2 Solar Temp Status": "Nominal",
-  "DHT22 Interior Temp": 28,
-  "DHT22 Interior Temp Status": "Nominal",
-  "INA219 Voltage": 12.6,
-  "INA219 Load Side battery watt_hour": 500,
+  "DHT11 Interior Temp": 28,
+  "DHT11 Interior Temp Status": "Nominal",
+  "INA228 Voltage": 12.6,
+  "INA228 Load Side battery watt_hour": 500,
   cumulative_energy_input_wh: 1000,
   cumulative_energy_output_wh: 900,
   heartbeat_expires_at:
@@ -127,7 +127,7 @@ describe("monitoring column contract", () => {
       "Safe",
       "Unsafe",
     ]);
-    expect(MONITORING_SCHEMA_VERSION).toBe(7);
+    expect(MONITORING_SCHEMA_VERSION).toBe(9);
   });
 
   test("recognizes the Reading Error battery status", () => {
@@ -209,8 +209,8 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA219 Voltage Percentage": "42",
-        "DHT22 Interior Temp": "31.5",
+        "INA228 Voltage Percentage": "42",
+        "DHT11 Interior Temp": "31.5",
       });
 
     expect(normalized.battery_level).toBe(42);
@@ -227,7 +227,7 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA219 Load Battery status":
+        "INA228 Load Battery status":
           "Reading Error",
       });
 
@@ -240,7 +240,7 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA219 Load Battery status": "Cycle",
+        "INA228 Load Battery status": "Cycle",
       });
 
     expect(normalized.battery_status).toBe(
@@ -254,7 +254,7 @@ describe("normalization", () => {
         ...row,
         "DS18B20 2 Solar Temp Status":
           "Critical (rapid rise)",
-        "DHT22 Interior Temp Status":
+        "DHT11 Interior Temp Status":
           "Critical (sensor fault)",
       });
 
@@ -274,7 +274,7 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA219 Load Battery status": "Bogus",
+        "INA228 Load Battery status": "Bogus",
         "ESP32S3 Status": "Unknown",
         "DS18B20 2 Solar Temp Status": "Hot",
         "ESP32S3 Last seen": "not-a-date",
@@ -296,8 +296,8 @@ describe("normalization", () => {
     expect(
       normalizeMonitoringRow({
         ...row,
-        "INA219 Load Side dod_status": null,
-        "INA219 Voltage Percentage": 10,
+        "INA228 Load Side dod_status": null,
+        "INA228 Voltage Percentage": 10,
       }).dod_status,
     ).toBeNull();
   });

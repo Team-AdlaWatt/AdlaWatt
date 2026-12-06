@@ -12,6 +12,9 @@ import {
   shouldApplyFontWeight,
   type DesignWeight,
 } from "@/services/typography";
+import { Type } from "@/constants/sizing";
+import { Typography } from "@/constants/theme";
+import { DASHBOARD_MEDIUM_FONT_SIZE } from "@/constants/dashboardMedium";
 
 type Variant =
   | "title"
@@ -44,7 +47,9 @@ export default function AppText({
   );
 
   const override = useMemo(() => {
-    const scale = getFontScale(prefs.fontSize);
+    const scale = getFontScale(
+      prefs.fontSize ?? DASHBOARD_MEDIUM_FONT_SIZE,
+    );
 
     const baseSize =
       styles[variant].fontSize ?? 16;
@@ -122,28 +127,28 @@ const getStyles = (colors: AppColors) =>
   },
 
   title: {
-    fontSize: 30,
+    fontSize: Typography.title,
     fontWeight: "700",
   },
 
   heading: {
-    fontSize: 22,
+    fontSize: Typography.heading,
     fontWeight: "600",
   },
 
   body: {
-    fontSize: 16,
+    fontSize: Type.body,
     fontWeight: "400",
   },
 
   caption: {
-    fontSize: 14,
+    fontSize: Type.caption,
     fontWeight: "400",
     color: colors.textSecondary,
   },
 
   button: {
-    fontSize: 16,
+    fontSize: Type.body,
     fontWeight: "600",
    color: colors.onPrimary,
   },

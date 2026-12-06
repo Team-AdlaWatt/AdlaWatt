@@ -196,6 +196,8 @@ static const char* AW_DEVICE_ID   = "AW-01";
 static const char* AW_DEVICE_CODE = "482913";
 static const char* AW_BLE_NAME    = "AdlaWatt-AW-01";
 
+static const uint32_t AW_CONFIG_GENERATION = 1;
+
 #define BLE_SERVICE_UUID "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
 #define BLE_RX_UUID      "6E400002-B5A3-F393-E0A9-E50E24DCCA9E"
 #define BLE_TX_UUID      "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"
@@ -321,7 +323,24 @@ class AWRXCallbacks : public BLECharacteristicCallbacks {
 // ---------------------------------------------------------------------
 // NVS
 // ---------------------------------------------------------------------
+static void awApplyConfigResetIfNeeded() {
+  if (!awPrefs.begin("aw-config", false)) {
+    Serial.println("[NVS] ERROR: cannot open namespace for reset check.");
+    return;
+  }
+
+  const uint32_t storedGeneration = awPrefs.getUInt("cfg_gen", 0);
+  if (storedGeneration != AW_CONFIG_GENERATION) {
+    awPrefs.clear();
+    awPrefs.putUInt("cfg_gen", AW_CONFIG_GENERATION);
+    Serial.println("[NVS] New firmware generation: stored Wi-Fi and monitor ID cleared.");
+    WiFi.disconnect(true, true);
+  }
+  awPrefs.end();
+}
+
 static void awLoadSavedConfig() {
+  awApplyConfigResetIfNeeded();
   awPrefs.begin("aw-config", true);
   configuredSSID      = awPrefs.getString("ssid", "");
   configuredPassword  = awPrefs.getString("password", "");
@@ -1106,31 +1125,47 @@ String formatTimeRemaining(double usableWh, float loadWatts,
 }
 
 String getTimestampISO8601() {
-  if (!rtcAvailable) return "";
-
   DateTime now;
+  bool haveRtcTime = false;
 
-  if (rtcMutex != nullptr) {
-    if (xSemaphoreTake(rtcMutex, pdMS_TO_TICKS(500)) != pdTRUE) {
-      return "";
+  if (rtcAvailable) {
+    if (rtcMutex != nullptr) {
+      if (xSemaphoreTake(rtcMutex, pdMS_TO_TICKS(500)) == pdTRUE) {
+        now = rtc.now();
+        xSemaphoreGive(rtcMutex);
+        haveRtcTime = true;
+      }
+    } else {
+      now = rtc.now();
+      haveRtcTime = true;
     }
   }
 
-  now = rtc.now();
-
-  if (rtcMutex != nullptr) {
-    xSemaphoreGive(rtcMutex);
+  if (haveRtcTime && now.year() >= 2024) {
+    char buffer[32];
+    snprintf(
+      buffer, sizeof(buffer),
+      "%04d-%02d-%02dT%02d:%02d:%02d+08:00",
+      now.year(), now.month(), now.day(),
+      now.hour(), now.minute(), now.second()
+    );
+    return String(buffer);
   }
 
-  char buffer[32];
-  snprintf(
-    buffer, sizeof(buffer),
-    "%04d-%02d-%02dT%02d:%02d:%02d+08:00",
-    now.year(), now.month(), now.day(),
-    now.hour(), now.minute(), now.second()
-  );
+  struct tm timeinfo;
+  if (getLocalTime(&timeinfo, 50)) {
+    char buffer[32];
+    strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%S+08:00", &timeinfo);
+    static unsigned long lastFallbackLogMs = 0;
+    unsigned long nowMs = millis();
+    if (nowMs - lastFallbackLogMs >= 60000UL) {
+      lastFallbackLogMs = nowMs;
+      Serial.println("[Time] Using NTP/system timestamp fallback.");
+    }
+    return String(buffer);
+  }
 
-  return String(buffer);
+  return "";
 }
 
 void initializeRTC() {
@@ -1264,7 +1299,7 @@ static unsigned long lastNtpAttemptMs = 0;   // 0 = attempt as soon as Wi-Fi is 
 static bool ntpEverSynced = false;
 
 bool syncRtcFromNtp() {
-  if (WiFi.status() != WL_CONNECTED || !rtcAvailable) return false;
+  if (WiFi.status() != WL_CONNECTED) return false;
 
   configTime(8 * 3600, 0, "pool.ntp.org", "time.google.com", "time.cloudflare.com");  // UTC+8
   struct tm t;
@@ -1272,18 +1307,28 @@ bool syncRtcFromNtp() {
     Serial.println("[RTC] NTP sync failed; will retry in 30 s.");
     return false;
   }
-  if (rtcMutex != nullptr &&
-      xSemaphoreTake(rtcMutex, pdMS_TO_TICKS(500)) == pdTRUE) {
-    DateTime before = rtc.now();
-    DateTime ntp(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
-                 t.tm_hour, t.tm_min, t.tm_sec);
-    rtc.adjust(ntp);
-    xSemaphoreGive(rtcMutex);
-    Serial.printf("[RTC] Synced from NTP. RTC was off by %ld s.\n",
-                  (long)ntp.unixtime() - (long)before.unixtime());
-    return true;
+
+  if (rtcAvailable) {
+    if (rtcMutex != nullptr &&
+        xSemaphoreTake(rtcMutex, pdMS_TO_TICKS(500)) == pdTRUE) {
+      DateTime before = rtc.now();
+      DateTime ntp(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                   t.tm_hour, t.tm_min, t.tm_sec);
+      rtc.adjust(ntp);
+      xSemaphoreGive(rtcMutex);
+      Serial.printf("[RTC] Synced from NTP. RTC was off by %ld s.\n",
+                    (long)ntp.unixtime() - (long)before.unixtime());
+    } else if (rtcMutex == nullptr) {
+      DateTime ntp(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                   t.tm_hour, t.tm_min, t.tm_sec);
+      rtc.adjust(ntp);
+      Serial.println("[RTC] Synced from NTP.");
+    }
+  } else {
+    Serial.println("[Time] NTP/system time synced for Supabase timestamps.");
   }
-  return false;
+
+  return true;
 }
 
 // =====================================================================
@@ -1427,7 +1472,11 @@ bool sendHeartbeatToSupabase() {
 
   String timestamp = getTimestampISO8601();
   if (timestamp.length() == 0) {
-    Serial.println("[Heartbeat] RTC timestamp unavailable.");
+    syncRtcFromNtp();
+    timestamp = getTimestampISO8601();
+  }
+  if (timestamp.length() == 0) {
+    Serial.println("[Heartbeat] Timestamp unavailable; waiting for RTC/NTP.");
     return false;
   }
 
@@ -1695,7 +1744,14 @@ void sendMonitoringData(
   const String& sampledAt
 ) {
   if (sampledAt.length() == 0) {
-    Serial.println("[Supabase] Monitoring upload skipped: RTC unavailable.");
+    sampledAt = getTimestampISO8601();
+  }
+  if (sampledAt.length() == 0) {
+    syncRtcFromNtp();
+    sampledAt = getTimestampISO8601();
+  }
+  if (sampledAt.length() == 0) {
+    Serial.println("[Supabase] Monitoring upload skipped: timestamp unavailable.");
     return;
   }
 
@@ -2209,14 +2265,14 @@ void loop() {
 
     dd.battValid = battReadOk;
     dd.battNetA = battery_net_A;
-    dd.solarValid = solarReadOk;
+    dd.solarValid = battReadOk;
     dd.solarV = solar_V;
     dd.solarA = solar_A;
     dd.solarActive = solarActive;
     dd.solarW = solar_W;
     dd.usablePct = usable_pct_int;
     dd.usableWh = usable_wh_int;
-    dd.inverterValid = inverterReadOk;
+    dd.inverterValid = battReadOk;
     dd.inverterV = inverter_V;
     dd.inverterA = inverter_A;
     dd.inverterActive = inverterActive;
@@ -2343,6 +2399,405 @@ void loop() {
     if (activeMonitorId == 0) {
       Serial.println("[Supabase] Upload skipped: not provisioned (no monitor_id).");
     } else if (provisioningInProgress) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      
       Serial.println("[Supabase] Sensor upload skipped: provisioning in progress.");
     } else if (WiFi.status() == WL_CONNECTED) {
       String sampledAt = getTimestampISO8601();

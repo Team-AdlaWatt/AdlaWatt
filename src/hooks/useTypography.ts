@@ -7,6 +7,7 @@ import {
   shouldApplyFontWeight,
   type DesignWeight,
 } from "@/services/typography";
+import { DASHBOARD_MEDIUM_FONT_SIZE } from "@/constants/dashboardMedium";
 
 // ============================================================
 // SHARED TYPOGRAPHY HOOK
@@ -22,7 +23,9 @@ export function useTypography() {
   const { prefs } = useSettings();
 
   return useMemo(() => {
-    const scale = getFontScale(prefs.fontSize);
+    const scale = getFontScale(
+      prefs.fontSize ?? DASHBOARD_MEDIUM_FONT_SIZE,
+    );
 
     const family = getFontFamilyName(
       prefs.fontFamily,
