@@ -10,7 +10,7 @@
 
 [Visit the AdlaWatt project site](https://team-adlawatt.github.io/AdlaWatt/) · [View the source code](https://github.com/Team-AdlaWatt/AdlaWatt) · [Read the user manual](docs/USER-MANUAL.md)
 
-> **Project Status:** In Development. The mobile app is integrated with Supabase. The ESP32 hardware feed is still being wired up end to end. A role-gated in-app admin dashboard provides fleet-wide monitoring.
+> **Project Status:** In Development. The mobile app is integrated with Supabase and an ESP32-S3 hardware feed. The app ships live monitoring, exact-watt appliance recommendation, mandatory plug-in registration, online-gated notifications (in-app + alert email + offline reminders), historical CSV/PDF reports, a role-gated read-only admin dashboard, and an updated in-app User Manual. App version 1.0.0.
 >
 > AdlaWatt is a backup power source, not a replacement for the electrical grid.
 
@@ -91,13 +91,13 @@ The power path and the data path are separate. Solar energy charges the battery 
 > **Scope note:** The manuscript defines the core scope. Features marked **(implementation addition)** are present in the app but extend beyond the manuscript's stated scope.
 
 - **Real-Time Monitoring** — Battery status, voltage, energy, current load, depth of discharge, solar input, solar voltage/current, temperature readings, and device status, all updating live.
-- **Appliance Recommendations** — Each appliance is labeled **OK to use** or **Not advisable** based on the remaining battery energy, voltage, and power draw.
+- **Appliance Recommendations** — Each appliance is labeled **OK to use** or **Not advisable** based on the remaining battery energy, voltage, and power draw. Appliances carry one **exact wattage (1–600 W)**; a new load above 8 W triggers **mandatory plug-in registration** (name, exact watts, area, optional photo, catalog match) before tracking.
 - **Weather Information** — Current temperature, condition, and location. *(The 5-day solar forecast and Bukidnon location snapping are implementation additions.)*
-- **Notifications** — Push notifications for critical battery, temperature, solar, load, and device-status alerts. *(Email delivery, vibration, and daily reminders are implementation additions.)*
-- **Historical Data & Reports** — Charts and reports over selected date ranges and frequencies. *(The 17-chart layout and CSV/PDF export are implementation additions.)*
-- **Device Status** — Live status for the ESP32, sensors, relay, fan, and display.
+- **Notifications** — Critical battery, temperature, solar, load, and device-status alerts. *(Online-gated hardware/stale alerts, **Device Offline**, alert-only email, vibration, and offline reminders are implementation additions.)* Hardware and stale alerts run only while the unit is **Online**; email is sent for alerts only.
+- **Historical Data & Reports** — Charts and reports over selected date ranges and frequencies. *(Rolling Daily/Weekly/Monthly/Yearly, scrollable charts with pinned axis and 0–160 W scale, **Generate Overall Report**, CSV/PDF export via share sheet + **Device storage** + **Open file** are implementation additions.)*
+- **Device Status** — Live **Active / Inactive** for the canonical eight parts: **ESP32-S3, INA228 Solar, INA228 Load, DS18B20, DHT11, Relay Module 5V 1 Channel, SPI TFT Display, 5V DC Fan**; all Inactive when the ESP32 is offline.
 - **Activity Logs** — A history of system events, separate from notifications.
-- **Admin Dashboard (implementation addition)** — Role-gated in-app view for fleet-wide battery, solar, load, and historical monitoring with 24h/7d/30d trends and 20s polling.
+- **Admin Dashboard (implementation addition)** — Role-gated, read-only in-app dashboard, exactly two screens (**Analytics** + **Users**); admin RLS SELECT for per-user data; pinned light mode + English-only; no admin content in the household User Manual.
 - **Personalization (implementation addition)** — Dark mode, font size and family, language (English, Filipino, Cebuano), vibration, and email notifications.
 - **Offline Support (implementation addition)** — The dashboard shows the last cached readings with an offline banner when there is no connection.
 
@@ -290,8 +290,8 @@ supabase functions deploy send-alert-email
 
 | Role | Access |
 |---|---|
-| Household User | Mobile app: dashboard, appliance recommendations, historical data, device status, notifications, activity logs, and settings |
-| Admin | In-app dashboard (role-gated): fleet-wide battery, solar, and load monitoring plus historical trends. No household drill-down, usernames, emails, or raw rows are exposed. |
+| Household User | Mobile app: dashboard, exact-watt appliance recommendations, mandatory plug-in registration, historical data + CSV/PDF reports, device status, online-gated notifications + alert email, activity logs, and settings |
+| Admin | Role-gated read-only dashboard (`/admin`, `role = 'admin'`): **Analytics** (fleet-wide monitoring, no PII) + **Users** (account + per-user system summary/stats; admin RLS read). No editing, no export, no bell. Admin data access follows the Terms & Conditions privacy notice. |
 
 Users sign up with a username, email, and password, or sign in with Google. Passwords can be reset by email. *(Authentication is an implementation addition beyond the manuscript.)*
 
@@ -299,27 +299,42 @@ Users sign up with a username, email, and password, or sign in with Google. Pass
 
 ## Admin Dashboard
 
-The in-app admin dashboard lives in `src/admin/` behind the role gate in `src/app/admin/`. Signing in with an `admin` account lands on it automatically; household users are bounced to `/dashboard`, signed-out users to `/login`.
+The in-app admin dashboard lives in `src/admin/` behind the role gate in `src/app/admin/`. Signing in with an `admin` account lands on it automatically; household users are bounced to `/dashboard`, signed-out users to `/login`. The admin role is `users.role = 'admin'`.
+
+**Exactly two read-only screens** (`AdminTab` = `analytics | users`, `src/admin/constants.ts`); no dark mode, no notification bell, no export, no editing; pinned **light + Inter + English** (`src/app/admin/_layout.tsx`); hamburger **Log Out / Exit**; no profile.
 
 ```text
 src/admin/
 ├── components/
-│   ├── AdminDashboardScreen.tsx   # Shared fetches, tab state, pull-to-refresh, 20s polling
+│   ├── AdminDashboardScreen.tsx   # 2 controlled tabs, read-only, pull-to-refresh, polling
+│   ├── AdminAnalyticsTab.tsx      # Fleet-wide monitoring cards
+│   ├── AdminUsersTab.tsx          # Users directory (search, role, online, battery, last seen)
+│   ├── AdminUserDetailModal.tsx   # Per-user Account + Live system + 24h/7d/30d summary/charts
+│   ├── AdminMetricTile.tsx        # Metric tile
+│   ├── AdminNavBarTop.tsx         # Top bar + hamburger (Log Out / Exit; no bell/profile)
+│   ├── AdminNavBarBottom.tsx      # Analytics / Users tabs
 │   ├── AdminScreenContainer.tsx   # Layout shell + bottom tab bar
-│   ├── AdminNavBarTop.tsx         # Top bar + account menu (log out, exit)
-│   ├── AdminNavBarBottom.tsx      # Overview / History tabs
-│   ├── AdminOverviewTab.tsx       # Battery, solar, and load KPI cards
-│   ├── AdminHistoryTab.tsx        # Metric selector, range toggle, and time-series chart
 │   └── AdminTabShared.tsx         # Shared loading/error/header/freshness pieces
 ├── hooks/
 │   └── useAdminGuard.ts           # Client role gate + redirects
-├── __tests__/
-│   └── format.test.ts             # Shared formatter tests
-├── constants.ts                   # Tab, metric, and range definitions
+├── __tests__/                     # analyticsData / format / userData / userHistory tests
+├── analyticsData.ts               # Fleet chart data
+├── userData.ts                    # Users directory shaping
+├── userHistory.ts                 # Per-user history bucketing (paginated reads)
+├── constants.ts                   # Tab + range definitions (24h / 7d / 30d)
 └── format.ts                      # Shared value formatters
+
+src/services/adminService.ts       # Admin data access
 ```
 
-All data comes only from the `get_admin_fleet_overview` and `get_admin_fleet_history` SECURITY DEFINER RPCs (see `src/services/adminService.ts`): fleet-wide aggregates and time buckets built from `monitoring_history`. No user IDs, emails, usernames, or raw monitoring rows are returned. The History tab defaults to 24 hours and offers 7d/30d ranges; the screen refreshes every 20 seconds while visible and keeps last-known values with a stale banner when a refresh fails. The admin area is pinned to light mode and English-only, so household theme and language settings never restyle it.
+**Data access (two cooperating mechanisms; read-only):**
+
+- **Analytics tab** — `get_admin_fleet_overview` + `get_admin_fleet_history` **SECURITY DEFINER** RPCs (`supabase/migrations/20261123135358_admin_monitoring_rpcs.sql`, admin-role checked, `authenticated` only). Fleet-wide aggregates / time buckets; **no user IDs, emails, usernames, or raw rows returned**. History ranges **24h / 7d / 30d**.
+- **Users tab** — direct Supabase selects on `users` + `monitoring` + paginated `monitoring_history`, permitted by admin **RLS SELECT** policies (`adlawatt_is_admin()` + `"Admins can view all users"`, `"Admins can view all monitoring"`, `"Admins can view all monitoring history"`). Per-user detail bucketed client-side. Admin may view household info per the Terms & Conditions; no DB writes.
+
+> The admin RLS grant is applied to the database out-of-band (not a repo migration); verify `pg_policies` / `adlawatt_is_admin` before relying on it.
+
+The admin area is pinned to light mode and English-only, so household theme and language settings never restyle it. **Admin is not documented in the household User Manual.**
 
 ---
 
@@ -368,6 +383,11 @@ AdlaWatt was developed by the AdlaWatt Research and Development Team at Northern
 
 > Changelog entries describe implementation changes, including additions beyond the manuscript scope.
 
+- **User Manual v1.1** — in-app + `docs/USER-MANUAL.md` synced to shipped behavior; OTA-published.
+- **Notifications** — hardware + *Monitoring Data Stale* alerts gated to **Online**; **Device Offline** added; **alert-only email**; offline reminders; vibration.
+- **Electronics** — **single exact wattage (1–600 W)**; **mandatory plug-in registration** for loads >8 W; canonical **8-component** hardware naming; catalog + custom + archive.
+- **Analytics** — rolling **Daily/Weekly/Monthly/Yearly**; **Generate Overall Report**; manual From/To; CSV/PDF; **share sheet + Device storage + Open file**; scrollable charts, pinned axis, **0–160 W**.
+- **Admin Dashboard** — reworked to **2 read-only screens** (Analytics + Users); admin RLS + SECURITY DEFINER fleet RPCs; pinned light + English; no bell/export/editing.
 - **Bukidnon weather snapping** — live GPS snaps to the nearest configured sample within 10 km for current weather and forecast, displays the resolved location, and warns outside coverage.
 - **4-day forecast** — daily rows now show high temperature in Celsius plus feels-like temperature, with rain-chance percentages removed.
 - **5-day solar forecast** — daily solar outlook with a "best day to charge" summary and hot/cold flags.
@@ -392,11 +412,11 @@ AdlaWatt was developed by the AdlaWatt Research and Development Team at Northern
 
 ## Contributors
 
-**AdlaWatt Research and Development Team**
+**AdlaWatt Research and Development Team** — developers:
 
-- Rhics T. Geonzon — Documenter
-- Francis Adrian Idul — Programmer
-- Troy M. Rojo — Data Analyst
+- **Francis Adrian Idul** — Programmer
+- **Rhics T. Geonzon** — Documenter
+- **Troy M. Rojo** — Data Analyst
 
 Northern Bukidnon State College, Bukidnon, Philippines. Developed as an academic capstone project.
 
@@ -406,4 +426,4 @@ Northern Bukidnon State College, Bukidnon, Philippines. Developed as an academic
 
 This project is an academic capstone project with **no open-source license specified**. Please do not assume the code is available for commercial use, redistribution, or modification without permission from the authors.
 
-Copyright © 2025 AdlaWatt Research and Development Team.
+Copyright © 2026 AdlaWatt Research and Development Team.

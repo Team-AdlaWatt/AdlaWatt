@@ -309,7 +309,7 @@
           <img src="./assets/system-diagram.svg" alt="AdlaWatt system architecture: solar power flows through a charge controller and battery to an inverter and AC outlet, while an ESP32 sends sensor data through Supabase to the AdlaWatt mobile app." width="1200" height="520" loading="lazy">
         </div>
 
-        <p class="status-line"><span class="status-dot" aria-hidden="true"></span><strong>Current status:</strong> the mobile app is integrated with Supabase; the ESP32 hardware feed is being wired up end to end.</p>
+        <p class="status-line"><span class="status-dot" aria-hidden="true"></span><strong>Current status:</strong> the mobile app is integrated with Supabase and an ESP32-S3 hardware feed; exact-watt appliance recommendation, mandatory plug-in registration, online-gated notifications, CSV/PDF reports, a read-only admin dashboard, and an updated User Manual are shipping.</p>
       </div>
     </section>
 
@@ -362,7 +362,7 @@
             </span>
             <p class="mono feature-label">04 · Alerts</p>
             <h3>Notifications</h3>
-            <p>Push notifications for critical battery, temperature, solar, load, and device-status alerts.</p>
+            <p>Critical battery, temperature, solar, load, and device-status alerts. Hardware and stale alerts run only while the unit is Online; a Device Offline event and alert-only email cover the rest, with offline reminders.</p>
           </article>
 
           <article class="feature">
@@ -371,7 +371,7 @@
             </span>
             <p class="mono feature-label">05 · Reports</p>
             <h3>Historical data and reports</h3>
-            <p>Historical charts and reports for selected date ranges and frequencies.</p>
+            <p>Scrollable historical charts with rolling Daily / Weekly / Monthly / Yearly ranges, a pinned axis, and CSV/PDF export via share sheet or download.</p>
           </article>
 
           <article class="feature">
@@ -391,11 +391,11 @@
         <div class="guidance-copy">
           <p class="eyebrow eyebrow-light">Appliance guidance</p>
           <h2 id="guidance-title">Know what your battery can carry.</h2>
-          <p class="guidance-lede">Pick the appliances you plan to use. AdlaWatt compares three inputs and gives a clear recommendation before the load is connected.</p>
+          <p class="guidance-lede">Pick the appliances you plan to use. AdlaWatt compares your remaining energy, current battery voltage, and each appliance's exact wattage and gives a clear recommendation before the load is connected. New loads above 8 W require quick registration.</p>
           <ul class="input-list">
             <li><span class="mono">01</span>Remaining energy in watt-hours</li>
             <li><span class="mono">02</span>Current battery voltage</li>
-            <li><span class="mono">03</span>Appliance power draw in watts</li>
+            <li><span class="mono">03</span>Appliance exact power draw in watts (1–600 W)</li>
           </ul>
         </div>
         <div class="decision-card">
@@ -442,12 +442,13 @@
             <h3 class="hardware-heading">Sensing and control</h3>
             <dl class="hardware-list">
               <div><dt>ESP32-S3</dt><dd>Controller and Wi-Fi communication</dd></div>
-              <div><dt>INA228 Solar + INA228 Load</dt><dd>Solar and load voltage/current</dd></div>
-              <div><dt>INA228</dt><dd>Battery voltage and current</dd></div>
+              <div><dt>INA228 Solar</dt><dd>Solar voltage / current</dd></div>
+              <div><dt>INA228 Load</dt><dd>Load voltage / current</dd></div>
               <div><dt>DS18B20</dt><dd>Solar panel temperature</dd></div>
-              <div><dt>DHT11</dt><dd>Interior temperature and humidity</dd></div>
-              <div><dt>Relay + 2× 5V fan</dt><dd>Load and cooling control</dd></div>
-              <div><dt>SPI TFT display</dt><dd>Local real-time information</dd></div>
+              <div><dt>DHT11</dt><dd>Interior temperature</dd></div>
+              <div><dt>Relay Module 5V 1 Channel</dt><dd>Load control</dd></div>
+              <div><dt>5V DC Fan</dt><dd>Cooling</dd></div>
+              <div><dt>SPI TFT Display</dt><dd>Local real-time information</dd></div>
             </dl>
           </div>
         </div>
@@ -457,6 +458,23 @@
           <div><span class="mono">Battery bank</span><strong>12 V · 60 Ah</strong></div>
           <div><span class="mono">Inverter</span><strong>1500 W</strong></div>
         </div>
+      </div>
+    </section>
+
+    <section id="team" class="section section-tint" aria-labelledby="team-title">
+      <div class="wrap">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">The team</p>
+            <h2 id="team-title">Developers.</h2>
+          </div>
+          <p class="section-aside">AdlaWatt Research and Development Team, Northern Bukidnon State College, Bukidnon, Philippines. Academic capstone project.</p>
+        </div>
+        <ul class="input-list">
+          <li><span class="mono">01</span><strong>Francis Adrian Idul</strong> — Programmer</li>
+          <li><span class="mono">02</span><strong>Rhics T. Geonzon</strong> — Documenter</li>
+          <li><span class="mono">03</span><strong>Troy M. Rojo</strong> — Data Analyst</li>
+        </ul>
       </div>
     </section>
 
@@ -597,7 +615,7 @@
       </div>
     </div>
     <div class="wrap footer-bottom">
-      <p>© 2025 AdlaWatt Research and Development Team</p>
+      <p>© 2026 AdlaWatt Research and Development Team</p>
       <p>Academic capstone project · No commercial license</p>
     </div>
   </footer>
