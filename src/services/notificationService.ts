@@ -3088,6 +3088,18 @@ const checkLastSeenStatus =
     }
 
     // ----------------------------------------------------------
+    // DEVICE-ONLY GATE: monitoring-stale / last-seen / hardware
+    // notifications fire ONLY while the DEVICE is online
+    // (device_status === 'Online'). Not while the device is
+    // offline, even if the app itself is connected to the
+    // internet. Battery status etc. require an online device.
+    // ----------------------------------------------------------
+    if (!isDeviceOnline(data.device_status)) {
+
+      return;
+    }
+
+    // ----------------------------------------------------------
     // MISSING LAST-SEEN TIMESTAMP
     // ----------------------------------------------------------
 
