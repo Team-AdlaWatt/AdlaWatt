@@ -5,6 +5,7 @@ import {
   Alert,
   BackHandler,
   Modal,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -145,24 +146,21 @@ export default function AdminNavBarTop() {
         ]}
       >
         <View style={styles.container}>
-          {adminName ? (
-            <View
-              style={styles.nameSlot}
-              accessibilityRole="header"
-              accessibilityLabel={`Admin signed in as ${adminName}`}
-            >
-              <AppText
-                variant="body"
-                style={styles.nameText}
-                numberOfLines={1}
-                ellipsizeMode="tail"
-              >
+          {/* logo (same trimmed asset as user NavBar), notification bell OMITTED */}
+          <Image source={require("@/assets/images/adlawatt-logo-header.trimmed.png")} style={styles.logo} resizeMode="contain" accessibilityIgnoresInvertColors />
+{adminName ? (
+            <Pressable style={styles.nameSlot} onPress={() => router.push(Routes.MENU)} accessibilityRole="button" accessibilityLabel={`Admin profile, signed in as ${adminName}`}>
+              <Ionicons name="person-circle-outline" size={20} color={colors.bar.text} style={{ marginRight: 6 }} />
+              <AppText variant="body" style={styles.nameText} numberOfLines={1} ellipsizeMode="tail">
                 {adminName}
               </AppText>
-            </View>
+            </Pressable>
           ) : (
             <View style={styles.nameSlot} />
           )}
+          <Pressable onPress={() => router.push(Routes.MENU)} accessibilityRole="button" accessibilityLabel="Admin profile" style={styles.menuButton}>
+            <Ionicons name="person-circle-outline" size={24} color={colors.bar.text} />
+          </Pressable>
 
           <Pressable
             onPress={() => setMenuVisible(true)}
@@ -278,6 +276,7 @@ const getStyles = (colors: AppColors) =>
       backgroundColor: colors.bar.background,
     },
 
+    logo: { width: 28, height: 28, marginRight: 8, flexShrink: 0 },
     nameSlot: {
       flex: 1,
       alignItems: "flex-start",
