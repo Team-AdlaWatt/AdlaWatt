@@ -40,7 +40,6 @@ interface AdminUsersTabProps {
   users: AdminUser[] | null;
   loading: boolean;
   error: string | null;
-  degraded: boolean;
   onRetry: () => void;
   onSelectUser: (user: AdminUser) => void;
 }
@@ -63,7 +62,6 @@ export default function AdminUsersTab({
   users,
   loading,
   error,
-  degraded,
   onRetry,
   onSelectUser,
 }: AdminUsersTabProps) {
@@ -112,33 +110,6 @@ export default function AdminUsersTab({
         accessibilityLabel="Search users"
         bottomGap={16}
       />
-
-      {degraded ? (
-        <View
-          style={[
-            styles.notice,
-            {
-              backgroundColor: "#FEF3C7",
-              borderColor: "#F59E0B",
-            },
-          ]}
-        >
-          <Ionicons
-            name="warning-outline"
-            size={16}
-            color="#92400E"
-          />
-
-          <AppText
-            variant="caption"
-            style={styles.noticeText}
-          >
-            Directory service not deployed — only your own
-            account is visible. Apply the admin directory
-            migration to list every user.
-          </AppText>
-        </View>
-      ) : null}
 
       <View
         style={[
@@ -258,7 +229,7 @@ export default function AdminUsersTab({
                         ]}
                         numberOfLines={1}
                       >
-                        Last data{" "}
+                        Last seen{" "}
                         {formatRelativeTime(
                           u.last_recorded_at,
                         )}
@@ -384,23 +355,6 @@ const styles = StyleSheet.create({
   },
 
   list: { gap: 8 },
-
-  notice: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 16,
-  },
-
-  noticeText: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 12,
-    color: "#92400E",
-  },
 
   // electronics `guideItem`
   guideItem: {

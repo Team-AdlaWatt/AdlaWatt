@@ -2,9 +2,10 @@
 // ADMIN USER DETAIL DATA
 //
 // Pure helpers for the Users directory + per-user detail modal.
-// Maps `get_admin_users()` / `get_admin_user_detail()` output onto
-// the admin tile + chart shapes. No React, no Supabase — every
-// function is deterministic and unit-tested.
+// Maps the admin directory SELECT rows and the client-side
+// history aggregate onto the admin tile + chart shapes. No
+// React, no Supabase — every function is deterministic and
+// unit-tested.
 //
 // Units honesty:
 //  - `solar_wh` / `load_wh` are ENERGY (Wh) summed per bucket.

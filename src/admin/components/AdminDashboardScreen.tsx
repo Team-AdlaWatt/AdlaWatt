@@ -70,8 +70,6 @@ export default function AdminDashboardScreen() {
     useState(false);
   const [usersError, setUsersError] =
     useState<string | null>(null);
-  const [usersDegraded, setUsersDegraded] =
-    useState(false);
 
   const [selectedUser, setSelectedUser] =
     useState<AdminUser | null>(null);
@@ -163,13 +161,11 @@ export default function AdminDashboardScreen() {
       if (result.data) {
         setUsers(result.data);
         setUsersError(null);
-        setUsersDegraded(result.degraded);
         return true;
       }
 
       setUsersError(result.error);
       setUsers(null);
-      setUsersDegraded(result.degraded);
       return false;
     } finally {
       setUsersLoading(false);
@@ -301,7 +297,6 @@ export default function AdminDashboardScreen() {
             users={users}
             loading={usersLoading}
             error={usersError}
-            degraded={usersDegraded}
             onRetry={handleRetry}
             onSelectUser={setSelectedUser}
           />

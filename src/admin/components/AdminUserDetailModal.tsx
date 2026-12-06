@@ -49,6 +49,7 @@ import {
   userSummaryTiles,
 } from "@/admin/userData";
 import {
+  ADMIN_HISTORY_MAX_ROWS,
   getAdminUserDetail,
   type AdminUser,
   type AdminUserDetail,
@@ -64,9 +65,10 @@ import type { ChartFrequency } from "@/services/analyticsService";
 //   3. History   — range selector + windowed summary tiles
 //   4. SoC / Solar / Load charts for the selected range
 //
-// Read-only. All data comes from admin-gated SECURITY DEFINER
-// RPCs; the modal never mutates. Range switching caches per range
-// and ignores stale responses.
+// Read-only. Data comes from ordinary SELECTs that the admin
+// RLS policies allow across all accounts; the modal never
+// mutates. Range switching caches per range and ignores stale
+// responses.
 // ============================================================
 
 interface AdminUserDetailModalProps {
@@ -466,6 +468,21 @@ export default function AdminUserDetailModal({
                       />
                     ))}
                   </View>
+
+                  {detail.truncated ? (
+                    <AppText
+                      variant="caption"
+                      style={[
+                        styles.rangeCaption,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      Dense range — totals and charts use the
+                      most recent{" "}
+                      {ADMIN_HISTORY_MAX_ROWS.toLocaleString()}{" "}
+                      samples.
+                    </AppText>
+                  ) : null}
                 </AnalyticsPrototypeCard>
 
                 {!hasHistory ? (
