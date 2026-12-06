@@ -444,13 +444,14 @@ export default function ElectronicsScreen() {
     setUnpluggedElectronics(name);
     setUnpluggedModalVisible(true);
     void loadSelectedElectronics();
-  }, [clearOverload, loadSelectedElectronics]);
+  }, [clearOverload, refreshMonitoring, loadSelectedElectronics]);
 
   const handleOverloadCutoff = useCallback(() => {
     // Prototype parity + activity log. No relay/AC-cutoff backend in app.
     clearOverload();
+    void refreshMonitoring();        // re-read battery status from monitoring
     void loadSelectedElectronics();
-  }, [clearOverload, loadSelectedElectronics]);
+  }, [clearOverload, refreshMonitoring, loadSelectedElectronics]);
 
   // ---- Unplug (existing behavior) ----
   const handleUnplug = useCallback(
