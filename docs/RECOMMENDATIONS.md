@@ -125,14 +125,7 @@ What you do well already:
 |     |          |                              |            | severe-weather conserve alerts move to future            |
 |     |          |                              |            | improvements.                                            |
 +-----+----------+------------------------------+------------+----------------------------------------------------------+
-| 15  | P2       | No crash reporting           | ✅ Done    | Crash reporting shipped: `src/services/sentry.ts`        |
-|     |          |                              |            | (preview-only, PII-scrubbed `beforeSend`, anonymous user |
-|     |          |                              |            | id, `captureAppError`) with the DSN from `.env.local` or |
-|     |          |                              |            | the EAS secret, init guarded for Jest/CI. OTA delivery   |
-|     |          |                              |            | ships via `expo-updates` with a pinned `runtimeVersion`  |
-|     |          |                              |            | so updates reach the installed preview APK (`25f2bcb`,   |
-|     |          |                              |            | `7da4dc7`). A separate production Sentry project remains |
-|     |          |                              |            | future work.                                             |
+| 15  | P2       | No crash reporting           | removed    | Crash reporting removed; no replacement                 |
 +-----+----------+------------------------------+------------+----------------------------------------------------------+
 
-Build order: complete — all 15 items closed. Optional follow-ups (not in scope): history prune + index, grouping RPC, on-device verification, production Sentry project.
+Build order: complete — all 15 items closed. Optional follow-ups (not in scope): history prune + index, grouping RPC, on-device verification.

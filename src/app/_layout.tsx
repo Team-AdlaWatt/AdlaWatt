@@ -39,10 +39,10 @@ LogBox.ignoreLogs([
 
 
 // Registers this install for remote push once a user session
-// exists. Same shape as SentryUserSync: it only calls a service
-// (no React state), so it cannot cascade renders. Failures are
-// absorbed inside the service, so a device without Play services
-// or a refused permission never blocks startup.
+// exists. It only calls a service (no React state), so it
+// cannot cascade renders. Failures are absorbed inside the
+// service, so a device without Play services or a refused
+// permission never blocks startup.
 function PushRegistrationSync() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -72,11 +72,9 @@ function PushRegistrationSync() {
 // throw inside AuthProvider / push registration still lands
 // on a recoverable screen, and fatal event-handler/timer
 // errors (which React boundaries never see) also get a retry
-// path. Sentry's RN integration reports unhandled rejections
-// on its own; we deliberately do NOT take over the screen for
-// them, so one stray background rejection can't interrupt a
-// demo. Sentry captures before the fallback renders — no
-// duplicate events.
+// path. We deliberately do NOT take over the screen for
+// background rejections, so one stray rejection can't
+// interrupt a demo.
 // ============================================================
 
 function RootLayout() {

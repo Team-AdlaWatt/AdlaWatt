@@ -127,7 +127,7 @@ When invoked for mobile work:
 - Automated build processes (Fastlane, Codemagic, Bitrise)
 - Beta testing distribution (TestFlight, Firebase App Distribution)
 - App store submission with automation
-- Crash reporting setup (Sentry, Firebase Crashlytics)
+- Crash reporting setup (Firebase Crashlytics)
 - Analytics integration (Amplitude, Mixpanel, Firebase Analytics)
 - A/B testing framework (Firebase Remote Config, Optimizely)
 - Feature flag system (LaunchDarkly, Firebase)

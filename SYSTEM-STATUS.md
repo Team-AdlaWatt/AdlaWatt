@@ -38,8 +38,7 @@ Status values: `Working`, `In progress`, `Limited`, `Available`, `Pending`.
 | Dark mode and font settings | Changes theme, font size, and font family. | `src/app/dashboard/menu.tsx` |
 | Deleted-account detection | Detects an account deleted while the app is open. | `src/services/accountSessionChecker.ts` |
 | OTA updates | Sends JavaScript updates without a new APK. | `app.json`, `docs/buildplan.md` |
-| Sentry crash reporting | Captures app errors for review. | `src/services/sentry.ts` |
-| Public site and QR download | Gives users a web page and QR code for the Android app. | `site/`, `README.md` |
+| Observability and tests | Logs, ESLint, and TypeScript checks. | `src/services/__tests__/` || Public site and QR download | Gives users a web page and QR code for the Android app. | `site/`, `README.md` |
 
 ## Implementation Not in the Paper
 
@@ -55,7 +54,7 @@ Status values: `Working`, `In progress`, `Limited`, `Available`, `Pending`.
 | Auth lifecycle | Supabase Auth, Google PKCE flow, username RPC, recovery links, and session checks. | `src/services/auth.ts` |
 | Localization | i18next with EN, FIL, and CEB locales and a saved preference. | `src/services/i18n.ts`, `src/locales/` |
 | Delivery | EAS build, Expo Updates OTA, runtime version, and an installable APK. | `app.json`, `eas.json` |
-| Observability and tests | Sentry, 54 Jest files, ESLint, and TypeScript checks. | `src/services/sentry.ts`, `src/services/__tests__/` |
+| Observability and tests | Logs, ESLint, and TypeScript checks. | `src/services/__tests__/` |
 | Public site | Static GitHub Pages, JSON-LD, sitemap, robots file, Open Graph image, and QR asset. | `site/` |
 
 ## Paper vs Current System
