@@ -47,7 +47,11 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
 
   let error: { message: string } | null = null;
 
-  if (payload.source === "catalog" && payload.catalogKey) {
+  const isGivenSource =
+    payload.source === "catalog" ||
+    (payload.source === "recent" && payload.recentType === "given");
+
+  if (isGivenSource && payload.catalogKey) {
     // `type='given'`, read-only catalog info -> `electronics`.
     const result = await supabase.from("electronics").upsert(
       {
@@ -62,6 +66,18 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
       },
       { onConflict: "user_id,catalog_key" },
     );
+    error = result.error;
+  } else if (payload.source === "recent" && payload.recentId) {
+    // RECENT custom: re-select existing row; do NOT duplicate.
+    const recentId = payload.recentId;
+    const result = await supabase
+      .from("electronics")
+      .update({
+        selection: true,
+        archive: false,
+      })
+      .eq("user_id", user.id)
+      .eq("app_id", recentId);
     error = result.error;
   } else {
     // `type='custom'` detected / typed electronics.

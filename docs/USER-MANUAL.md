@@ -162,6 +162,8 @@ The outlet watches for new loads. When something starts drawing more than **8 W*
 
 If several plug-ins are waiting, the panel shows `1 of N waiting` and moves to the next item after each save. **Minimize (Auto-returns in 10s)** hides the panel for 10 seconds, then it returns automatically. While entries are still pending, a red **N Mandatory Entry Pending** banner stays on the Electronics screen with **Open Now**.
 
+The panel has three tabs: **Detected**, **Recent**, **Catalog**. **Recent** lists electronics you already registered, newest first. Tap a recent item instead of typing it again — no re-entry. But a recent item can be added only if its watts match what's now plugged in: within a small tolerance (a little higher or lower), and its watts are still inside the current load detected. If the watts don't match, **Save & Track Electronics** stays disabled. Capacity + advisable checks still apply. Re-adding a recent item re-selects it (no duplicate).
+
 If the item is already in the catalog, switch to the **Catalog** tab: its watts and area are filled in and read-only.
 
 ### 7.2. Picking electronics from the catalog

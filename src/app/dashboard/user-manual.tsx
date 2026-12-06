@@ -525,6 +525,23 @@ export default function UserManualScreen() {
                 until the queue is cleared.
               </ManualCallout>
               <Para>
+                Three tabs: Detected,
+                Recent, Catalog. Recent
+                lists electronics you
+                already registered; tap to
+                re-add — no re-entry. A
+                recent can be added only if
+                its watts match what&apos;s now
+                plugged in (small tolerance;
+                a little higher or lower)
+                and are still inside the
+                current load; otherwise
+                Save &amp; Track is disabled.
+                Re-adding re-selects (no
+                duplicate). Capacity still
+                applies.
+              </Para>
+              <Para>
                 Catalog tab: choose an
                 existing item and its watts
                 and area come in read-only.
