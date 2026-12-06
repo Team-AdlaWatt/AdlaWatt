@@ -165,6 +165,7 @@ export default function UserManualScreen() {
           >
             Green buttons open the live screen.
             Return here via Menu → User Manual.
+            Updated December 2026.
           </AppText>
         </View>
 
@@ -480,7 +481,7 @@ export default function UserManualScreen() {
             number="7"
             title="Electronics: What Can I Safely Use?"
             icon="bulb"
-            subtitle="Badges, picking, customs, archives."
+            subtitle="Detection, badges, picks, customs, archives."
           >
             <Bullet>
               OK to use — within your safe
@@ -494,10 +495,47 @@ export default function UserManualScreen() {
             </Bullet>
 
             <ManualSubRow
-              label="7.1 Picking from the catalog"
+              label="7.1 Plug-in detection and registration"
               expanded={openRow === "s7.1"}
               onToggle={() =>
                 toggleRow("s7.1")
+              }
+            >
+              <Para>
+                When the outlet detects a new
+                load above 8 W, the
+                Electronics Detected (&gt;
+                8W) panel opens, marked
+                Mandatory • Cannot Skip.
+                Registration keeps the
+                plugged-in list and advice
+                accurate.
+              </Para>
+              <Step n="1" text="On the Detected tab, enter the name, exact watts, and area (pick or type)." />
+              <Step n="2" text="Optionally add a photo: Upload Photo (gallery) or Take Photo (camera)." />
+              <Step n="3" text="Tap Save & Track Electronics." />
+              <ManualCallout kind="note">
+                Several plug-ins queue as
+                1 of N waiting. Minimize
+                (Auto-returns in 10s) hides
+                the panel for 10 seconds,
+                then it returns. A red N
+                Mandatory Entry Pending
+                banner with Open Now stays
+                until the queue is cleared.
+              </ManualCallout>
+              <Para>
+                Catalog tab: choose an
+                existing item and its watts
+                and area come in read-only.
+              </Para>
+            </ManualSubRow>
+
+            <ManualSubRow
+              label="7.2 Picking from the catalog"
+              expanded={openRow === "s7.2"}
+              onToggle={() =>
+                toggleRow("s7.2")
               }
             >
               <Step n="1" text="Open Electronics and tap Select Electronics." />
@@ -516,14 +554,14 @@ export default function UserManualScreen() {
             </ManualSubRow>
 
             <ManualSubRow
-              label="7.2 Adding a custom electronics item"
-              expanded={openRow === "s7.2"}
+              label="7.3 Adding a custom electronics item"
+              expanded={openRow === "s7.3"}
               onToggle={() =>
-                toggleRow("s7.2")
+                toggleRow("s7.3")
               }
             >
               <Step n="1" text="In the selection modal, tap Add Custom." />
-              <Step n="2" text="Enter name, minimum and maximum wattage." />
+              <Step n="2" text="Enter the name and one exact wattage (1–600 W) — no min/max." />
               <Step n="3" text="Photo (optional): tap the photo area, Choose from Library, pick an image (5 MB max). Attaches on save; otherwise the default icon is used." />
               <Step n="4" text="Tap Add — it registers, ready for recommendation." />
               <ManualCallout kind="tip">
@@ -535,10 +573,10 @@ export default function UserManualScreen() {
             </ManualSubRow>
 
             <ManualSubRow
-              label="7.3 3-dot menu: edit, archive, delete"
-              expanded={openRow === "s7.3"}
+              label="7.4 3-dot menu: edit, archive, delete"
+              expanded={openRow === "s7.4"}
               onToggle={() =>
-                toggleRow("s7.3")
+                toggleRow("s7.4")
               }
             >
               <Bullet>
@@ -561,10 +599,10 @@ export default function UserManualScreen() {
             </ManualSubRow>
 
             <ManualSubRow
-              label="7.4 Archives"
-              expanded={openRow === "s7.4"}
+              label="7.5 Archives"
+              expanded={openRow === "s7.5"}
               onToggle={() =>
-                toggleRow("s7.4")
+                toggleRow("s7.5")
               }
             >
               <Step n="1" text="Tap Archived below the search box (count shown)." />
@@ -573,10 +611,10 @@ export default function UserManualScreen() {
             </ManualSubRow>
 
             <ManualSubRow
-              label="7.5 Select all and reset"
-              expanded={openRow === "s7.5"}
+              label="7.6 Select all and reset"
+              expanded={openRow === "s7.6"}
               onToggle={() =>
-                toggleRow("s7.5")
+                toggleRow("s7.6")
               }
             >
               <Para>
@@ -588,10 +626,10 @@ export default function UserManualScreen() {
             </ManualSubRow>
 
             <ManualSubRow
-              label="7.6 Sorting the list"
-              expanded={openRow === "s7.6"}
+              label="7.7 Sorting the list"
+              expanded={openRow === "s7.7"}
               onToggle={() =>
-                toggleRow("s7.6")
+                toggleRow("s7.7")
               }
             >
               <Para>
@@ -622,19 +660,29 @@ export default function UserManualScreen() {
             subtitle="History, trends, and exports."
           >
             <Para>
-              Pick a From/To range (never
-              future dates) and a frequency
-              — Daily, Weekly, Monthly,
-              Yearly. Sections: Battery,
-              Solar, Energy, Health, Usage.
+              Each chart card has its own
+              Daily, Weekly, Monthly, or
+              Yearly toggle. Ranges end at
+              the newest reading: Daily =
+              last 24 hours, Weekly = last 7
+              days, Monthly = last month,
+              Yearly = last year. Changing
+              one card does not change the
+              others.
+            </Para>
+            <Para>
+              Swipe a chart sideways to
+              scroll; the wattage axis stays
+              pinned left and the newest
+              reading is on the right.
             </Para>
 
-            <Step n="1" text="Open Analytics and go to the Generate Report panel at the bottom." />
-            <Step n="2" text="Choose frequency from the dropdown." />
-            <Step n="3" text="Tap From date and To date — calendar modals appear." />
+            <Step n="1" text="Open Analytics and go to the Generate Overall Report card." />
+            <Step n="2" text="Choose Daily, Weekly, Monthly, or Yearly, or set From and To yourself." />
+            <Step n="3" text="The buttons fill From and To for you; manual dates stay put until you change them." />
             <Step n="4" text="Tap Export CSV (spreadsheet data) or Export PDF (formatted report)." />
-            <Step n="5" text="On phones the file is saved straight to your Download folder — the first export asks you to pick a folder once, so choose or create Download/AdlaWatt. A panel then confirms where it landed: Open file shows the report right away (PDF opens in your document viewer, CSV opens in an in-app preview) — there is no share chooser. If you skip the folder picker the report still opens directly. On web it downloads." />
-            <Step n="6" text="Exporting… locks the buttons until done — no double taps." />
+            <Step n="5" text="On phones the system share sheet opens to send or save the file, then a panel shows the filename, Device storage, and Open file. On web the file downloads." />
+            <Step n="6" text="Buttons show Preparing... then Generating CSV or PDF and stay locked until done — no double taps." />
 
             <ManualCallout kind="note">
               Long periods make large PDFs:
@@ -649,7 +697,7 @@ export default function UserManualScreen() {
               icon="bar-chart"
             />
             <ManualOpenButton
-              label="Generate Report"
+              label="Generate Overall Report"
               route={{
                 pathname: "/dashboard/analytics",
                 params: { focus: "report" },
@@ -673,22 +721,33 @@ export default function UserManualScreen() {
               Normal — routine: charging
               started, fully charged,
               solar changed, device
-              online.
+              online, device offline.
             </Bullet>
             <Bullet>
               Alert — needs attention:
               low battery (≤20%), unsafe
               DoD, critical heat, stale or
-              missing data, unsafe load on
-              low battery.
+              missing data while online,
+              unsafe load on low battery.
             </Bullet>
+
+            <ManualCallout kind="warning">
+              Hardware alerts run only while
+              the unit is Online. When it goes
+              offline they pause — the Device
+              Offline notification and
+              Dashboard Offline status are the
+              signal to check the unit.
+            </ManualCallout>
 
             <ManualCallout kind="note">
               Email Notifications (Menu →
               Preferences, default ON)
               emails alert-type events
               only — in-app rows are always
-              kept. Reminders (default ON)
+              kept, and hardware alerts
+              email only while the unit is
+              Online. Reminders (default ON)
               are on-device banners — a
               daily evening review and a
               low-sun morning advisory —
@@ -756,15 +815,20 @@ export default function UserManualScreen() {
             subtitle="Is the unit itself healthy?"
           >
             <Para>
-              Every IoT and power part
-              (ESP32, sensors, relay,
-              display, fan, buck
-              converter) shows live Active
-              / Inactive with photos. If
-              the Dashboard reads Offline
-              while your phone is online,
-              an Inactive part here points
-              to the unit side (power,
+              The eight installed parts —
+              ESP32-S3, INA228 Solar, INA228
+              Load, DS18B20, DHT11, Relay
+              Module 5V 1 Channel, SPI TFT
+              Display, and 5V DC Fan — show
+              live Active / Inactive with
+              photos.
+            </Para>
+            <Para>
+              If the ESP32 is offline, all
+              parts show Inactive. If the
+              Dashboard reads Offline while
+              your phone is online, that
+              points to the unit side (power,
               wiring, or its Wi-Fi) — not
               the app.
             </Para>
@@ -847,7 +911,7 @@ export default function UserManualScreen() {
             <Faq
               id="q1"
               q="Dashboard frozen or device Offline?"
-              a="Check phone internet first. If the phone is online, the unit lost Wi-Fi or power — confirm it is powered and in range, wait a few minutes. A Monitoring Data Stale alert means the app side works and the unit side is silent."
+              a="Check phone internet first. If the phone is online, the unit lost Wi-Fi or power — confirm it is powered and in range, then wait for the heartbeat. Hardware alerts, including Monitoring Data Stale, run only while the unit is Online; an offline unit shows Offline and a Device Offline notification instead."
               openRow={openRow}
               onToggle={toggleRow}
             />
@@ -868,14 +932,21 @@ export default function UserManualScreen() {
             <Faq
               id="q4"
               q="Photo upload fails?"
-              a="Library-only, 5 MB max. Over-limit: pick a smaller image. Permission error: allow photo access in device Settings and retry."
+              a="Library-only for custom items, 5 MB max. Over-limit: pick a smaller image. Permission error: allow photo access in device Settings and retry. The mandatory register panel can also use the camera."
               openRow={openRow}
               onToggle={toggleRow}
             />
             <Faq
               id="q5"
               q="Export fails or produces nothing?"
-              a="Widen the date range — empty ranges export nothing. Large ranges take seconds (Exporting… shows). On web, check downloads and the popup blocker."
+              a="Widen the date range — empty ranges export nothing. On phones, the share sheet and generating step take a few seconds for large ranges; use Open file in the confirmation panel. On web, check downloads and the popup blocker."
+              openRow={openRow}
+              onToggle={toggleRow}
+            />
+            <Faq
+              id="q8"
+              q="Why must I register what I plugged in?"
+              a="The outlet saw a new load above 8 W. Enter the name, exact watts, and area, then Save & Track Electronics. Minimize hides the panel for only 10 seconds; it returns until the entry is saved."
               openRow={openRow}
               onToggle={toggleRow}
             />
@@ -935,8 +1006,24 @@ export default function UserManualScreen() {
               def="Estimated runtime at current load (e.g. 7h 45m)."
             />
             <Term
+              term="Plug-in detection"
+              def="The outlet notices a new load above 8 W and asks you to register it."
+            />
+            <Term
               term="ESP32"
               def="Unit microcontroller reading sensors over Wi-Fi."
+            />
+            <Term
+              term="INA228"
+              def="Current/voltage sensor — one for solar input, one for load."
+            />
+            <Term
+              term="DS18B20"
+              def="Solar-panel temperature sensor."
+            />
+            <Term
+              term="DHT11"
+              def="Interior temperature sensor."
             />
             <Term
               term="Real-time updates"
@@ -944,7 +1031,7 @@ export default function UserManualScreen() {
             />
             <Term
               term="Normal vs Alert"
-              def="Informational vs needs-attention (alerts email + vibrate)."
+              def="Informational vs needs-attention (alerts email + vibrate while online)."
             />
             <Term
               term="Activity log"
