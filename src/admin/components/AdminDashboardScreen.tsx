@@ -20,13 +20,14 @@ import AdminNavBarTop from "@/admin/components/AdminNavBarTop";
 import AdminScreenContainer from "@/admin/components/AdminScreenContainer";
 import AdminAnalyticsTab from "@/admin/components/AdminAnalyticsTab";
 import AdminUsersTab from "@/admin/components/AdminUsersTab";
+import AdminUserDetailModal from "@/admin/components/AdminUserDetailModal";
 import {
   getAdminFleetHistory,
   getAdminFleetOverview,
-  getAdminFleetUsers,
+  getAdminUsers,
   type AdminFleetHistoryPoint,
   type AdminFleetOverview,
-  type AdminFleetUser,
+  type AdminUser,
 } from "@/services/adminService";
 import type {
   AdminHistoryRange,
@@ -64,11 +65,16 @@ export default function AdminDashboardScreen() {
     useState<HistoryByRange>({});
 
   const [users, setUsers] =
-    useState<AdminFleetUser[] | null>(null);
+    useState<AdminUser[] | null>(null);
   const [usersLoading, setUsersLoading] =
     useState(false);
   const [usersError, setUsersError] =
     useState<string | null>(null);
+  const [usersDegraded, setUsersDegraded] =
+    useState(false);
+
+  const [selectedUser, setSelectedUser] =
+    useState<AdminUser | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [historyLoading, setHistoryLoading] =
@@ -152,16 +158,18 @@ export default function AdminDashboardScreen() {
     setUsersLoading(true);
 
     try {
-      const result = await getAdminFleetUsers();
+      const result = await getAdminUsers();
 
       if (result.data) {
         setUsers(result.data);
         setUsersError(null);
+        setUsersDegraded(result.degraded);
         return true;
       }
 
       setUsersError(result.error);
       setUsers(null);
+      setUsersDegraded(result.degraded);
       return false;
     } finally {
       setUsersLoading(false);
@@ -293,12 +301,21 @@ export default function AdminDashboardScreen() {
             users={users}
             loading={usersLoading}
             error={usersError}
+            degraded={usersDegraded}
             onRetry={handleRetry}
+            onSelectUser={setSelectedUser}
           />
         ) : null}
 
         <Copyright />
       </PullRefreshScroll>
+
+      <AdminUserDetailModal
+        key={selectedUser?.id ?? "closed"}
+        visible={selectedUser !== null}
+        user={selectedUser}
+        onClose={() => setSelectedUser(null)}
+      />
     </AdminScreenContainer>
   );
 }

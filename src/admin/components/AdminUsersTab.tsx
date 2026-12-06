@@ -1,35 +1,48 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 
 import AppInput from "@/components/ui/AppInput";
 import AppText from "@/components/ui/AppText";
 import EmptyState from "@/components/ui/EmptyState";
 import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import UserAvatar from "@/components/ui/UserAvatar";
+import { Touch } from "@/constants/sizing";
 import {
   AdminTabError,
   AdminTabLoading,
 } from "@/admin/components/AdminTabShared";
-import type { AdminFleetUser } from "@/services/adminService";
+import {
+  formatRelativeTime,
+  isUserOnline,
+  userDisplayName,
+} from "@/admin/userData";
+import type { AdminUser } from "@/services/adminService";
 import { useAppColors } from "@/hooks/useAppColors";
 
 // ============================================================
-// ADMIN USERS TAB (read-only)
+// ADMIN USERS TAB (read-only directory)
 //
 // ScreenHeaderCard + electronics card language
 // (src/app/dashboard/electronics.tsx): `pluggedCard` shell,
 // `guideItem` rows, 44px avatar, `statusBadge` role pill,
-// `autoDetectBadge` "Read-only". No edit/delete; no press.
-// Users are fetched by the parent so pull-to-refresh +
-// retry + polling all refresh the list.
+// `autoDetectBadge` "Read-only". Every row is a pressable that
+// opens AdminUserDetailModal (profile + live snapshot + history).
+// Users are fetched by the parent so pull-to-refresh + retry +
+// polling all refresh the list.
 // ============================================================
 
 interface AdminUsersTabProps {
-  users: AdminFleetUser[] | null;
+  users: AdminUser[] | null;
   loading: boolean;
   error: string | null;
+  degraded: boolean;
   onRetry: () => void;
+  onSelectUser: (user: AdminUser) => void;
 }
 
 const ADMIN_ROLES = new Set(["admin"]);
@@ -50,7 +63,9 @@ export default function AdminUsersTab({
   users,
   loading,
   error,
+  degraded,
   onRetry,
+  onSelectUser,
 }: AdminUsersTabProps) {
   const colors = useAppColors();
   const [query, setQuery] = useState("");
@@ -97,6 +112,33 @@ export default function AdminUsersTab({
         accessibilityLabel="Search users"
         bottomGap={16}
       />
+
+      {degraded ? (
+        <View
+          style={[
+            styles.notice,
+            {
+              backgroundColor: "#FEF3C7",
+              borderColor: "#F59E0B",
+            },
+          ]}
+        >
+          <Ionicons
+            name="warning-outline"
+            size={16}
+            color="#92400E"
+          />
+
+          <AppText
+            variant="caption"
+            style={styles.noticeText}
+          >
+            Directory service not deployed — only your own
+            account is visible. Apply the admin directory
+            migration to list every user.
+          </AppText>
+        </View>
+      ) : null}
 
       <View
         style={[
@@ -148,21 +190,30 @@ export default function AdminUsersTab({
         ) : (
           <View style={styles.list}>
             {filtered.map((u) => {
-              const name =
-                u.username || u.email || u.id;
+              const name = userDisplayName(u);
               const joined = formatJoined(u.created_at);
-              const role = u.role || "user";
+              const role = u.role || "household";
               const isAdmin = ADMIN_ROLES.has(role);
+              const online = isUserOnline(u.device_status);
+              const battery =
+                u.battery_level == null
+                  ? null
+                  : Math.round(u.battery_level);
 
               return (
-                <View
+                <Pressable
                   key={u.id}
-                  style={[
+                  onPress={() => onSelectUser(u)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View details for ${name}`}
+                  style={({ pressed }) => [
                     styles.guideItem,
                     {
                       backgroundColor: colors.surface,
-                      borderColor: colors.dashboard.cardBorder,
+                      borderColor:
+                        colors.dashboard.cardBorder,
                     },
+                    pressed && styles.pressed,
                   ]}
                 >
                   <UserAvatar
@@ -197,30 +248,86 @@ export default function AdminUsersTab({
                           .join(" · ")}
                       </AppText>
                     ) : null}
+
+                    {u.last_recorded_at ? (
+                      <AppText
+                        variant="caption"
+                        style={[
+                          styles.meta,
+                          { color: colors.textSecondary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        Last data{" "}
+                        {formatRelativeTime(
+                          u.last_recorded_at,
+                        )}
+                      </AppText>
+                    ) : null}
                   </View>
 
-                  <View
-                    style={[
-                      styles.statusBadge,
-                      {
-                        backgroundColor: isAdmin
-                          ? "#FEF3C7"
-                          : "#DCFCE7",
-                      },
-                    ]}
-                  >
-                    <AppText
-                      variant="caption"
-                      style={[
-                        styles.statusBadgeText,
-                        { color: isAdmin ? "#92400E" : "#166534" },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {role}
-                    </AppText>
+                  <View style={styles.right}>
+                    <View style={styles.statusLine}>
+                      <View
+                        style={[
+                          styles.dot,
+                          {
+                            backgroundColor: online
+                              ? "#16A34A"
+                              : "#9CA3AF",
+                          },
+                        ]}
+                      />
+
+                      <AppText
+                        variant="caption"
+                        style={[
+                          styles.statusText,
+                          { color: colors.textSecondary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {battery == null
+                          ? u.device_status ?? "—"
+                          : `${battery}%`}
+                      </AppText>
+                    </View>
+
+                    <View style={styles.roleRow}>
+                      <View
+                        style={[
+                          styles.statusBadge,
+                          {
+                            backgroundColor: isAdmin
+                              ? "#FEF3C7"
+                              : "#DCFCE7",
+                          },
+                        ]}
+                      >
+                        <AppText
+                          variant="caption"
+                          style={[
+                            styles.statusBadgeText,
+                            {
+                              color: isAdmin
+                                ? "#92400E"
+                                : "#166534",
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {role}
+                        </AppText>
+                      </View>
+
+                      <Ionicons
+                        name="chevron-forward"
+                        size={16}
+                        color={colors.textSecondary}
+                      />
+                    </View>
                   </View>
-                </View>
+                </Pressable>
               );
             })}
           </View>
@@ -278,6 +385,23 @@ const styles = StyleSheet.create({
 
   list: { gap: 8 },
 
+  notice: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 16,
+  },
+
+  noticeText: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 12,
+    color: "#92400E",
+  },
+
   // electronics `guideItem`
   guideItem: {
     flexDirection: "row",
@@ -286,13 +410,42 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: 16,
     padding: 10,
+    minHeight: Touch.target,
   },
+
+  pressed: { opacity: 0.75 },
 
   info: { flex: 1, minWidth: 0 },
 
   name: { fontSize: 12, fontWeight: "800" },
 
   meta: { fontSize: 12, marginTop: 1 },
+
+  right: {
+    alignItems: "flex-end",
+    gap: 4,
+    flexShrink: 0,
+  },
+
+  statusLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+
+  dot: {
+    width: 7,
+    height: 7,
+    borderRadius: 999,
+  },
+
+  statusText: { fontSize: 12, fontWeight: "700" },
+
+  roleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
 
   // electronics `statusBadge`
   statusBadge: {
