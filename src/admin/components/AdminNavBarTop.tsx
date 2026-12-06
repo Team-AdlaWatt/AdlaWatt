@@ -19,43 +19,42 @@ import {
   useAppColors,
   type AppColors,
 } from "@/hooks/useAppColors";
-import { Bar } from "@/constants/sizing";
+import { Bar, Card, Touch, Type } from "@/constants/sizing";
 import { Radius } from "@/constants/theme";
 import { Routes } from "@/constants/routes";
 import { performSignOut } from "@/services/signOut";
-import { useAuth } from "@/context/AuthContext";
 
 // ============================================================
 // ADMIN NAV BAR TOP (English-only, pinned light)
 //
-// Green header + yellow accent shell. Admin name on the left;
-// a hamburger button on the right opens an account menu with
-// Log Out and Exit (Exit hidden on iOS). All strings hardcoded
-// English so household language switches cannot affect admin.
+// Geometry-exact match to the household `Navbar`
+// (src/components/layout/Navbar.tsx). Only differences:
+//   - NO notification bell
+//   - NO avatar / profile picture
+//   - plain "Admin" text beside the hamburger (no username)
+// Hamburger opens an account menu: Log Out / Exit.
+// `logoSize` + `LOGO_ASPECT` + `navBarDimensions` are copied
+// verbatim from Navbar.tsx so the logo is identical; the user
+// navbar is canonical and is NOT modified.
 // ============================================================
 
 export default function AdminNavBarTop() {
   const colors = useAppColors();
 
-  const { profileUsername, user: authUser } =
-    useAuth();
-
-  const fallbackName =
-    authUser?.email?.split("@")[0] || null;
-
-  const adminName = profileUsername || fallbackName;
-
-  const { width: screenWidth } =
-    useWindowDimensions();
+  const { width: screenWidth } = useWindowDimensions();
 
   const insets = useSafeAreaInsets();
 
   const [menuVisible, setMenuVisible] = useState(false);
 
   const styles = useMemo(
-    () => getStyles(colors),
-    [colors],
+    () => getStyles(colors, screenWidth),
+    [colors, screenWidth],
   );
+
+  // `Admin` hidden below 380dp exactly like the username in
+  // Navbar (screenWidth >= 380 -> show).
+  const showAdminText = screenWidth >= 380;
 
   const closeMenu = () => setMenuVisible(false);
 
@@ -146,29 +145,48 @@ export default function AdminNavBarTop() {
         ]}
       >
         <View style={styles.container}>
-          {/* logo (same trimmed asset as user NavBar), notification bell OMITTED */}
-          <Image source={require("@/assets/images/adlawatt-logo-header.trimmed.png")} style={styles.logo} resizeMode="contain" accessibilityIgnoresInvertColors />
-<View style={styles.nameSlot} accessibilityRole="header" accessibilityLabel="Admin">
-              <AppText variant="body" style={styles.nameText} numberOfLines={1}>Admin</AppText>
-            </View>
-
-          <Pressable
-            onPress={() => setMenuVisible(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Account menu"
-            style={({ pressed }) => [
-              styles.menuButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Ionicons
-              name="menu-outline"
-              size={24}
-              color={colors.bar.text}
+          {/* LOGO (same trimmed asset + size as user Navbar) */}
+          <View style={styles.leftCluster}>
+            <Image
+              source={require("@/assets/images/adlawatt-logo-header.trimmed.png")}
+              style={styles.logo}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
             />
-          </Pressable>
+          </View>
+
+          {/* RIGHT CLUSTER: "Admin" + hamburger. No bell, no avatar. */}
+          <View style={styles.actions}>
+            {showAdminText ? (
+              <AppText
+                variant="caption"
+                style={styles.adminText}
+                numberOfLines={1}
+                accessibilityRole="header"
+              >
+                Admin
+              </AppText>
+            ) : null}
+
+            <Pressable
+              onPress={() => setMenuVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Account menu"
+              style={({ pressed }) => [
+                styles.menuButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Ionicons
+                name="menu-outline"
+                size={Touch.icon}
+                color={colors.bar.text}
+              />
+            </Pressable>
+          </View>
         </View>
 
+        {/* SECONDARY ACCENT LINE */}
         <View style={styles.accentLine} />
       </View>
 
@@ -181,10 +199,7 @@ export default function AdminNavBarTop() {
         <Pressable
           style={[
             styles.overlay,
-            {
-              paddingTop:
-                insets.top + Bar.appBar + 4,
-            },
+            { paddingTop: insets.top + Bar.appBar + 4 },
           ]}
           onPress={closeMenu}
         >
@@ -208,10 +223,7 @@ export default function AdminNavBarTop() {
                 color={colors.error}
               />
 
-              <AppText
-                variant="body"
-                style={styles.logoutText}
-              >
+              <AppText variant="body" style={styles.logoutText}>
                 Log Out
               </AppText>
             </Pressable>
@@ -232,10 +244,7 @@ export default function AdminNavBarTop() {
                   color={colors.text}
                 />
 
-                <AppText
-                  variant="body"
-                  style={styles.exitText}
-                >
+                <AppText variant="body" style={styles.exitText}>
                   Exit
                 </AppText>
               </Pressable>
@@ -247,7 +256,51 @@ export default function AdminNavBarTop() {
   );
 }
 
-const getStyles = (colors: AppColors) =>
+// ---- Verbatim copy from src/components/layout/Navbar.tsx ----
+const LOGO_ASPECT = 936 / 472;
+
+const navBarDimensions = {
+  accentHeight: 3,
+  logoHorizontalGap: 8,
+  logoVerticalPad: 4,
+  logoZoomOut: 5,
+  logoReservedRight: 48 + 8,
+};
+
+function logoSize(screenWidth: number): {
+  width: number;
+  height: number;
+} {
+  const appBar = Bar.appBar;
+
+  let height =
+    appBar -
+    navBarDimensions.accentHeight -
+    2 * navBarDimensions.logoVerticalPad -
+    navBarDimensions.logoZoomOut;
+
+  let width = height * LOGO_ASPECT;
+
+  const maxWidth = Math.max(
+    1,
+    screenWidth -
+      2 * Card.padding -
+      navBarDimensions.logoReservedRight -
+      navBarDimensions.logoHorizontalGap,
+  );
+
+  if (width > maxWidth) {
+    width = maxWidth;
+    height = Math.min(height, width / LOGO_ASPECT);
+  }
+
+  return { width, height };
+}
+
+const getStyles = (
+  colors: AppColors,
+  screenWidth: number,
+) =>
   StyleSheet.create({
     wrapper: {
       width: "100%",
@@ -262,43 +315,50 @@ const getStyles = (colors: AppColors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 16,
+      paddingHorizontal: Card.padding,
       backgroundColor: colors.bar.background,
     },
 
-    logo: { width: 28, height: 28, marginRight: 8, flexShrink: 0 },
-    nameSlot: {
-      flex: 1,
-      alignItems: "flex-start",
-      justifyContent: "center",
-      paddingHorizontal: 8,
+    leftCluster: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      flexShrink: 1,
       minWidth: 0,
     },
 
-    nameText: {
+    logo: logoSize(screenWidth),
+
+    actions: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      flexShrink: 1,
+      minWidth: 0,
+    },
+
+    adminText: {
       color: colors.bar.text,
-      fontSize: 14,
+      fontSize: Type.caption,
       fontWeight: "600",
-      textAlign: "left",
+      maxWidth: 100,
+      flexShrink: 1,
     },
 
     menuButton: {
-      width: 48,
-      height: 48,
+      width: Touch.target,
+      height: Touch.target,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: Radius.md,
     },
 
     accentLine: {
       width: "100%",
-      height: 3,
+      height: navBarDimensions.accentHeight,
       backgroundColor: colors.bar.accent,
     },
 
-    pressed: {
-      opacity: 0.7,
-    },
+    pressed: { opacity: 0.7 },
 
     overlay: {
       flex: 1,
@@ -313,7 +373,7 @@ const getStyles = (colors: AppColors) =>
       backgroundColor: colors.surface,
       borderRadius: Radius.lg,
       borderWidth: 2,
-      borderColor: colors.cardBorder,
+      borderColor: colors.dashboard.cardBorder,
       paddingVertical: 8,
       boxShadow: "0px 4px 12px rgba(0,0,0,0.18)",
     },
@@ -329,17 +389,11 @@ const getStyles = (colors: AppColors) =>
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
-      minHeight: 48,
+      minHeight: Touch.target,
       paddingHorizontal: 16,
     },
 
-    logoutText: {
-      color: colors.error,
-      fontWeight: "700",
-    },
+    logoutText: { color: colors.error, fontWeight: "700" },
 
-    exitText: {
-      color: colors.text,
-      fontWeight: "700",
-    },
+    exitText: { color: colors.text, fontWeight: "700" },
   });

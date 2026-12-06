@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo } from "react";
 import {
   ActivityIndicator,
@@ -8,7 +7,6 @@ import {
 } from "react-native";
 
 import AppText from "@/components/ui/AppText";
-import AnalyticsPrototypeCard from "@/components/AnalyticsPrototypeCard";
 import { formatLastUpdated } from "@/admin/format";
 import {
   useAppColors,
@@ -80,19 +78,6 @@ export function AdminTabError({
   );
 }
 
-interface AdminTabHeaderProps {
-  title: string;
-  subtitle: string;
-}
-
-export function AdminTabHeader({ title, subtitle, icon = "grid-outline" }: AdminTabHeaderProps & { icon?: keyof typeof Ionicons.glyphMap }) {
-  return (
-    <AnalyticsPrototypeCard title={title} icon={icon}>
-      <AppText variant="caption" style={{ color: "inherit" }}>{subtitle}</AppText>
-    </AnalyticsPrototypeCard>
-  );
-}
-
 interface AdminFreshnessProps {
   lastUpdated: string | null;
   stale: boolean;
@@ -159,25 +144,6 @@ const getStyles = (colors: AppColors) =>
 
     pressed: {
       opacity: 0.7,
-    },
-
-    headerCard: {
-      width: "100%",
-      backgroundColor: colors.glass.white,
-      borderWidth: 3,
-      borderColor: colors.cardBorder,
-      borderRadius: 15,
-      padding: 18,
-      gap: 6,
-    },
-
-    headerTitle: {
-      color: colors.text,
-      fontWeight: "700",
-    },
-
-    headerSub: {
-      color: colors.textSecondary,
     },
 
     freshnessRow: {

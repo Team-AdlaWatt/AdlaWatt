@@ -11,7 +11,6 @@ import {
   formatEnergyWh,
   formatHistoryLabel,
   formatLastUpdated,
-  formatMetricValue,
   formatPowerW,
   formatSolarKwh,
   formatVoltage,
@@ -55,12 +54,6 @@ describe("admin format helpers", () => {
   test("power keeps one decimal and a null dash", () => {
     expect(formatPowerW(0.6)).toBe("0.6 W");
     expect(formatPowerW(null)).toBe("—");
-  });
-
-  test("metric values use the correct unit", () => {
-    expect(formatMetricValue("battery", 76.4)).toBe("76%");
-    expect(formatMetricValue("solar", 0.1)).toBe("0.1 Wh");
-    expect(formatMetricValue("load", 0.6)).toBe("0.6 W");
   });
 
   test("history labels follow the selected range", () => {

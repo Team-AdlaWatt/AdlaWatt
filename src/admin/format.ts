@@ -7,10 +7,7 @@
 // the device locale, same as before the extraction.
 // ============================================================
 
-import type {
-  AdminHistoryMetric,
-  AdminHistoryRange,
-} from "@/admin/constants";
+import type { AdminHistoryRange } from "@/admin/constants";
 
 export function formatBatteryPercent(
   value: number | null,
@@ -46,21 +43,6 @@ export function formatPowerW(
   }
 
   return `${watts.toFixed(1)} W`;
-}
-
-export function formatMetricValue(
-  metric: AdminHistoryMetric,
-  value: number,
-): string {
-  if (metric === "battery") {
-    return formatBatteryPercent(value);
-  }
-
-  if (metric === "solar") {
-    return formatEnergyWh(value);
-  }
-
-  return formatPowerW(value);
 }
 
 export function formatHistoryLabel(
