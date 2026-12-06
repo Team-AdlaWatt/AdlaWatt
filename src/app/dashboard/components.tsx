@@ -65,6 +65,10 @@ const componentImages: Record<string, any> = {
     "@/assets/images/components/DHT11.png",
   ),
 
+  DHT22: require(
+    "@/assets/images/components/DHT22.png",
+  ),
+
   "Relay Module 5V 1 Channel": require(
     "@/assets/images/components/Relay.png",
   ),
@@ -98,6 +102,7 @@ const CANONICAL_COMPONENT_NAMES = new Set([
   "INA228 Solar",
   "INA228 Load",
   "DHT11",
+  "DHT22",
   "Relay Module 5V 1 Channel",
   "5V DC Fan",
   "SPI TFT Display",
@@ -138,7 +143,7 @@ const normalizeComponentName = (
     case "dht11":
       return "DHT11";
     case "dht22":
-      return "DHT11";
+      return "DHT22";
     // DS18B20 retired; DHT11 replaces it.
     case "ds18b20":
     case "ds18b20 (battery)":
