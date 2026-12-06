@@ -7,9 +7,7 @@
     "icon": "./assets/images/adlawatt-icon.png",
     "scheme": "adlawatt",
     "userInterfaceStyle": "automatic",
-    "runtimeVersion": {
-      "policy": "fingerprint"
-    },
+    "runtimeVersion": "e92c993b8a311d084a9ff1d628a59b21a6b1982c",
     "updates": {
       "url": "https://u.expo.dev/ba375929-16f4-4a21-b339-8b43e93ecfd2",
       "fallbackToCacheTimeout": 3000,
