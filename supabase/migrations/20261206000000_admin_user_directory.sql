@@ -303,7 +303,12 @@ grant execute on function public.get_admin_user_detail(uuid, integer) to authent
 -- 5. Retire the pseudonymized directory
 -- ------------------------------------------------------------
 
-comment on function public.get_admin_fleet_users() is
-  'Deprecated: superseded by get_admin_users() (admin user directory). Kept for rollback; no app caller.';
+do $do$
+begin
+  if to_regprocedure('public.get_admin_fleet_users()') is not null then
+    execute $c$comment on function public.get_admin_fleet_users() is 'Deprecated: superseded by get_admin_users() (admin user directory). Kept for rollback; no app caller.'$c$;
+  end if;
+end;
+$do$;
 
 commit;
