@@ -48,8 +48,8 @@ import {
 // ============================================
 
 const componentImages: Record<string, any> = {
-  "ESP32-S3": require(
-    "@/assets/images/components/ESP32-S3.png",
+  ESP32: require(
+    "@/assets/images/components/ESP32.png",
   ),
 
   // Two individual INA228 sensors (solar + load); shared image.
@@ -59,10 +59,6 @@ const componentImages: Record<string, any> = {
 
   "INA228 Load": require(
     "@/assets/images/components/INA228.png",
-  ),
-
-  DS18B20: require(
-    "@/assets/images/components/DS18B20.png",
   ),
 
   DHT11: require(
@@ -82,7 +78,7 @@ const componentImages: Record<string, any> = {
   ),
 };
 
-const ESP32_NAMES = ["ESP32-S3"];
+const ESP32_NAMES = ["ESP32"];
 
 const isESP32Name = (name: string): boolean =>
   ESP32_NAMES.includes(name);
@@ -98,10 +94,9 @@ type ComponentData = {
 };
 
 const CANONICAL_COMPONENT_NAMES = new Set([
-  "ESP32-S3",
+  "ESP32",
   "INA228 Solar",
   "INA228 Load",
-  "DS18B20",
   "DHT11",
   "Relay Module 5V 1 Channel",
   "5V DC Fan",
@@ -119,7 +114,7 @@ const normalizeComponentName = (
   switch (name.toLowerCase()) {
     case "esp32":
     case "esp32-s3":
-      return "ESP32-S3";
+      return "ESP32";
     case "ina228 solar":
     case "ina228 solar side":
     case "ina228 (solar)":
@@ -144,6 +139,7 @@ const normalizeComponentName = (
       return "DHT11";
     case "dht22":
       return "DHT11";
+    // DS18B20 retired; DHT11 replaces it.
     case "ds18b20":
     case "ds18b20 (battery)":
     case "ds18b20(battery)":
@@ -152,7 +148,7 @@ const normalizeComponentName = (
     case "ds18b20 solar":
     case "ds18b20 2 solar":
     case "ds18b20 2 solar temp":
-      return "DS18B20";
+      return "DHT11";
     default:
       return name;
   }
