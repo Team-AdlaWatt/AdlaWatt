@@ -157,3 +157,44 @@ export async function getAdminFleetHistory(
     };
   }
 }
+
+export interface AdminFleetUser {
+  id: string;
+  username: string | null;
+  email: string | null;
+  created_at: string | null;
+  role: string | null;
+}
+
+// Read-only admin list of users (public.users). Admin-gated
+// server-side; never mutates. NOTE: relies on admin RLS/RPC
+// for public.users; if not exposed, returns empty + error.
+export async function getAdminFleetUsers(): Promise<{
+  data: AdminFleetUser[] | null;
+  error: string | null;
+}> {
+  try {
+    const { data, error } = await supabase
+      .from("users")
+      .select("id, username, email, created_at, role")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      return { data: null, error: error.message || "Failed to load users" };
+    }
+
+    const rows = Array.isArray(data) ? data : [];
+    return {
+      data: rows.map((r: Record<string, unknown>) => ({
+        id: String(r.id ?? ""),
+        username: typeof r.username === "string" ? r.username : null,
+        email: typeof r.email === "string" ? r.email : null,
+        created_at: typeof r.created_at === "string" ? r.created_at : null,
+        role: typeof r.role === "string" ? r.role : null,
+      })),
+      error: null,
+    };
+  } catch (error) {
+    return { data: null, error: error instanceof Error ? error.message : "Failed to load users" };
+  }
+}

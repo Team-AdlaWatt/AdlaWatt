@@ -148,19 +148,9 @@ export default function AdminNavBarTop() {
         <View style={styles.container}>
           {/* logo (same trimmed asset as user NavBar), notification bell OMITTED */}
           <Image source={require("@/assets/images/adlawatt-logo-header.trimmed.png")} style={styles.logo} resizeMode="contain" accessibilityIgnoresInvertColors />
-{adminName ? (
-            <Pressable style={styles.nameSlot} onPress={() => router.push(Routes.MENU)} accessibilityRole="button" accessibilityLabel={`Admin profile, signed in as ${adminName}`}>
-              <Ionicons name="person-circle-outline" size={20} color={colors.bar.text} style={{ marginRight: 6 }} />
-              <AppText variant="body" style={styles.nameText} numberOfLines={1} ellipsizeMode="tail">
-                {adminName}
-              </AppText>
-            </Pressable>
-          ) : (
-            <View style={styles.nameSlot} />
-          )}
-          <Pressable onPress={() => router.push(Routes.MENU)} accessibilityRole="button" accessibilityLabel="Admin profile" style={styles.menuButton}>
-            <Ionicons name="person-circle-outline" size={24} color={colors.bar.text} />
-          </Pressable>
+<View style={styles.nameSlot} accessibilityRole="header" accessibilityLabel="Admin">
+              <AppText variant="body" style={styles.nameText} numberOfLines={1}>Admin</AppText>
+            </View>
 
           <Pressable
             onPress={() => setMenuVisible(true)}

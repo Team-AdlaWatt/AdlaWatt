@@ -12,6 +12,7 @@ import AdminNavBarTop from "@/admin/components/AdminNavBarTop";
 import AdminScreenContainer from "@/admin/components/AdminScreenContainer";
 import AdminOverviewTab from "@/admin/components/AdminOverviewTab";
 import AdminHistoryTab from "@/admin/components/AdminHistoryTab";
+import AdminUsersTab from "@/admin/components/AdminUsersTab";
 import {
   useAppColors,
   type AppColors,
@@ -36,7 +37,7 @@ export default function AdminDashboardScreen() {
   const styles = getStyles(colors);
   const screenPadding = useScreenPadding();
   const [activeTab, setActiveTab] =
-    useState<AdminTab>("overview");
+    useState<AdminTab>("analytics");
   const [range, setRange] =
     useState<AdminHistoryRange>(24);
   const [overview, setOverview] =
@@ -193,27 +194,30 @@ export default function AdminDashboardScreen() {
         refreshTint={colors.primary}
         testID="admin-pull-scroll"
       >
-        {activeTab === "overview" ? (
-          <AdminOverviewTab
-            data={overview}
-            loading={loading}
-            error={overviewError}
-            stale={stale}
-            onRetry={handleRetry}
-          />
+        {activeTab === "analytics" ? (
+          <>
+            <AdminOverviewTab
+              data={overview}
+              loading={loading}
+              error={overviewError}
+              stale={stale}
+              onRetry={handleRetry}
+            />
+            <AdminHistoryTab
+              data={history}
+              lastUpdated={overview?.last_updated ?? null}
+              range={range}
+              onRangeChange={handleRangeChange}
+              loading={loading}
+              error={historyError}
+              stale={stale}
+              onRetry={handleRetry}
+            />
+          </>
         ) : null}
 
-        {activeTab === "history" ? (
-          <AdminHistoryTab
-            data={history}
-            lastUpdated={overview?.last_updated ?? null}
-            range={range}
-            onRangeChange={handleRangeChange}
-            loading={loading}
-            error={historyError}
-            stale={stale}
-            onRetry={handleRetry}
-          />
+        {activeTab === "users" ? (
+          <AdminUsersTab onRetry={handleRetry} />
         ) : null}
 
         <Copyright />
