@@ -15,7 +15,11 @@ import {
 import Copyright from "@/components/ui/Copyright";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
-import { useScreenPadding } from "@/constants/sizing";
+import {
+  Type,
+  useScreenPadding,
+} from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import AppLogo from "@/components/ui/AppLogo";
 import AppText from "@/components/ui/AppText";
 import ManualCallout from "@/components/ManualCallout";
@@ -1121,7 +1125,7 @@ function Para({
       variant="body"
       style={{
         color: colors.text,
-        fontSize: 14,
+        fontSize: Type.body,
         lineHeight: 21,
         marginTop: 8,
       }}
@@ -1144,7 +1148,7 @@ function GroupLabel({
       style={{
         color: colors.text,
         fontWeight: "700",
-        fontSize: 14,
+        fontSize: Type.body,
         marginTop: 12,
       }}
     >
@@ -1172,7 +1176,7 @@ function Bullet({
         variant="body"
         style={{
           color: colors.textSecondary,
-          fontSize: 14,
+          fontSize: Type.body,
           marginRight: 6,
         }}
       >
@@ -1183,7 +1187,7 @@ function Bullet({
         variant="body"
         style={{
           color: colors.text,
-          fontSize: 14,
+          fontSize: Type.body,
           lineHeight: 21,
           flex: 1,
         }}
@@ -1216,7 +1220,7 @@ function Step({
         style={{
           color: colors.primaryText,
           fontWeight: "700",
-          fontSize: 14,
+          fontSize: Type.body,
           marginRight: 6,
         }}
       >
@@ -1227,7 +1231,7 @@ function Step({
         variant="body"
         style={{
           color: colors.text,
-          fontSize: 14,
+          fontSize: Type.body,
           lineHeight: 21,
           flex: 1,
         }}
@@ -1254,7 +1258,7 @@ function Term({
         style={{
           color: colors.text,
           fontWeight: "700",
-          fontSize: 14,
+          fontSize: Type.body,
         }}
       >
         {term}
@@ -1264,7 +1268,7 @@ function Term({
         variant="body"
         style={{
           color: colors.textSecondary,
-          fontSize: 14,
+          fontSize: Type.body,
           lineHeight: 21,
           marginTop: 1,
         }}
@@ -1296,7 +1300,7 @@ function Faq({
     >
       <AppText
         variant="body"
-        style={{ fontSize: 14, lineHeight: 21 }}
+        style={{ fontSize: Type.body, lineHeight: 21 }}
       >
         {a}
       </AppText>
@@ -1305,8 +1309,13 @@ function Faq({
 }
 
 const manualDimensions = {
-  borderWidth: 3,
-  cardRadius: 16,
+  borderWidth:
+    DashboardMedium.dashboard.borderWidth,
+  cardRadius:
+    DashboardMedium.dashboard.cardRadius,
+  padding: DashboardMedium.dashboard.cardPadding,
+  marginBottom:
+    DashboardMedium.dashboard.sectionSpacing,
 };
 
 const getStyles = (colors: AppColors) =>
@@ -1317,7 +1326,7 @@ const getStyles = (colors: AppColors) =>
     },
 
     content: {
-      padding: 16,
+      paddingTop: 20,
       paddingBottom: 24,
     },
 
@@ -1334,14 +1343,15 @@ const getStyles = (colors: AppColors) =>
       borderRadius:
         manualDimensions.cardRadius,
 
-      padding: 18,
+      padding: manualDimensions.padding,
 
-      marginBottom: 10,
+      marginBottom: 14,
     },
 
     title: {
       color: colors.text,
       fontWeight: "700",
+      fontSize: Type.body,
     },
 
     subtitle: {
@@ -1350,6 +1360,7 @@ const getStyles = (colors: AppColors) =>
       marginTop: 6,
 
       fontWeight: "400",
+      fontSize: Type.caption,
 
       lineHeight: 19,
     },
@@ -1360,6 +1371,7 @@ const getStyles = (colors: AppColors) =>
       marginTop: 8,
 
       fontWeight: "600",
+      fontSize: Type.caption,
 
       lineHeight: 19,
     },
@@ -1374,7 +1386,7 @@ const getStyles = (colors: AppColors) =>
     chipHeading: {
       color: colors.textSecondary,
       fontWeight: "700",
-      fontSize: 12,
+      fontSize: Type.caption,
       paddingHorizontal: 4,
       marginBottom: 6,
     },
@@ -1386,11 +1398,13 @@ const getStyles = (colors: AppColors) =>
 
     chip: {
       backgroundColor: colors.surface,
-      borderWidth: 1,
+      borderWidth: manualDimensions.borderWidth,
       borderColor: colors.border,
       borderRadius: 999,
+      minHeight: DashboardMedium.touch.target,
       paddingHorizontal: 12,
       paddingVertical: 8,
+      justifyContent: "center",
     },
 
     chipPressed: {

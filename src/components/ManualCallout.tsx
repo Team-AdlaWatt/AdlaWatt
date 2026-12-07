@@ -7,6 +7,8 @@ import {
 
 import AppText from "@/components/ui/AppText";
 import { Colors } from "@/constants/colors";
+import { Type } from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 
 // Frozen severity scale (shared by reference across themes
 // in colors.ts), so callouts need no theme branching.
@@ -96,7 +98,7 @@ export default function ManualCallout({
     >
       <Ionicons
         name={config.icon}
-        size={18}
+        size={DashboardMedium.dashboard.iconSize}
         color={severity.text}
         style={styles.icon}
       />
@@ -137,9 +139,9 @@ const getStyles = () =>
       width: "100%",
       flexDirection: "row",
       alignItems: "flex-start",
-      borderWidth: 2,
-      borderRadius: 12,
-      padding: 12,
+      borderWidth: DashboardMedium.dashboard.borderWidth,
+      borderRadius: DashboardMedium.dashboard.cardRadius,
+      padding: DashboardMedium.dashboard.cardPadding,
       marginTop: 10,
     },
 
@@ -153,12 +155,12 @@ const getStyles = () =>
     },
 
     label: {
-      fontSize: 12,
+      fontSize: Type.caption,
       fontWeight: "700",
     },
 
     text: {
-      fontSize: 13,
+      fontSize: Type.caption,
       marginTop: 2,
       lineHeight: 19,
     },
