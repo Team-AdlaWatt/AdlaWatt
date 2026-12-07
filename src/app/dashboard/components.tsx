@@ -69,6 +69,10 @@ const componentImages: Record<string, any> = {
     "@/assets/images/components/DHT22.png",
   ),
 
+  "DS3231 RTC": require(
+    "@/assets/images/components/DS3231 RTC.png",
+  ),
+
   "Relay Module 5V 1 Channel": require(
     "@/assets/images/components/Relay.png",
   ),
@@ -103,6 +107,7 @@ const CANONICAL_COMPONENT_NAMES = new Set([
   "INA228 Load",
   "DHT11",
   "DHT22",
+  "DS3231 RTC",
   "Relay Module 5V 1 Channel",
   "5V DC Fan",
   "SPI TFT Display",
@@ -144,6 +149,9 @@ const normalizeComponentName = (
       return "DHT11";
     case "dht22":
       return "DHT22";
+    case "ds3231":
+    case "ds3231 rtc":
+      return "DS3231 RTC";
     // DS18B20 retired; DHT11 replaces it.
     case "ds18b20":
     case "ds18b20 (battery)":
@@ -162,7 +170,7 @@ const normalizeComponentName = (
 const normalizeComponents = (
   rows: ComponentData[],
 ): ComponentData[] => {
-  const byName = new Map<string, ComponentData>();
+  const normalizedComponents: ComponentData[] = [];
 
   for (const row of rows) {
     const componentName = normalizeComponentName(
@@ -175,23 +183,16 @@ const normalizeComponents = (
       continue;
     }
 
-    const normalizedRow: ComponentData = {
+    // Keep every distinct component row; never drop one
+    // just because another component shares the same name.
+    normalizedComponents.push({
       ...row,
       component_name: componentName,
       status: Boolean(row.status),
-    };
-
-    const existing = byName.get(componentName);
-
-    if (
-      !existing ||
-      (!existing.status && normalizedRow.status)
-    ) {
-      byName.set(componentName, normalizedRow);
-    }
+    });
   }
 
-  return [...byName.values()];
+  return normalizedComponents;
 };
 
 // ============================================
