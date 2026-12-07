@@ -148,7 +148,7 @@ const getSubRowStyles = (
       flex: 1,
       color: colors.text,
       fontWeight: "600",
-      fontSize: Type.body,
+      fontSize: Type.caption,
     },
 
     body: {

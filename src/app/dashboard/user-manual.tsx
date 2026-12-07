@@ -1125,7 +1125,7 @@ function Para({
       variant="body"
       style={{
         color: colors.text,
-        fontSize: Type.body,
+        fontSize: Type.caption,
         lineHeight: 21,
         marginTop: 8,
       }}
@@ -1148,7 +1148,7 @@ function GroupLabel({
       style={{
         color: colors.text,
         fontWeight: "700",
-        fontSize: Type.body,
+        fontSize: Type.caption,
         marginTop: 12,
       }}
     >
@@ -1176,7 +1176,7 @@ function Bullet({
         variant="body"
         style={{
           color: colors.textSecondary,
-          fontSize: Type.body,
+          fontSize: Type.caption,
           marginRight: 6,
         }}
       >
@@ -1187,7 +1187,7 @@ function Bullet({
         variant="body"
         style={{
           color: colors.text,
-          fontSize: Type.body,
+          fontSize: Type.caption,
           lineHeight: 21,
           flex: 1,
         }}
@@ -1220,7 +1220,7 @@ function Step({
         style={{
           color: colors.primaryText,
           fontWeight: "700",
-          fontSize: Type.body,
+          fontSize: Type.caption,
           marginRight: 6,
         }}
       >
@@ -1231,7 +1231,7 @@ function Step({
         variant="body"
         style={{
           color: colors.text,
-          fontSize: Type.body,
+          fontSize: Type.caption,
           lineHeight: 21,
           flex: 1,
         }}
@@ -1258,7 +1258,7 @@ function Term({
         style={{
           color: colors.text,
           fontWeight: "700",
-          fontSize: Type.body,
+          fontSize: Type.caption,
         }}
       >
         {term}
@@ -1268,7 +1268,7 @@ function Term({
         variant="body"
         style={{
           color: colors.textSecondary,
-          fontSize: Type.body,
+          fontSize: Type.caption,
           lineHeight: 21,
           marginTop: 1,
         }}
@@ -1300,7 +1300,7 @@ function Faq({
     >
       <AppText
         variant="body"
-        style={{ fontSize: Type.body, lineHeight: 21 }}
+        style={{ fontSize: Type.caption, lineHeight: 21 }}
       >
         {a}
       </AppText>

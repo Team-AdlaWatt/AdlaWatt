@@ -116,6 +116,6 @@ const styles = StyleSheet.create({
     flex: 1,
     color: MANUAL_FIGURE_COLORS.onSurface,
     fontWeight: "700",
-    fontSize: Type.body,
+    fontSize: Type.caption,
   },
 });
