@@ -152,16 +152,7 @@ const normalizeComponentName = (
     case "ds3231":
     case "ds3231 rtc":
       return "DS3231 RTC";
-    // DS18B20 retired; DHT11 replaces it.
-    case "ds18b20":
-    case "ds18b20 (battery)":
-    case "ds18b20(battery)":
-    case "ds18b20 (solar)":
-    case "ds18b20(solar)":
-    case "ds18b20 solar":
-    case "ds18b20 2 solar":
-    case "ds18b20 2 solar temp":
-      return "DHT11";
+    // DS18B20 retired; do not fold it into DHT11.
     default:
       return name;
   }
@@ -183,8 +174,7 @@ const normalizeComponents = (
       continue;
     }
 
-    // Keep every distinct component row; never drop one
-    // just because another component shares the same name.
+    // Keep distinct components; collapse duplicate DHT11 below.
     normalizedComponents.push({
       ...row,
       component_name: componentName,
@@ -192,7 +182,37 @@ const normalizeComponents = (
     });
   }
 
-  return normalizedComponents;
+  const otherComponents: ComponentData[] = [];
+  const dht11Candidates: ComponentData[] = [];
+
+  for (const component of normalizedComponents) {
+    if (component.component_name === "DHT11") {
+      dht11Candidates.push(component);
+    } else {
+      otherComponents.push(component);
+    }
+  }
+
+  // Exactly one DHT11 card; do not merge DHT22 or other parts.
+  const dht11 = dht11Candidates.reduce<
+    ComponentData | null
+  >((best, current) => {
+    if (!best) return current;
+    if (!best.status && current.status) {
+      return current;
+    }
+    if (
+      best.status === current.status &&
+      current.component_id < best.component_id
+    ) {
+      return current;
+    }
+    return best;
+  }, null);
+
+  return dht11
+    ? [...otherComponents, dht11]
+    : otherComponents;
 };
 
 // ============================================
