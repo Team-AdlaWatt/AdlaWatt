@@ -88,8 +88,10 @@ export default function BatteryStatusCard({
   }, []);
 
   const level = monitoring?.battery_level;
-  const pct = typeof level === "number" && Number.isFinite(level) ? level : 0;
-  const cutoff = cutoffProp ?? (online && pct <= 20);
+  const hasLevel =
+    typeof level === "number" && Number.isFinite(level);
+  const pct = hasLevel ? level : 0;
+  const cutoff = cutoffProp ?? (online && hasLevel && pct <= 20);
   const warn = warningProp ?? (online && !cutoff && pct <= 40);
 
   const batColor = !online
@@ -124,10 +126,16 @@ export default function BatteryStatusCard({
   const pillBg = !online ? d.batPillBgOffline : cutoff ? d.batPillBgCutoff : d.batPillBg;
   const pillText = !online ? d.batPillTextOffline : cutoff ? d.batPillTextCutoff : d.batPillText;
 
+  const hasWattHours =
+    typeof monitoring?.watt_hours === "number" &&
+    Number.isFinite(monitoring.watt_hours);
+  const hasUsableSource = hasLevel || hasWattHours;
   const usableText =
-    usableWh != null && Number.isFinite(usableWh)
+    hasUsableSource &&
+    usableWh != null &&
+    Number.isFinite(usableWh)
       ? `${usableWh.toFixed(0)} Wh usable`
-      : "— Wh usable";
+      : "—";
 
   const borderColor = cutoff ? d.cardBorderCutoff : highlighted ? d.cardBorder : d.cardBorder;
   const hlStyle = highlighted
@@ -147,7 +155,10 @@ export default function BatteryStatusCard({
       ? "—"
       : `${boxTemp.toFixed(1)} °C • —% RH`;
 
-  const fillPct = online ? Math.max(0, Math.min(100, pct)) : 0;
+  const fillPct =
+    online && hasLevel
+      ? Math.max(0, Math.min(100, pct))
+      : 0;
 
   return (
     <View
@@ -157,7 +168,13 @@ export default function BatteryStatusCard({
         hlStyle,
         style,
       ]}
-      accessibilityLabel={`Battery Bank. ${online ? Math.round(pct) + " percent" : "Offline"}. ${batLabel}`}
+      accessibilityLabel={`Battery Bank. ${
+        online && hasLevel
+          ? Math.round(pct) + " percent"
+          : online
+            ? "unknown percent"
+            : "Offline"
+      }. ${batLabel}`}
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -188,7 +205,9 @@ export default function BatteryStatusCard({
               ) : null}
             </View>
             <View style={styles.valueRow}>
-              <AppText style={styles.value}>{online ? `${Math.round(pct)}%` : "—"}</AppText>
+              <AppText style={styles.value}>
+                {online && hasLevel ? `${Math.round(pct)}%` : "—"}
+              </AppText>
               <AppText style={[styles.subValue, { color: d.metricLabel }]}>
                 {online ? ` • ${usableText}` : " • Offline"}
               </AppText>
@@ -220,7 +239,7 @@ export default function BatteryStatusCard({
       </View>
 
       <View style={[styles.tempRow, { backgroundColor: d.batTempBg, borderColor: d.batTempBorder }]}>
-        <AppText style={[styles.tempLabel, { color: d.batTempLabel }]}>🌡️ Inside Box (DHT11)</AppText>
+        <AppText style={[styles.tempLabel, { color: d.batTempLabel }]}>🌡️ Inside Box (DHT22)</AppText>
         <AppText style={[styles.tempValue, { color: d.batTempText }]}>{online ? tempLabel : "—"}</AppText>
       </View>
     </View>

@@ -115,7 +115,7 @@ function ThemedDashboard() {
         />
       )}
       <RouteErrorBoundary>
-        <MonitoringProvider>
+        <MonitoringProvider key={userId ?? "signed-out"}>
           <CriticalWarningProvider>
             <Slot />
           </CriticalWarningProvider>

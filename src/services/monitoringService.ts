@@ -351,9 +351,14 @@ type MonitoringRowResponse = {
   error: { message: string } | null;
 };
 
-export const fetchMonitoringRowForUser = async (
+export type MonitoringRowResult =
+  | { status: "ok"; row: MonitoringRow }
+  | { status: "empty" }
+  | { status: "error"; message: string };
+
+export const fetchMonitoringRowForUserResult = async (
   userId: string,
-): Promise<MonitoringRow | null> => {
+): Promise<MonitoringRowResult> => {
   let response: MonitoringRowResponse;
 
   try {
@@ -367,13 +372,12 @@ export const fetchMonitoringRowForUser = async (
       "Monitoring request timed out.",
     );
   } catch (caught) {
-    console.error(
-      "Error loading monitoring data:",
+    const message =
       caught instanceof Error
         ? caught.message
-        : caught,
-    );
-    return null;
+        : String(caught);
+    console.error("Error loading monitoring data:", message);
+    return { status: "error", message };
   }
 
   const { data, error } = response;
@@ -383,23 +387,32 @@ export const fetchMonitoringRowForUser = async (
       "Error loading monitoring data:",
       error.message,
     );
-    return null;
+    return { status: "error", message: error.message };
   }
 
   if (!data) {
-    return null;
+    return { status: "empty" };
   }
 
   if (!isMonitoringRow(data)) {
+    const message =
+      "Monitoring row is missing required columns.";
     console.error(
       "[monitoring] Row is missing columns:",
       getMissingMonitoringColumns(data),
     );
-    return null;
+    return { status: "error", message };
   }
 
   rememberMonitorId(userId, data.monitor_id);
-  return data;
+  return { status: "ok", row: data };
+};
+
+export const fetchMonitoringRowForUser = async (
+  userId: string,
+): Promise<MonitoringRow | null> => {
+  const result = await fetchMonitoringRowForUserResult(userId);
+  return result.status === "ok" ? result.row : null;
 };
 
 // Back-compat export.
@@ -457,12 +470,20 @@ export const fetchMonitoringRow = async (
 // FETCH MONITORING DATA
 // ============================================================
 
-export const getMonitoringData = async (
-  options: {
-    forceRefresh?: boolean;
-    bypassCache?: boolean;
-  } = {},
-): Promise<MonitoringData | null> => {
+export type MonitoringFetchOptions = {
+  forceRefresh?: boolean;
+  bypassCache?: boolean;
+};
+
+export type MonitoringDataResult =
+  | { status: "ok"; data: MonitoringData }
+  | { status: "empty" }
+  | { status: "error"; message?: string }
+  | { status: "unauthenticated" };
+
+export const getMonitoringDataResult = async (
+  options: MonitoringFetchOptions = {},
+): Promise<MonitoringDataResult> => {
   const totalStart = perfNow();
 
   const user = await getAuthenticatedUserSafe();
@@ -474,7 +495,7 @@ export const getMonitoringData = async (
       authMs,
       totalMs: roundMs(perfNow() - totalStart),
     });
-    return null;
+    return { status: "unauthenticated" };
   }
 
   const cacheKey = monitoringMemoryKey(user.id);
@@ -491,32 +512,47 @@ export const getMonitoringData = async (
         authMs,
         totalMs: roundMs(perfNow() - totalStart),
       });
-      return cached;
+      return { status: "ok", data: cached };
     }
   }
 
   // Coalesce the full aligned fetch (single RTT by user_id).
   return requestManager.execute(
     RequestManager.userKey(user.id, "monitoring"),
-    async () => {
+    async (): Promise<MonitoringDataResult> => {
       const fetchStart = perfNow();
-      const row = await fetchMonitoringRowForUser(user.id);
+      const rowResult = await fetchMonitoringRowForUserResult(
+        user.id,
+      );
       const fetchMs = roundMs(perfNow() - fetchStart);
 
-      if (!row) {
+      if (rowResult.status === "empty") {
         perfLog("fetch", {
           result: "empty",
           authMs,
           fetchMs,
           totalMs: roundMs(perfNow() - totalStart),
         });
-        return null;
+        return { status: "empty" };
+      }
+
+      if (rowResult.status === "error") {
+        perfLog("fetch", {
+          result: "error",
+          authMs,
+          fetchMs,
+          totalMs: roundMs(perfNow() - totalStart),
+        });
+        return {
+          status: "error",
+          message: rowResult.message,
+        };
       }
 
       const normalizeStart = perfNow();
       // Normalize exact table columns into the UI model (values
       // come from the row; nulls stay null).
-      const normalized = normalizeMonitoringRow(row);
+      const normalized = normalizeMonitoringRow(rowResult.row);
       const normalizeMs = roundMs(perfNow() - normalizeStart);
 
       writeMonitoringCache(user.id, normalized);
@@ -529,10 +565,17 @@ export const getMonitoringData = async (
         totalMs: roundMs(perfNow() - totalStart),
       });
 
-      return normalized;
+      return { status: "ok", data: normalized };
     },
     { force: options.forceRefresh === true },
   );
+};
+
+export const getMonitoringData = async (
+  options: MonitoringFetchOptions = {},
+): Promise<MonitoringData | null> => {
+  const result = await getMonitoringDataResult(options);
+  return result.status === "ok" ? result.data : null;
 };
 
 // ============================================================
@@ -734,7 +777,7 @@ export const subscribeToDeviceStatus = async (
 
           onChange(
             isDeviceOnline(
-              next?.["ESP32S3 Status"] as string | null | undefined,
+              next?.["ESP32 Status"] as string | null | undefined,
             )
               ? "Online"
               : "Offline",
@@ -781,6 +824,25 @@ export const unsubscribeFromDeviceStatus = (
     | null,
 ): void => {
   unsubscribeFromMonitoring(handle);
+};
+
+const clearRenderedMonitoringCache = async (
+  userId?: string | null,
+): Promise<void> => {
+  const resolvedUserId =
+    userId ?? (await getAuthenticatedUserSafe())?.id ?? null;
+
+  if (!resolvedUserId) return;
+
+  memoryCache.delete(monitoringMemoryKey(resolvedUserId));
+
+  try {
+    await AsyncStorage.removeItem(
+      scopedMonitoringKey(resolvedUserId),
+    );
+  } catch {
+    // Cache removal must not make verified server state fail.
+  }
 };
 
 // ============================================================
@@ -835,6 +897,7 @@ export const useMonitoring =
     >(null);
 
     const backgroundRefreshInflightRef = useRef(false);
+  const pendingRefetchRef = useRef(false);
 
     const nextSequence = useCallback(
       () => {
@@ -914,25 +977,48 @@ export const useMonitoring =
         const sequence = nextSequence();
 
         try {
-          const data =
-            await getMonitoringData({
-              forceRefresh: true,
-            });
+          const result = await getMonitoringDataResult({
+            forceRefresh: true,
+          });
 
-          if (
-            !mountedRef.current
-          ) {
+          if (!mountedRef.current) return;
+
+          if (result.status === "ok") {
+            applyMonitoringSnapshot(
+              result.data,
+              sequence,
+              { stale: false },
+            );
             return;
           }
 
-          if (data) {
-            applyMonitoringSnapshot(data, sequence, {
-              stale: false,
-            });
+          if (result.status === "empty") {
+            if (
+              applyMonitoringSnapshot(null, sequence, {
+                stale: false,
+              })
+            ) {
+              void clearRenderedMonitoringCache();
+              setCachedAt(null);
+            }
+            return;
+          }
+
+          if (mountedRef.current) {
+            setError(true);
+            setStale(monitoringRef.current !== null);
+          }
+
+          if (result.status === "error") {
+            console.warn(
+              "Monitoring refresh failed:",
+              result.message ?? "Query failed",
+            );
           }
         } catch (error) {
           if (mountedRef.current) {
             setError(true);
+            setStale(monitoringRef.current !== null);
           }
 
           console.warn(
@@ -951,7 +1037,6 @@ export const useMonitoring =
     useEffect(
       () => {
         let mounted = true;
-        let painted = false;
         let channel: Awaited<
           ReturnType<typeof subscribeToMonitoring>
         > = null;
@@ -959,6 +1044,7 @@ export const useMonitoring =
 
         const refetchLatest = async () => {
           if (backgroundRefreshInflightRef.current) {
+            pendingRefetchRef.current = true;
             return;
           }
 
@@ -968,20 +1054,49 @@ export const useMonitoring =
           try {
             // Skip the cached read, but keep request coalescing
             // and the existing cache value until the fresher
-            // row has actually arrived.
-            const data = await getMonitoringData({
+            // row has actually arrived. Force a fresh query so
+            // an in-flight older SELECT cannot satisfy a new event.
+            const result = await getMonitoringDataResult({
+              forceRefresh: true,
               bypassCache: true,
             });
             if (!mounted) return;
-            if (data) {
-              applyMonitoringSnapshot(data, sequence, {
-                stale: false,
-              });
-              painted = true;
+
+            if (result.status === "ok") {
+              if (
+                applyMonitoringSnapshot(
+                  result.data,
+                  sequence,
+                  { stale: false },
+                )
+              ) {
+              }
+            } else if (result.status === "empty") {
+              if (
+                applyMonitoringSnapshot(null, sequence, {
+                  stale: false,
+                })
+              ) {
+                void clearRenderedMonitoringCache(activeUserId);
+                setCachedAt(null);
+              }
+            } else {
+              if (mounted) {
+                setError(true);
+                setStale(monitoringRef.current !== null);
+              }
+
+              if (result.status === "error") {
+                console.warn(
+                  "Monitoring refetch failed:",
+                  result.message ?? "Query failed",
+                );
+              }
             }
           } catch (error) {
             if (mounted) {
               setError(true);
+              setStale(monitoringRef.current !== null);
             }
 
             console.warn(
@@ -990,6 +1105,14 @@ export const useMonitoring =
             );
           } finally {
             backgroundRefreshInflightRef.current = false;
+
+            if (
+              pendingRefetchRef.current &&
+              mounted
+            ) {
+              pendingRefetchRef.current = false;
+              void refetchLatest();
+            }
           }
         };
 
@@ -1016,31 +1139,48 @@ export const useMonitoring =
                 },
               )
             ) {
-              painted = true;
             }
 
             const liveSequence = nextSequence();
 
-            const data = await getMonitoringData();
+            const liveResult = await getMonitoringDataResult();
 
             if (!mounted) {
               return;
             }
 
-            if (data) {
+            if (liveResult.status === "ok") {
               if (
-                applyMonitoringSnapshot(data, liveSequence, {
+                applyMonitoringSnapshot(
+                  liveResult.data,
+                  liveSequence,
+                  { stale: false },
+                )
+              ) {
+              }
+            } else if (liveResult.status === "empty") {
+              if (
+                applyMonitoringSnapshot(null, liveSequence, {
                   stale: false,
                 })
               ) {
-                painted = true;
+                void clearRenderedMonitoringCache(activeUserId);
+                setCachedAt(null);
               }
-            } else if (liveSequence >= appliedSequenceRef.current) {
-              monitoringRef.current = null;
-              setMonitoring(null);
-
-              if (!cached) {
+            } else {
+              // A query failure is not proof that no monitoring
+              // row exists. Keep any cached/current reading,
+              // mark it stale, and expose the query error.
+              if (mounted) {
                 setError(true);
+                setStale(monitoringRef.current !== null);
+              }
+
+              if (liveResult.status === "error") {
+                console.warn(
+                  "Monitoring query failed:",
+                  liveResult.message ?? "Query failed",
+                );
               }
             }
 
@@ -1060,13 +1200,16 @@ export const useMonitoring =
                       { stale: false },
                     )
                   ) {
-                    painted = true;
-
                     if (update.data && activeUserId) {
                       writeMonitoringCache(
                         activeUserId,
                         update.data,
                       );
+                    } else {
+                      void clearRenderedMonitoringCache(
+                        activeUserId,
+                      );
+                      setCachedAt(null);
                     }
                   }
 
@@ -1095,8 +1238,6 @@ export const useMonitoring =
                     { stale: false },
                   )
                 ) {
-                  painted = true;
-
                   if (activeUserId) {
                     writeMonitoringCache(activeUserId, merged);
                   }
@@ -1117,16 +1258,9 @@ export const useMonitoring =
               error,
             );
 
-            if (mounted && !painted) {
-              const sequence = nextSequence();
-
-              applyMonitoringSnapshot(null, sequence, {
-                stale: false,
-              });
-            }
-
             if (mounted) {
               setError(true);
+              setStale(monitoringRef.current !== null);
             }
           } finally {
             if (mounted) {
@@ -1148,6 +1282,7 @@ export const useMonitoring =
 
         return () => {
           mounted = false;
+          pendingRefetchRef.current = false;
           appStateSub.remove();
           unsubscribeFromMonitoring(channel);
         };

@@ -152,6 +152,9 @@ export default function DashboardScreen() {
     dbReadingFresh,
   } = useMonitoringContext();
 
+  const isOnline =
+    Boolean(deviceOnline) && !stale && dbReadingFresh;
+
   const [
     dashboardElectronics,
     setDashboardElectronics,
@@ -334,17 +337,15 @@ export default function DashboardScreen() {
         solarW: monitoring?.solar_input,
         usableWh: batteryEnergy.usableWh,
         energyStatus: batteryEnergy.status,
-        online:
-          Boolean(deviceOnline) && !stale,
+        online: isOnline,
       }),
     [
       batteryEnergy.status,
       batteryEnergy.usableWh,
-      deviceOnline,
+      isOnline,
       monitoring?.battery_level,
       monitoring?.current_load,
       monitoring?.solar_input,
-      stale,
     ],
   );
 
@@ -770,10 +771,20 @@ export default function DashboardScreen() {
   // DERIVED VALUES FOR PROTOTYPE UI
   // ==========================================================
 
-  const isOnline = Boolean(deviceOnline) && !stale;
-  const batteryPct = monitoring?.battery_level ?? 0;
-  const isCutoff = batteryPct <= 20;
-  const isEarlyWarning = batteryPct > 20 && batteryPct <= 40;
+  const batteryPct =
+    typeof monitoring?.battery_level === "number" &&
+    Number.isFinite(monitoring.battery_level)
+      ? monitoring.battery_level
+      : null;
+  const isCutoff =
+    isOnline &&
+    batteryPct !== null &&
+    batteryPct <= 20;
+  const isEarlyWarning =
+    isOnline &&
+    batteryPct !== null &&
+    batteryPct > 20 &&
+    batteryPct <= 40;
 
   const solarWatts = monitoring?.solar_input ?? 0;
   const loadWatts = monitoring?.current_load ?? 0;

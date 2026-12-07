@@ -40,20 +40,20 @@ const row: MonitoringRow = {
   "INA228 Load Side total energy": 1200,
   "INA228 Solar Side solar status": "Moderate",
   "INA228 Load Side battery load": 50,
-  "ESP32S3 Status": "Online",
-  "ESP32S3 Last seen": "2026-11-12T10:00:00.000Z",
+  "ESP32 Status": "Online",
+  "ESP32 Last seen": "2026-11-12T10:00:00.000Z",
   "INA228 Load Side dod_status": "Safe",
-  "DS18B20 2 Solar Temp": 35,
-  "DS18B20 2 Solar Temp Status": "Nominal",
-  "DHT11 Interior Temp": 28,
-  "DHT11 Interior Temp Status": "Nominal",
+  "DHT11 2 Solar Temp": 35,
+  "DHT11 2 Solar Temp Status": "Nominal",
+  "DHT22 Interior Temp": 28,
+  "DHT22 Interior Temp Status": "Nominal",
   "INA228 Voltage": 12.6,
   "INA228 Load Side battery watt_hour": 500,
   cumulative_energy_input_wh: 1000,
   cumulative_energy_output_wh: 900,
   heartbeat_expires_at:
     "2026-11-12T10:00:10.000Z",
-  "ESP32S3 Sampled at":
+  "ESP32 Sampled at":
     "2026-11-12T10:00:00.000Z",
 };
 
@@ -153,7 +153,7 @@ describe("row guard", () => {
 
   test("reports missing columns", () => {
     const {
-      "ESP32S3 Last seen": _lastSeen,
+      "ESP32 Last seen": _lastSeen,
       cumulative_energy_input_wh:
         _input,
       ...partial
@@ -165,7 +165,7 @@ describe("row guard", () => {
     expect(
       getMissingMonitoringColumns(partial),
     ).toEqual([
-      "ESP32S3 Last seen",
+      "ESP32 Last seen",
       "cumulative_energy_input_wh",
     ]);
   });
@@ -210,7 +210,7 @@ describe("normalization", () => {
       normalizeMonitoringRow({
         ...row,
         "INA228 Voltage Percentage": "42",
-        "DHT11 Interior Temp": "31.5",
+        "DHT22 Interior Temp": "31.5",
       });
 
     expect(normalized.battery_level).toBe(42);
@@ -252,9 +252,9 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "DS18B20 2 Solar Temp Status":
+        "DHT11 2 Solar Temp Status":
           "Critical (rapid rise)",
-        "DHT11 Interior Temp Status":
+        "DHT22 Interior Temp Status":
           "Critical (sensor fault)",
       });
 
@@ -275,9 +275,9 @@ describe("normalization", () => {
       normalizeMonitoringRow({
         ...row,
         "INA228 Load Battery status": "Bogus",
-        "ESP32S3 Status": "Unknown",
-        "DS18B20 2 Solar Temp Status": "Hot",
-        "ESP32S3 Last seen": "not-a-date",
+        "ESP32 Status": "Unknown",
+        "DHT11 2 Solar Temp Status": "Hot",
+        "ESP32 Last seen": "not-a-date",
         heartbeat_expires_at: "not-a-date",
       });
 

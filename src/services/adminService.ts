@@ -184,19 +184,19 @@ const USER_COLUMNS =
   "id, username, email, role, created_at, onboarding_completed";
 
 const MONITORING_DIRECTORY_COLUMNS =
-  "user_id, monitor_id, device_status, battery_level, last_seen";
+  'user_id, monitor_id, "ESP32 Status", "INA228 Voltage Percentage", "ESP32 Last seen"';
 
 const MONITORING_DETAIL_COLUMNS = [
   "monitor_id",
-  "battery_level",
-  "battery_status",
-  "device_status",
-  "last_seen",
-  "voltage",
-  "current_load",
-  "solar_input",
-  "interior_temp",
-  "time_remaining",
+  '"INA228 Voltage Percentage"',
+  '"INA228 Load Battery status"',
+  '"ESP32 Status"',
+  '"ESP32 Last seen"',
+  '"INA228 Voltage"',
+  '"INA228 Load Side battery load"',
+  '"INA228 Solar Side input"',
+  '"DHT22 Interior Temp"',
+  '"INA228 Load battery time remaining"',
   "cumulative_energy_input_wh",
   "cumulative_energy_output_wh",
 ].join(",");
@@ -339,27 +339,31 @@ function parseLive(value: unknown): AdminUserLive {
   return {
     monitor_id: toNullableNumber(row.monitor_id),
     battery_level: toNullableNumber(
-      row.battery_level,
+      row["INA228 Voltage Percentage"],
     ),
-    battery_status: readString(row.battery_status),
-    device_status: readString(row.device_status),
-    last_seen: readString(row.last_seen),
-    voltage: toNullableNumber(row.voltage),
+    battery_status: readString(
+      row["INA228 Load Battery status"],
+    ),
+    device_status: readString(row["ESP32 Status"]),
+    last_seen: readString(row["ESP32 Last seen"]),
+    voltage: toNullableNumber(row["INA228 Voltage"]),
     current_load: toNullableNumber(
-      row.current_load,
+      row["INA228 Load Side battery load"],
     ),
-    solar_input: toNullableNumber(row.solar_input),
+    solar_input: toNullableNumber(
+      row["INA228 Solar Side input"],
+    ),
     interior_temp: toNullableNumber(
-      row.interior_temp,
+      row["DHT22 Interior Temp"],
     ),
-    time_remaining: readString(row.time_remaining),
+    time_remaining: readString(
+      row["INA228 Load battery time remaining"],
+    ),
     energy_input_wh: toNullableNumber(
-      row.cumulative_energy_input_wh ??
-        row.energy_input_wh,
+      row.cumulative_energy_input_wh,
     ),
     energy_output_wh: toNullableNumber(
-      row.cumulative_energy_output_wh ??
-        row.energy_output_wh,
+      row.cumulative_energy_output_wh,
     ),
   };
 }
@@ -435,12 +439,14 @@ export async function getAdminUsers(): Promise<AdminUsersResult> {
             row.onboarding_completed,
           ),
           monitor_id: toNullableNumber(live.monitor_id),
-          device_status: readString(live.device_status),
+          device_status: readString(live["ESP32 Status"]),
           battery_level: toNullableNumber(
-            live.battery_level,
+            live["INA228 Voltage Percentage"],
           ),
-          last_seen: readString(live.last_seen),
-          last_recorded_at: readString(live.last_seen),
+          last_seen: readString(live["ESP32 Last seen"]),
+          last_recorded_at: readString(
+            live["ESP32 Last seen"],
+          ),
           samples_24h: 0,
         } satisfies AdminUser;
       }),

@@ -19,33 +19,33 @@ const here = dirname(
 const root = resolve(here, "..");
 
 const NON_NEGATIVE_COLUMNS = [
-  "INA226 Solar Side input",
-  "INA226 Solar Side voltage",
-  "INA226 Solar Side current",
-  "INA226 Load Side total energy",
-  "INA226 Load Side battery load",
-  "DHT11 Interior Temp",
-  "INA226 Voltage",
-  "INA226 Load Side battery watt_hour",
+  "INA228 Solar Side input",
+  "INA228 Solar Side voltage",
+  "INA228 Solar Side current",
+  "INA228 Load Side total energy",
+  "INA228 Load Side battery load",
+  "DHT22 Interior Temp",
+  "INA228 Voltage",
+  "INA228 Load Side battery watt_hour",
   "cumulative_energy_input_wh",
   "cumulative_energy_output_wh",
 ];
 
 const STATUS_COLUMNS = {
-  "INA226 Load Battery status": [
+  "INA228 Load Battery status": [
     "Charging",
     "Discharging",
     "Idle",
     "Reading Error",
   ],
-  "INA226 Solar Side solar status": [
+  "INA228 Solar Side solar status": [
     "Low",
     "Moderate",
     "High",
   ],
-  "ESP32S3 Status": ["Online", "Offline"],
-  "INA226 Load Side dod_status": ["Safe", "Unsafe"],
-  "DS18B20 2 Solar Temp Status": [
+  "ESP32 Status": ["Online", "Offline"],
+  "INA228 Load Side dod_status": ["Safe", "Unsafe"],
+  "DHT11 2 Solar Temp Status": [
     "Nominal",
     "Elevated",
     "High",
@@ -53,7 +53,7 @@ const STATUS_COLUMNS = {
     "Critical (rapid rise)",
     "Critical (sensor fault)",
   ],
-  "DHT11 Interior Temp Status": [
+  "DHT22 Interior Temp Status": [
     "Nominal",
     "Elevated",
     "High",
@@ -264,13 +264,13 @@ for (const [index, row] of rows.entries()) {
   }
 
   if (
-    row["INA226 Voltage Percentage"] != null &&
-    (!isFiniteNumber(row["INA226 Voltage Percentage"]) ||
-      row["INA226 Voltage Percentage"] < 0 ||
-      row["INA226 Voltage Percentage"] > 100)
+    row["INA228 Voltage Percentage"] != null &&
+    (!isFiniteNumber(row["INA228 Voltage Percentage"]) ||
+      row["INA228 Voltage Percentage"] < 0 ||
+      row["INA228 Voltage Percentage"] > 100)
   ) {
     fail(
-      `${label}: INA226 Voltage Percentage is not a number in 0..100 (${row["INA226 Voltage Percentage"]}).`,
+      `${label}: INA228 Voltage Percentage is not a number in 0..100 (${row["INA228 Voltage Percentage"]}).`,
     );
   }
 
@@ -303,12 +303,12 @@ for (const [index, row] of rows.entries()) {
   }
 
   if (
-    row["ESP32S3 Last seen"] != null &&
-    (typeof row["ESP32S3 Last seen"] !== "string" ||
-      !Number.isFinite(Date.parse(row["ESP32S3 Last seen"])))
+    row["ESP32 Last seen"] != null &&
+    (typeof row["ESP32 Last seen"] !== "string" ||
+      !Number.isFinite(Date.parse(row["ESP32 Last seen"])))
   ) {
     fail(
-      `${label}: ESP32S3 Last seen is not a parseable timestamp (${row["ESP32S3 Last seen"]}).`,
+      `${label}: ESP32 Last seen is not a parseable timestamp (${row["ESP32 Last seen"]}).`,
     );
   }
 

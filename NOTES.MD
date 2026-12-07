@@ -110,8 +110,8 @@ Important: the app uses normalized UI fields such as `current_load`, `battery_le
 | Voltage | `voltage` | `INA228 Voltage` | `"INA228 Voltage"` | numeric | `V` | red if `<= 10.65` |
 | Watt-hour | `watt_hours` | `INA228 Load Side battery watt_hour` | `"INA228 Load Side battery watt_hour"` | integer | `Wh` | red if `<= 144`; use 720 Wh scale |
 | Load Now | `current_load` | `INA228 Load Side battery load` | `"INA228 Load Side battery load"` | numeric | `W` | missing = `--` |
-| Interior | `interior_temp` | `DHT11 Interior Temp` | `"DHT11 Interior Temp"` | numeric | `°C` | missing = `Sensor fault` |
-| Interior badge | `interior_temp_status` | `DHT11 Interior Temp Status` | `"DHT11 Interior Temp Status"` | enum | — | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
+| Interior | `interior_temp` | `DHT22 Interior Temp` | `"DHT22 Interior Temp"` | numeric | `°C` | missing = `Sensor fault` |
+| Interior badge | `interior_temp_status` | `DHT22 Interior Temp Status` | `"DHT22 Interior Temp Status"` | enum | — | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
 
 Raw `"INA228 Load battery time remaining"` exists, but the card computes Estimated Time Remaining from the live battery/load/solar values instead of displaying that column directly.
 
@@ -126,8 +126,8 @@ Raw `"INA228 Load battery time remaining"` exists, but the card computes Estimat
 | Voltage | `solar_voltage` | `INA228 Solar Side voltage` | `"INA228 Solar Side voltage"` | numeric | `V` | missing = `--` |
 | Current | `solar_current` | `INA228 Solar Side current` | `"INA228 Solar Side current"` | numeric | `A` | missing = `--` |
 | Total Energy | `total_energy` | `INA228 Load Side total energy` | `"INA228 Load Side total energy"` | numeric | `Wh` | shown inside solar card |
-| Solar Panel Temp | `solar_temperature` | `DS18B20 2 Solar Temp` | `"DS18B20 2 Solar Temp"` | numeric | `°C` | missing = `Sensor fault` |
-| Solar Panel badge | `solar_temperature_status` | `DS18B20 2 Solar Temp Status` | `"DS18B20 2 Solar Temp Status"` | enum | — | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
+| Solar Panel Temp | `solar_temperature` | `DHT11 2 Solar Temp` | `"DHT11 2 Solar Temp"` | numeric | `°C` | missing = `Sensor fault` |
+| Solar Panel badge | `solar_temperature_status` | `DHT11 2 Solar Temp Status` | `"DHT11 2 Solar Temp Status"` | enum | — | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
 
 Important: **Total Energy** in the Solar card maps to `"INA228 Load Side total energy"`, not to a solar-side-named column.
 
@@ -148,12 +148,12 @@ Important: **Total Energy** in the Solar card maps to `"INA228 Load Side total e
 
 | Label | Source | Live table column | Type | Logic |
 |---|---|---|---|---|
-| Online / Offline | `last_seen` | `"ESP32S3 Last seen"` | timestamp string | online if age `< 5000 ms` |
-| Connected / Not Connected | device online state | derived from `"ESP32S3 Last seen"` | derived | dashboard/component status label |
-| Last seen {{time}} | `last_seen` | `"ESP32S3 Last seen"` | formatted string | `just now`, `Xs ago`, `Xm ago`, `Xh ago`, date |
-| Last seen unavailable | `last_seen` | `"ESP32S3 Last seen"` | null/invalid | shown when missing or unparsable |
+| Online / Offline | `last_seen` | `"ESP32 Last seen"` | timestamp string | online if age `< 5000 ms` |
+| Connected / Not Connected | device online state | derived from `"ESP32 Last seen"` | derived | dashboard/component status label |
+| Last seen {{time}} | `last_seen` | `"ESP32 Last seen"` | formatted string | `just now`, `Xs ago`, `Xm ago`, `Xh ago`, date |
+| Last seen unavailable | `last_seen` | `"ESP32 Last seen"` | null/invalid | shown when missing or unparsable |
 
-`"ESP32S3 Status"` is stored and constrained to `Online` / `Offline`, but the app's online calculation uses `"ESP32S3 Last seen"` freshness, not that status value.
+`"ESP32 Status"` is stored and constrained to `Online` / `Offline`, but the app's online calculation uses `"ESP32 Last seen"` freshness, not that status value.
 
 ### B5. Main Classifications
 
@@ -206,14 +206,14 @@ Realtime subscription: `postgres_changes` on `public.components`, filtered by `u
 |---|---|---|---|
 | Component name | `component.component_name` | `components.component_name` | text |
 | Active / Inactive | `component.status` | `components.status` | boolean; formatted by UI |
-| Connected / Not Connected | `deviceOnline` | `monitoring."ESP32S3 Last seen"` | ESP32-S3 rows only |
+| Connected / Not Connected | `deviceOnline` | `monitoring."ESP32 Last seen"` | ESP32-S3 rows only |
 | ESP32 row detection | name match | `components.component_name` | accepts `ESP32-S3` only |
 | Component image | local asset map | none | selected by canonical `component_name` |
 | Canonical rows | migration + UI normalization | `components.component_name` | `ESP32-S3`, `INA228 Solar`, `INA228 Load`, `DS18B20`, `DHT11`, `Relay Module 5V 1 Channel`, `SPI TFT Display`, `5V DC Fan` |
 | Component key | `component_id` | `components.component_id` | uuid; not displayed |
 | Owner filter | `user_id` | `components.user_id` | used in query; not displayed |
 
-Important: the Components screen does **not** use `components.status` for ESP32. ESP32 and ESP32-S3 use the monitoring heartbeat freshness rule from `monitoring."ESP32S3 Last seen"`.
+Important: the Components screen does **not** use `components.status` for ESP32. ESP32 and ESP32-S3 use the monitoring heartbeat freshness rule from `monitoring."ESP32 Last seen"`.
 
 ## D. ESP32 Write Contract
 
@@ -240,10 +240,10 @@ Important: the Components screen does **not** use `components.status` for ESP32.
 
 ### D3. Heartbeat / Connection Rules
 
-- Keep `"ESP32S3 Status"` as `Online` or `Offline`.
-- Refresh `"ESP32S3 Last seen"` on every successful heartbeat.
-- App treats the device as online only when `"ESP32S3 Last seen"` age is `< 5000 ms`.
-- If `"ESP32S3 Last seen"` is missing or unparsable, the device is Offline / Not Connected.
+- Keep `"ESP32 Status"` as `Online` or `Offline`.
+- Refresh `"ESP32 Last seen"` on every successful heartbeat.
+- App treats the device as online only when `"ESP32 Last seen"` age is `< 5000 ms`.
+- If `"ESP32 Last seen"` is missing or unparsable, the device is Offline / Not Connected.
 
 ### D4. Exact Raw Keys
 
@@ -260,19 +260,19 @@ Important: the Components screen does **not** use `components.status` for ESP32.
 "INA228 Load Side total energy"
 "INA228 Solar Side solar status"
 "INA228 Load Side battery load"
-"ESP32S3 Status"
-"ESP32S3 Last seen"
+"ESP32 Status"
+"ESP32 Last seen"
 "INA228 Load Side dod_status"
-"DS18B20 2 Solar Temp"
-"DS18B20 2 Solar Temp Status"
-"DHT11 Interior Temp"
-"DHT11 Interior Temp Status"
+"DHT11 2 Solar Temp"
+"DHT11 2 Solar Temp Status"
+"DHT22 Interior Temp"
+"DHT22 Interior Temp Status"
 "INA228 Voltage"
 "INA228 Load Side battery watt_hour"
 "cumulative_energy_input_wh"
 "cumulative_energy_output_wh"
 "heartbeat_expires_at"
-"ESP32S3 Sampled at"
+"ESP32 Sampled at"
 ```
 
 ### D5. Validation Rules
@@ -283,10 +283,10 @@ Important: the Components screen does **not** use `components.status` for ESP32.
 | `"INA228 Load Battery status"` | `Charging`, `Discharging`, `Idle`, `Reading Error` |
 | `"INA228 Solar Side solar status"` | `Low`, `Moderate`, `High` |
 | `"INA228 Load Side dod_status"` | `Safe`, `Unsafe` |
-| `"ESP32S3 Status"` | `Online`, `Offline` |
+| `"ESP32 Status"` | `Online`, `Offline` |
 | `"INA228 Load battery time remaining"` | non-empty when present |
-| `"DS18B20 2 Solar Temp Status"` | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
-| `"DHT11 Interior Temp Status"` | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
+| `"DHT11 2 Solar Temp Status"` | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
+| `"DHT22 Interior Temp Status"` | `Nominal`, `Elevated`, `High`, `Critical`, `Critical (rapid rise)`, `Critical (sensor fault)` |
 | numeric voltage/current/input/load/energy columns | non-negative |
 | `cumulative_energy_input_wh` | non-negative; only increase |
 | `cumulative_energy_output_wh` | non-negative; only increase |
@@ -299,7 +299,7 @@ These live columns are part of the app's schema contract but are not displayed i
 cumulative_energy_input_wh
 cumulative_energy_output_wh
 heartbeat_expires_at
-"ESP32S3 Sampled at"
+"ESP32 Sampled at"
 ```
 
 The app's raw contract lists 25 live monitoring columns. `src/services/monitoringSchema.ts` has a stale comment saying 27.

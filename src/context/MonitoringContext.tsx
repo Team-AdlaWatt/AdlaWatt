@@ -1,7 +1,9 @@
 import React, {
   createContext,
   useContext,
+  useEffect,
   useMemo,
+  useState,
 } from "react";
 
 import { useDeviceOnline } from "@/hooks/useDeviceOnline";
@@ -60,9 +62,25 @@ export function MonitoringProvider({
     monitoring?.device_status,
   );
 
-  const dbReadingFresh = isDbReadingFresh(
-    monitoring,
-  );
+  const [, setRenderVersion] = useState(0);
+  const heartbeatExpiresAt =
+    monitoring?.heartbeat_expires_at ?? null;
+
+  useEffect(() => {
+    if (!deviceOnline || !heartbeatExpiresAt) return;
+
+    const expiresAtMs = Date.parse(heartbeatExpiresAt);
+    if (!Number.isFinite(expiresAtMs)) return;
+
+    const delayMs = Math.max(0, expiresAtMs - Date.now() + 1);
+    const timer = setTimeout(() => {
+      setRenderVersion((version) => version + 1);
+    }, delayMs);
+
+    return () => clearTimeout(timer);
+  }, [deviceOnline, heartbeatExpiresAt]);
+
+  const dbReadingFresh = isDbReadingFresh(monitoring);
 
   // A cached row painted on cold start can be minutes old. It
   // stays visible (flagged stale), but must not flash Offline

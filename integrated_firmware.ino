@@ -1481,8 +1481,8 @@ bool sendHeartbeatToSupabase() {
   }
 
   StaticJsonDocument<192> doc;
-  doc["ESP32S3 Status"] = "Online";
-  doc["ESP32S3 Last seen"] = timestamp;
+  doc["ESP32 Status"] = "Online";
+  doc["ESP32 Last seen"] = timestamp;
 
   String payload;
   serializeJson(doc, payload);
@@ -1770,8 +1770,8 @@ void sendMonitoringData(
 
   // Every successful sensor PATCH also marks the row Online with a fresh
   // Last seen (same online-detection fields as the heartbeat).
-  doc["ESP32S3 Status"] = "Online";
-  doc["ESP32S3 Last seen"] = sampledAt;
+  doc["ESP32 Status"] = "Online";
+  doc["ESP32 Last seen"] = sampledAt;
 
   doc["INA219 Voltage"] = nonNeg(batt_V);
   doc["INA219 Voltage Percentage"] = pctSafe;
@@ -1785,9 +1785,9 @@ void sendMonitoringData(
   doc["INA219 Solar Side solar status"] = solar_status;
   doc["INA219 Load Side battery load"] = nonNeg(load_now_W);
   doc["INA219 Load Side dod_status"] = dod_status;
-  if (!isnan(solar_temp)) doc["DS18B20 2 Solar Temp"] = solar_temp;
-  else doc["DS18B20 2 Solar Temp"] = nullptr;
-  doc["DS18B20 2 Solar Temp Status"] = solar_temp_status;
+  if (!isnan(solar_temp)) doc["DHT11 2 Solar Temp"] = solar_temp;
+  else doc["DHT11 2 Solar Temp"] = nullptr;
+  doc["DHT11 2 Solar Temp Status"] = solar_temp_status;
   if (!isnan(interior_temp) && interior_temp >= 0.0f && interior_temp <= 50.0f)
     doc["DHT22 Interior Temp"] = interior_temp;
   else doc["DHT22 Interior Temp"] = nullptr;
@@ -1795,7 +1795,7 @@ void sendMonitoringData(
   doc["INA219 Load Side battery watt_hour"] = whSafe;
   doc["cumulative_energy_input_wh"] = eIn;
   doc["cumulative_energy_output_wh"] = eOut;
-  doc["ESP32S3 Sampled at"] = sampledAt;
+  doc["ESP32 Sampled at"] = sampledAt;
   // heartbeat_expires_at is set by the table trigger; never sent from here.
 
   String payload;

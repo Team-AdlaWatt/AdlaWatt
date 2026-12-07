@@ -120,7 +120,7 @@ export const DOD_STATUS_VALUES = [
 ] as const satisfies readonly DoDStatus[];
 
 // ============================================================
-// RAW ROW (all 27 live columns)
+// RAW ROW (all 25 live columns)
 // ============================================================
 
 export interface MonitoringRow {
@@ -136,19 +136,19 @@ export interface MonitoringRow {
   "INA228 Load Side total energy": number | null;
   "INA228 Solar Side solar status": string | null;
   "INA228 Load Side battery load": number | null;
-  "ESP32S3 Status": string | null;
-  "ESP32S3 Last seen": string | null;
+  "ESP32 Status": string | null;
+  "ESP32 Last seen": string | null;
   "INA228 Load Side dod_status": string | null;
-  "DS18B20 2 Solar Temp": number | null;
-  "DS18B20 2 Solar Temp Status": string | null;
-  "DHT11 Interior Temp": number | null;
-  "DHT11 Interior Temp Status": string | null;
+  "DHT11 2 Solar Temp": number | null;
+  "DHT11 2 Solar Temp Status": string | null;
+  "DHT22 Interior Temp": number | null;
+  "DHT22 Interior Temp Status": string | null;
   "INA228 Voltage": number | null;
   "INA228 Load Side battery watt_hour": number | null;
   cumulative_energy_input_wh: number | null;
   cumulative_energy_output_wh: number | null;
   heartbeat_expires_at: string | null;
-  "ESP32S3 Sampled at": string | null;
+  "ESP32 Sampled at": string | null;
 }
 
 export type MonitoringColumn = keyof MonitoringRow;
@@ -209,7 +209,7 @@ export const INTERNAL_MONITORING_COLUMNS = [
 export const NON_UI_MONITORING_COLUMNS = [
   "cumulative_energy_input_wh",
   "cumulative_energy_output_wh",
-  "ESP32S3 Sampled at",
+  "ESP32 Sampled at",
 ] as const satisfies readonly MonitoringColumn[];
 
 type InternalMonitoringColumn =
@@ -237,14 +237,14 @@ export const MONITORING_RAW_TO_UI = {
   "INA228 Load Side total energy": "total_energy",
   "INA228 Solar Side solar status": "solar_status",
   "INA228 Load Side battery load": "current_load",
-  "ESP32S3 Status": "device_status",
-  "ESP32S3 Last seen": "last_seen",
+  "ESP32 Status": "device_status",
+  "ESP32 Last seen": "last_seen",
   heartbeat_expires_at: "heartbeat_expires_at",
   "INA228 Load Side dod_status": "dod_status",
-  "DS18B20 2 Solar Temp": "solar_temperature",
-  "DS18B20 2 Solar Temp Status": "solar_temperature_status",
-  "DHT11 Interior Temp": "interior_temp",
-  "DHT11 Interior Temp Status": "interior_temp_status",
+  "DHT11 2 Solar Temp": "solar_temperature",
+  "DHT11 2 Solar Temp Status": "solar_temperature_status",
+  "DHT22 Interior Temp": "interior_temp",
+  "DHT22 Interior Temp Status": "interior_temp_status",
   "INA228 Voltage": "voltage",
   "INA228 Load Side battery watt_hour": "watt_hours",
 } as const satisfies Record<

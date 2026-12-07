@@ -81,10 +81,28 @@ export default function AcLoadCard({
     };
   }, []);
 
-  const loadW = Math.max(0, monitoring?.current_load ?? 0);
-  const solarW = Math.max(0, monitoring?.solar_input ?? 0);
-  const pct = monitoring?.battery_level ?? 0;
-  const cutoff = cutoffProp ?? (online && pct <= 20);
+  const hasCurrentLoad =
+    typeof monitoring?.current_load === "number" &&
+    Number.isFinite(monitoring.current_load);
+  const hasSolarInput =
+    typeof monitoring?.solar_input === "number" &&
+    Number.isFinite(monitoring.solar_input);
+  const hasBatteryLevel =
+    typeof monitoring?.battery_level === "number" &&
+    Number.isFinite(monitoring.battery_level);
+
+  const loadW = hasCurrentLoad
+    ? Math.max(0, monitoring.current_load ?? 0)
+    : 0;
+  const solarW = hasSolarInput
+    ? Math.max(0, monitoring.solar_input ?? 0)
+    : 0;
+  const pct = hasBatteryLevel
+    ? monitoring.battery_level ?? 0
+    : 0;
+  const cutoff =
+    cutoffProp ??
+    (online && hasBatteryLevel && pct <= 20);
 
   const shouldAnimate = online && loadW > 0 && !reduceMotion;
   useEffect(() => {
@@ -107,11 +125,15 @@ export default function AcLoadCard({
     ? "—"
     : cutoff
       ? "Locked (Charge)"
-      : loadW === 0
-        ? "No load"
-        : netDrain === 0
-          ? "Charging!"
-          : `${formatHours(usableWh / netDrain)} left`;
+      : !hasCurrentLoad
+        ? "—"
+        : loadW === 0
+          ? "No load"
+          : !hasSolarInput
+            ? "—"
+            : netDrain === 0
+              ? "Charging!"
+              : `${formatHours(usableWh / netDrain)} left`;
 
   const loadV = online ? (cutoff ? 0 : 220) : 0;
   const loadA = loadV > 0 ? loadW / loadV : 0;
@@ -133,7 +155,13 @@ export default function AcLoadCard({
   return (
     <View
       style={[styles.card, { borderColor }, hlStyle, style]}
-      accessibilityLabel={`AC Load Output. ${online ? Math.round(loadW) + " watts" : "Offline"}`}
+      accessibilityLabel={`AC Load Output. ${
+        online && hasCurrentLoad
+          ? Math.round(loadW) + " watts"
+          : online
+            ? "unknown watts"
+            : "Offline"
+      }`}
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -154,7 +182,11 @@ export default function AcLoadCard({
               ) : null}
             </View>
             <View style={styles.valueRow}>
-              <AppText style={styles.value}>{online ? `${Math.round(loadW)}` : "—"}</AppText>
+              <AppText style={styles.value}>
+                {online && hasCurrentLoad
+                  ? `${Math.round(loadW)}`
+                  : "—"}
+              </AppText>
               <AppText style={[styles.unit, { color: d.metricLabel }]}> W </AppText>
               <AppText style={[styles.rate, { color: d.metricLabel }]}>• {estHoursLeft}</AppText>
             </View>
@@ -172,7 +204,11 @@ export default function AcLoadCard({
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Load Current</AppText>
-          <AppText style={styles.gridValue}>{online ? `${loadA.toFixed(2)} A` : "—"}</AppText>
+          <AppText style={styles.gridValue}>
+                  {online && hasCurrentLoad
+                    ? `${loadA.toFixed(2)} A`
+                    : "—"}
+                </AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>{online ? "Consumed" : "Last Used"}</AppText>
@@ -183,7 +219,9 @@ export default function AcLoadCard({
       <View style={[styles.footer, { backgroundColor: d.loadFooterBg, borderColor: d.loadFooterBorder }]}>
         <AppText style={[styles.footerText, { color: colors.text }]}>
           Inverter: <AppText style={styles.footerBold}>{online ? `${inverterW}W` : "—"}</AppText> (Exempt idle) • Devices:{" "}
-          <AppText style={styles.footerBold}>{online ? `${electronicsW}W` : "—"}</AppText>
+          <AppText style={styles.footerBold}>
+            {online && hasCurrentLoad ? `${electronicsW}W` : "—"}
+          </AppText>
         </AppText>
         {onView ? (
           <Pressable onPress={onView} hitSlop={8} style={styles.viewBtn} accessibilityRole="button" accessibilityLabel={`View ${electronicsCount} electronics`}>

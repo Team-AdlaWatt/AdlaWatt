@@ -180,7 +180,7 @@ export default function PvCard({
         ]}
       >
         <AppText style={[styles.tempLabel, { color: d.pvPillText }]}>
-          🌡️ Panel Temp (DS18B20)
+          🌡️ Panel Temp (DHT11)
         </AppText>
         <AppText style={[styles.tempValue, { color: d.pvTempText }]}>
           {online ? tempLabel : "—"}

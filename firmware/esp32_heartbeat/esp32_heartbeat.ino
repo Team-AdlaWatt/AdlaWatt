@@ -3,21 +3,21 @@
 // ============================================================
 //
 // Purpose:
-//   Write only `ESP32S3 Status` and `ESP32S3 Last seen` to the account's
+//   Write only `ESP32 Status` and `ESP32 Last seen` to the account's
 //   row in public.monitoring. Sensor columns are untouched.
 //
 // Contract:
 //   - PATCH /rest/v1/monitoring?monitor_id=eq.<MONITOR_ID>
 //   - heartbeat every 5 seconds
 //   - the app considers the device Offline after 10 seconds
-  // without a fresh `ESP32S3 Last seen` (or when
-  // `ESP32S3 Status` is explicitly "Offline")
+  // without a fresh `ESP32 Last seen` (or when
+  // `ESP32 Status` is explicitly "Offline")
 //
 // Offline after power loss:
 //   The ESP32 cannot update the database once it is powered
 //   off. The app infers Offline from stale
-//   `ESP32S3 Last seen`. A server-side heartbeat cron can
-//   also flip `ESP32S3 Status` to "Offline" using the same
+//   `ESP32 Last seen`. A server-side heartbeat cron can
+//   also flip `ESP32 Status` to "Offline" using the same
 //   timestamp.
 //
 // Security:
@@ -154,8 +154,8 @@ void sendHeartbeat() {
                     "/rest/v1/monitoring?monitor_id=eq." +
                     String(SUPABASE_MONITOR_ID);
 
-  String payload = String("{\"ESP32S3 Status\":\"Online\",") +
-                   "\"ESP32S3 Last seen\":\"" + timestamp + "\"}";
+  String payload = String("{\"ESP32 Status\":\"Online\",") +
+                   "\"ESP32 Last seen\":\"" + timestamp + "\"}";
 
   WiFiClientSecure client;
   client.setInsecure();
