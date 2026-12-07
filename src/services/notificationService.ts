@@ -21,6 +21,7 @@ import {
 import {
   type BatteryStateInput,
 } from "@/services/recommendation";
+import { applySocTableToBatteryState } from "@/services/socTable";
 import {
   evaluateSelection,
   type SelectionElectronics,
@@ -1716,17 +1717,23 @@ const checkDepthOfDischarge =
 
 const toSelectionBattery = (
   row: MonitoringRuleData,
-): BatteryStateInput => ({
-  soc: row.battery_level,
-  voltage: row.voltage,
-  remainingWh: row.watt_hours,
-  dod:
-    row.dod_status === "Safe" ||
-    row.dod_status === "Unsafe"
-      ? row.dod_status
-      : undefined,
-  currentLoadW: row.current_load,
-});
+): BatteryStateInput => {
+  const battery = applySocTableToBatteryState({
+    soc: row.battery_level,
+    voltage: row.voltage,
+    remainingWh: row.watt_hours,
+    dod:
+      row.dod_status === "Safe" ||
+      row.dod_status === "Unsafe"
+        ? row.dod_status
+        : undefined,
+  });
+
+  return {
+    ...battery,
+    currentLoadW: row.current_load,
+  };
+};
 
 
 const loadSelectionForRules = async (

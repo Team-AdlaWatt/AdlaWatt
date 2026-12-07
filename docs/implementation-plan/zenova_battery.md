@@ -8,6 +8,8 @@ For the **ZENOVA 12 V 30 Ah parallel battery bank**, retain the calibrated volta
 
 Voltage-only SoC remains approximate because terminal voltage changes with load, charging, temperature, age, and internal resistance.
 
+**Canonical table:** app-side `src/services/socTable.ts` `SOC_TABLE` saves the user-provided **101-row 3S Li-ion rested-voltage table** (`voltage`, `soc`, `dod`, `remainingWh`, `note`; `12.60V→100%→756.0Wh`, `12.20V→80%→604.8Wh`, `11.40V→50%→378.0Wh`, `10.80V→20%→151.2Wh` recommended **80% DoD** cutoff, `9.00V→0%→0.0Wh`, `DoD=100−SoC`, `remainingWh=756×soc/100`). **756 Wh total / 151.2 Wh reserve / 604.8 Wh usable**; **`CAUTION_VOLTAGE=10.8`**, **`CAUTION_SOC=20`**, **`UNSAFE_VOLTAGE=10.6`**, **`Unsafe`**; table `0%=9.00V`, hardware **BMS ~8.4V separate**; **not factory-verified**. `applySocTableToBatteryState` applies conservative minimums (`soc=min(existing,table)`, `remainingWh=min(existing,table)`, `Unsafe` not cleared); raw `watt_hours`/`battery_level`/`dod_status` preserved upstream.
+
 ---
 
 ## Why Voltage Changes
