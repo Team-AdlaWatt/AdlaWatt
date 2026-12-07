@@ -47,7 +47,8 @@ import {
 } from "@/hooks/useAppColors";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useScrollToTopController } from "@/hooks/useScrollToTopController";
-import { OptionRow, useScreenPadding } from "@/constants/sizing";
+import { useScreenPadding } from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 
 import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
 import { stopAlertVibration } from "@/services/alertVibration";
@@ -665,10 +666,15 @@ export default function NotificationsScreen() {
 
                 setTypeModalVisible(false);
               }}
+              accessibilityRole="button"
+              accessibilityLabel={t("dashboard.notifications.timeRange")}
+              accessibilityState={{
+                expanded: timeModalVisible,
+              }}
             >
               <Ionicons
                 name="time-outline"
-                size={18}
+                size={dashboardDimensions.iconSize}
                 color={colors.accentContent}
               />
 
@@ -681,7 +687,7 @@ export default function NotificationsScreen() {
 
               <Ionicons
                 name="chevron-down-outline"
-                size={17}
+                size={dashboardDimensions.iconSize}
                 color={colors.accentContent}
               />
             </Pressable>
@@ -696,10 +702,15 @@ export default function NotificationsScreen() {
 
                 setTimeModalVisible(false);
               }}
+              accessibilityRole="button"
+              accessibilityLabel={t("dashboard.notifications.notificationType")}
+              accessibilityState={{
+                expanded: typeModalVisible,
+              }}
             >
               <Ionicons
                 name={getTypeIcon()}
-                size={18}
+                size={dashboardDimensions.iconSize}
                 color={
                   typeFilter === "alert"
                     ? colors.error
@@ -716,7 +727,7 @@ export default function NotificationsScreen() {
 
               <Ionicons
                 name="chevron-down-outline"
-                size={17}
+                size={dashboardDimensions.iconSize}
                 color={colors.accentContent}
               />
             </Pressable>
@@ -739,7 +750,7 @@ export default function NotificationsScreen() {
           >
             <Ionicons
               name="checkmark-done-outline"
-              size={17}
+              size={dashboardDimensions.iconSize}
               color={colors.onPrimary}
             />
 
@@ -781,7 +792,7 @@ export default function NotificationsScreen() {
             <View style={styles.sectionHeaderRow}>
               <Ionicons
                 name="notifications-outline"
-                size={18}
+                size={dashboardDimensions.iconSize}
                 color={colors.accentContent}
               />
 
@@ -824,7 +835,7 @@ export default function NotificationsScreen() {
             <View style={styles.sectionHeaderRow}>
               <Ionicons
                 name="time-outline"
-                size={18}
+                size={dashboardDimensions.iconSize}
                 color={colors.textSecondary}
               />
 
@@ -972,15 +983,8 @@ export default function NotificationsScreen() {
   );
 }
 
-const notificationDimensions = {
-  borderWidth: 3,
-  cardRadius: 16,
-
-  filterHeight: OptionRow.minHeight,
-  filterRadius: 12,
-
-  buttonRadius: 12,
-};
+const dashboardDimensions =
+  DashboardMedium.dashboard;
 
 const getStyles = (colors: AppColors) =>
   StyleSheet.create({
@@ -990,7 +994,7 @@ const getStyles = (colors: AppColors) =>
   },
 
   content: {
-    padding: 16,
+    paddingTop: 20,
     paddingBottom: 24,
   },
 
@@ -1022,9 +1026,9 @@ const getStyles = (colors: AppColors) =>
 
     alignItems: "center",
 
-    gap: 8,
+    gap: dashboardDimensions.gap,
 
-    marginBottom: 20,
+    marginBottom: dashboardDimensions.sectionSpacing,
 
     zIndex: 100,
   },
@@ -1038,8 +1042,7 @@ const getStyles = (colors: AppColors) =>
   },
 
   dropdownButton: {
-    minHeight:
-      notificationDimensions.filterHeight,
+    minHeight: DashboardMedium.touch.target,
 
     flexDirection: "row",
 
@@ -1053,12 +1056,11 @@ const getStyles = (colors: AppColors) =>
 
     backgroundColor: colors.glass.white,
 
-    borderWidth: 2,
+    borderWidth: dashboardDimensions.borderWidth,
 
     borderColor: colors.primary,
 
-    borderRadius:
-      notificationDimensions.filterRadius,
+    borderRadius: DashboardMedium.radius.md,
   },
 
   dropdownButtonText: {
@@ -1072,8 +1074,7 @@ const getStyles = (colors: AppColors) =>
   /* Mark as Read */
 
   markReadButton: {
-    minHeight:
-      notificationDimensions.filterHeight,
+    minHeight: DashboardMedium.touch.target,
 
     flexDirection: "row",
 
@@ -1081,14 +1082,13 @@ const getStyles = (colors: AppColors) =>
 
     justifyContent: "center",
 
-    gap: 5,
+    gap: dashboardDimensions.gap,
 
     paddingHorizontal: 12,
 
     backgroundColor: colors.primary,
 
-    borderRadius:
-      notificationDimensions.buttonRadius,
+    borderRadius: DashboardMedium.radius.md,
   },
 
   markReadText: {
@@ -1111,13 +1111,13 @@ const getStyles = (colors: AppColors) =>
 
   section: {
     width: "100%",
-    marginBottom: 18,
+    marginBottom: dashboardDimensions.sectionSpacing,
   },
 
   sectionHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: dashboardDimensions.gap,
     marginBottom: 10,
   },
 
@@ -1162,7 +1162,7 @@ const getStyles = (colors: AppColors) =>
   notificationList: {
     width: "100%",
 
-    gap: 12,
+    gap: dashboardDimensions.gap,
   },
 
   statusBlock: {
