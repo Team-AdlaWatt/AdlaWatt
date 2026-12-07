@@ -674,7 +674,7 @@ export default function NotificationsScreen() {
             >
               <Ionicons
                 name="time-outline"
-                size={dashboardDimensions.iconSize}
+                size={19}
                 color={colors.accentContent}
               />
 
@@ -687,7 +687,7 @@ export default function NotificationsScreen() {
 
               <Ionicons
                 name="chevron-down-outline"
-                size={dashboardDimensions.iconSize}
+                size={18}
                 color={colors.accentContent}
               />
             </Pressable>
@@ -710,7 +710,7 @@ export default function NotificationsScreen() {
             >
               <Ionicons
                 name={getTypeIcon()}
-                size={dashboardDimensions.iconSize}
+                size={19}
                 color={
                   typeFilter === "alert"
                     ? colors.error
@@ -727,7 +727,7 @@ export default function NotificationsScreen() {
 
               <Ionicons
                 name="chevron-down-outline"
-                size={dashboardDimensions.iconSize}
+                size={18}
                 color={colors.accentContent}
               />
             </Pressable>
@@ -821,6 +821,7 @@ export default function NotificationsScreen() {
                   <NotificationCard
                     key={notification.id}
                     notification={notification}
+                    compact
                   />
                 ),
               )}
@@ -869,6 +870,7 @@ export default function NotificationsScreen() {
                   <NotificationCard
                     key={notification.id}
                     notification={notification}
+                    compact
                   />
                 ),
               )}
@@ -1028,9 +1030,9 @@ const getStyles = (colors: AppColors) =>
 
     gap: dashboardDimensions.gap,
 
-    marginBottom: dashboardDimensions.sectionSpacing,
+    marginBottom: 14,
 
-    zIndex: 100,
+    zIndex: 10,
   },
 
   dropdownWrapper: {
@@ -1042,33 +1044,31 @@ const getStyles = (colors: AppColors) =>
   },
 
   dropdownButton: {
-    minHeight: DashboardMedium.touch.target,
+    height: DashboardMedium.touch.target,
 
     flexDirection: "row",
 
     alignItems: "center",
 
-    justifyContent: "center",
+    gap: 8,
 
-    gap: 6,
-
-    paddingHorizontal: 10,
+    paddingHorizontal: 13,
 
     backgroundColor: colors.glass.white,
 
-    borderWidth: dashboardDimensions.borderWidth,
+    borderWidth: 3,
 
     borderColor: colors.primary,
 
-    borderRadius: DashboardMedium.radius.md,
+    borderRadius: 14,
   },
 
   dropdownButtonText: {
+    flex: 1,
+
     color: colors.text,
 
     fontWeight: "600",
-
-    flexShrink: 1,
   },
 
   /* Mark as Read */
@@ -1163,6 +1163,8 @@ const getStyles = (colors: AppColors) =>
     width: "100%",
 
     gap: dashboardDimensions.gap,
+
+    zIndex: 1,
   },
 
   statusBlock: {
