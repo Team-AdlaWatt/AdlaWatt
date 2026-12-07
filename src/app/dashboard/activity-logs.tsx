@@ -26,7 +26,8 @@ import { useScreenPadding } from "@/constants/sizing";
 import Pagination from "@/components/ui/Pagination";
 import AppText from "@/components/ui/AppText";
 import { DropdownModal, RadioOptionRow, TintedOptionRow } from "@/components/ui/DropdownModal";
-import ActivityLogCard, { ACTIVITY_LOG_GAP } from "@/components/ActivityLogCard";
+import ActivityLogCard from "@/components/ActivityLogCard";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import EmptyState from "@/components/ui/EmptyState";
 import { useSafeAsync } from "@/hooks/useSafeAsync";
 import { useSilentRetry } from "@/hooks/useSilentRetry";
@@ -627,6 +628,7 @@ export default function ActivityLogsScreen() {
                 <ActivityLogCard
                   key={activity.id}
                   item={activity}
+                  compact
                 />
               ))
             )}
@@ -747,16 +749,14 @@ export default function ActivityLogsScreen() {
   );
 }
 
-const dashboardDimensions = {
-    horizontalPadding: 16,
-    sectionSpacing: 14,
-    cardRadius: 16,
-    cardPadding: 18,
+const dashboardDimensions =
+  DashboardMedium.dashboard;
 
-    filterGap: 10,
-    filterHeight: 48,
-    filterRadius: 14,
-  };
+const filterDimensions = {
+  gap: dashboardDimensions.gap,
+  height: DashboardMedium.touch.target,
+  radius: DashboardMedium.radius.md,
+};
 
 const getStyles = (colors: AppColors) =>
   StyleSheet.create({
@@ -766,13 +766,9 @@ const getStyles = (colors: AppColors) =>
     },
 
     content: {
-      paddingHorizontal:
-        dashboardDimensions.horizontalPadding,
+      paddingTop: 20,
 
-      paddingTop:
-        dashboardDimensions.sectionSpacing,
-
-      paddingBottom: 20,
+      paddingBottom: 24,
     },
 
     /* Total */
@@ -800,7 +796,7 @@ const getStyles = (colors: AppColors) =>
 
       flexDirection: "row",
 
-      gap: dashboardDimensions.filterGap,
+      gap: filterDimensions.gap,
 
       marginBottom: 14,
 
@@ -813,8 +809,7 @@ const getStyles = (colors: AppColors) =>
     },
 
     filterButton: {
-      height:
-        dashboardDimensions.filterHeight,
+      height: filterDimensions.height,
 
       width: "100%",
 
@@ -832,8 +827,7 @@ const getStyles = (colors: AppColors) =>
 
       borderColor: colors.primary,
 
-      borderRadius:
-        dashboardDimensions.filterRadius,
+      borderRadius: filterDimensions.radius,
     },
 
     filterText: {
@@ -853,7 +847,7 @@ const getStyles = (colors: AppColors) =>
     activityList: {
       width: "100%",
 
-      gap: ACTIVITY_LOG_GAP,
+      gap: dashboardDimensions.gap,
 
       zIndex: 1,
     },
