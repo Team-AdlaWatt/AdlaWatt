@@ -681,6 +681,8 @@ export default function NotificationsScreen() {
               <AppText
                 variant="caption"
                 style={styles.dropdownButtonText}
+                numberOfLines={1}
+                ellipsizeMode="tail"
               >
                 {timeLabel(timeFilter)}
               </AppText>
@@ -721,6 +723,8 @@ export default function NotificationsScreen() {
               <AppText
                 variant="caption"
                 style={styles.dropdownButtonText}
+                numberOfLines={1}
+                ellipsizeMode="tail"
               >
                 {getTypeLabel()}
               </AppText>
@@ -732,37 +736,6 @@ export default function NotificationsScreen() {
               />
             </Pressable>
           </View>
-
-          {/* Mark as Read */}
-          <Pressable
-            style={[
-              styles.markReadButton,
-              isMarkingRead &&
-                styles.markReadButtonDisabled,
-            ]}
-            onPress={handleMarkAsRead}
-            disabled={isMarkingRead}
-            accessibilityRole="button"
-            accessibilityLabel={t("dashboard.notifications.markAllAsRead")}
-            accessibilityState={{
-              disabled: isMarkingRead,
-            }}
-          >
-            <Ionicons
-              name="checkmark-done-outline"
-              size={dashboardDimensions.iconSize}
-              color={colors.onPrimary}
-            />
-
-            <AppText
-              variant="caption"
-              style={styles.markReadText}
-            >
-              {isMarkingRead
-                ? t("dashboard.notifications.marking")
-                : t("dashboard.notifications.markAsRead")}
-            </AppText>
-          </Pressable>
         </View>
 
         {markError ? (
@@ -811,6 +784,39 @@ export default function NotificationsScreen() {
                   {recentNotifications.length}
                 </AppText>
               </View>
+
+              {/* Mark as Read: pill beside Recent; recent notifications only */}
+              <Pressable
+                style={[
+                  styles.markReadButton,
+                  isMarkingRead &&
+                    styles.markReadButtonDisabled,
+                ]}
+                onPress={handleMarkAsRead}
+                disabled={isMarkingRead}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t("dashboard.notifications.markAllAsRead")}
+                accessibilityState={{
+                  disabled: isMarkingRead,
+                }}
+              >
+                <Ionicons
+                  name="checkmark-done-outline"
+                  size={17}
+                  color={colors.onPrimary}
+                />
+
+                <AppText
+                  variant="caption"
+                  style={styles.markReadText}
+                  numberOfLines={1}
+                >
+                  {isMarkingRead
+                    ? t("dashboard.notifications.marking")
+                    : t("dashboard.notifications.markAsRead")}
+                </AppText>
+              </Pressable>
             </View>
 
             <View
@@ -1028,6 +1034,8 @@ const getStyles = (colors: AppColors) =>
 
     alignItems: "center",
 
+    flexWrap: "wrap",
+
     gap: dashboardDimensions.gap,
 
     marginBottom: 14,
@@ -1040,15 +1048,24 @@ const getStyles = (colors: AppColors) =>
 
     flex: 1,
 
+    flexBasis: 0,
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+
     zIndex: 100,
   },
 
   dropdownButton: {
+    width: "100%",
+    minWidth: 0,
     height: DashboardMedium.touch.target,
 
     flexDirection: "row",
 
     alignItems: "center",
+
+    flexShrink: 1,
 
     gap: 8,
 
@@ -1065,6 +1082,8 @@ const getStyles = (colors: AppColors) =>
 
   dropdownButtonText: {
     flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
 
     color: colors.text,
 
@@ -1082,19 +1101,24 @@ const getStyles = (colors: AppColors) =>
 
     justifyContent: "center",
 
-    gap: dashboardDimensions.gap,
+    gap: 6,
 
     paddingHorizontal: 12,
+    paddingVertical: 4,
+
+    flexShrink: 1,
+    maxWidth: "100%",
 
     backgroundColor: colors.primary,
 
-    borderRadius: DashboardMedium.radius.md,
+    borderRadius: 999,
   },
 
   markReadText: {
     color: colors.onPrimary,
 
     fontWeight: "700",
+    flexShrink: 1,
   },
 
   markReadButtonDisabled: {
@@ -1117,6 +1141,7 @@ const getStyles = (colors: AppColors) =>
   sectionHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: "wrap",
     gap: dashboardDimensions.gap,
     marginBottom: 10,
   },
@@ -1127,10 +1152,13 @@ const getStyles = (colors: AppColors) =>
     fontWeight: "700",
 
     flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
 
   countPill: {
     minWidth: 28,
+    flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 999,
