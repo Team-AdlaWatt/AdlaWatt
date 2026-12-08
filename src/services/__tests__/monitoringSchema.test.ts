@@ -21,6 +21,8 @@ import {
   SOLAR_TEMPERATURE_STATUS_VALUES,
   TEMPERATURE_STATUS_VALUES,
   getMissingMonitoringColumns,
+  isBatteryCharging,
+  isBatteryDischarging,
   isBatteryReadingError,
   isMonitoringRow,
   normalizeMonitoringRow,
@@ -96,7 +98,7 @@ describe("monitoring column contract", () => {
     expect(BATTERY_STATUS_VALUES).toEqual([
       "Charging",
       "Discharging",
-      "Cycle",
+      "Pass-Through",
       "Idle",
       "Reading Error",
     ]);
@@ -127,7 +129,7 @@ describe("monitoring column contract", () => {
       "Safe",
       "Unsafe",
     ]);
-    expect(MONITORING_SCHEMA_VERSION).toBe(9);
+    expect(MONITORING_SCHEMA_VERSION).toBe(10);
   });
 
   test("recognizes the Reading Error battery status", () => {
@@ -140,6 +142,19 @@ describe("monitoring column contract", () => {
     expect(
       isBatteryReadingError(null),
     ).toBe(false);
+  });
+
+  test("Pass-Through retains charging and discharging behavior", () => {
+    expect(isBatteryCharging("Pass-Through")).toBe(
+      true,
+    );
+    expect(
+      isBatteryDischarging("Pass-Through"),
+    ).toBe(true);
+    expect(isBatteryCharging("Idle")).toBe(false);
+    expect(isBatteryDischarging("Idle")).toBe(
+      false,
+    );
   });
 });
 
@@ -236,15 +251,16 @@ describe("normalization", () => {
     );
   });
 
-  test("keeps the Cycle battery status", () => {
+  test("keeps the Pass-Through battery status", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA228 Load Battery status": "Cycle",
+        "INA228 Load Battery status":
+          "Pass-Through",
       });
 
     expect(normalized.battery_status).toBe(
-      "Cycle",
+      "Pass-Through",
     );
   });
 

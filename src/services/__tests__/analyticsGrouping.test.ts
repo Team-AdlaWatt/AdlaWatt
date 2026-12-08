@@ -390,13 +390,13 @@ describe("analytics day anchor", () => {
 });
 
 describe("getBatteryActivityData", () => {
-  test("counts charging, discharging, cycle, and idle samples for the shared range", () => {
+  test("counts charging, discharging, pass-through, and idle samples for the shared range", () => {
     const slices = getBatteryActivityData(
       groupMonitoringHistoryForAnalytics(
         [
           row("2026-10-01T08:00:00", 80, "Charging"),
           row("2026-10-02T08:00:00", 70, "Discharging"),
-          row("2026-10-03T08:00:00", 65, "Cycle"),
+          row("2026-10-03T08:00:00", 65, "Pass-Through"),
           row("2026-10-04T08:00:00", 60, "Idle"),
         ],
         "Weekly",
@@ -406,7 +406,7 @@ describe("getBatteryActivityData", () => {
     expect(slices.map((slice) => slice.key)).toEqual([
       "charging",
       "discharging",
-      "cycle",
+      "pass-through",
       "idle",
     ]);
     expect(slices.map((slice) => slice.value)).toEqual([

@@ -12,8 +12,8 @@ import type { BatteryActivityKey, BatteryActivitySlice } from "@/services/analyt
 //   bg-white rounded-xl p-3 border (#E5DFC8), justify-around
 //   svg 96x96 viewBox 0 0 100 100, r=36 stroke-width=14
 //   base #E5484D; Charging #0B7A4B; Discharging #E59400;
-//   Cycle #EA580C; circ = 2*PI*36; rotate(-90 50 50);
-//   rotDis = -90 + chg/100*360; rotCyc = rotDis + dis/100*360
+//   Pass-Through #EA580C; circ = 2*PI*36; rotate(-90 50 50);
+//   rotDis = -90 + chg/100*360; rotPassThrough = rotDis + dis/100*360
 //   no center sample count/`samples`, legend text-[11px], swatch w-2.5 h-2.5 rounded-sm
 // ============================================================
 
@@ -26,7 +26,7 @@ const CIRC = 2 * Math.PI * R;
 const COLORS: Record<BatteryActivityKey, string> = {
   charging: "#0B7A4B",
   discharging: "#E59400",
-  cycle: "#EA580C",
+  "pass-through": "#EA580C",
   idle: "#E5484D",
 };
 
@@ -44,14 +44,14 @@ export default function BatteryActivityDonut({ slices }: { slices: BatteryActivi
     const total = slices.reduce((s, x) => s + (Number.isFinite(x.value) ? x.value : 0), 0);
     const chg = pctOf(slices, "charging", total);
     const dis = pctOf(slices, "discharging", total);
-    const cyc = pctOf(slices, "cycle", total);
+    const passThrough = pctOf(slices, "pass-through", total);
 
     const segChg = (chg / 100) * CIRC;
     const segDis = (dis / 100) * CIRC;
-    const segCyc = (cyc / 100) * CIRC;
+    const segPassThrough = (passThrough / 100) * CIRC;
 
     const rotDis = -90 + (chg / 100) * 360;
-    const rotCyc = rotDis + (dis / 100) * 360;
+    const rotPassThrough = rotDis + (dis / 100) * 360;
 
     const valueOf = (key: BatteryActivityKey) => slices.find((s) => s.key === key)?.value ?? 0;
     const pct = (key: BatteryActivityKey) => (total > 0 ? Math.round((valueOf(key) / total) * 100) : 0);
@@ -60,12 +60,12 @@ export default function BatteryActivityDonut({ slices }: { slices: BatteryActivi
       total,
       segChg,
       segDis,
-      segCyc,
+      segPassThrough,
       rotDis,
-      rotCyc,
+      rotPassThrough,
       chg: pct("charging"),
       dis: pct("discharging"),
-      cyc: pct("cycle"),
+      passThrough: pct("pass-through"),
       idle: pct("idle"),
     };
   }, [slices]);
@@ -99,17 +99,17 @@ export default function BatteryActivityDonut({ slices }: { slices: BatteryActivi
           cy={CY}
           r={R}
           fill="none"
-          stroke={COLORS.cycle}
+          stroke={COLORS["pass-through"]}
           strokeWidth={SW}
-          strokeDasharray={`${model.segCyc.toFixed(1)} ${CIRC.toFixed(1)}`}
-          transform={`rotate(${model.rotCyc.toFixed(1)} ${CX} ${CY})`}
+          strokeDasharray={`${model.segPassThrough.toFixed(1)} ${CIRC.toFixed(1)}`}
+          transform={`rotate(${model.rotPassThrough.toFixed(1)} ${CX} ${CY})`}
         />
 
       </Svg>
       <View style={styles.legend}>
         <LegendRow color={COLORS.charging} label={`Charging (${model.chg}%)`} />
         <LegendRow color={COLORS.discharging} label={`Discharging (${model.dis}%)`} />
-        <LegendRow color={COLORS.cycle} label={`Cycle (${model.cyc}%)`} />
+        <LegendRow color={COLORS["pass-through"]} label={`Pass-Through (${model.passThrough}%)`} />
         <LegendRow color={COLORS.idle} label={`Idle (${model.idle}%)`} />
       </View>
     </View>

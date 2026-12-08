@@ -31,7 +31,7 @@
 | # | UI field | Live raw column | Notes |
 |---|----------|-----------------|-------|
 | 1 | `battery_level` | `INA228 Voltage Percentage` | `%`, integer |
-| 2 | `battery_status` | `INA228 Load Battery status` | `Charging` / `Discharging` / `Cycle` / `Idle` / `Reading Error` |
+| 2 | `battery_status` | `INA228 Load Battery status` | `Charging` / `Discharging` / `Pass-Through` / `Idle` / `Reading Error` |
 | 3 | `time_remaining` | `INA228 Load battery time remaining` | `text`, e.g. `0h 00m` |
 | 4 | `solar_input` | `INA228 Solar Side input` | PV power **W** |
 | 5 | `solar_timer` | `INA228 Solar Side timer` | `interval` |

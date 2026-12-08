@@ -139,14 +139,14 @@ describe("monitoring cache round-trip", () => {
     ).toBe("number");
     expect(
       cached?.schemaVersion,
-    ).toBe(9);
+    ).toBe(10);
   });
 
   test("load re-normalizes untrusted shapes", async () => {
     await AsyncStorage.setItem(
       CACHE_KEY,
       JSON.stringify({
-        schemaVersion: 9,
+        schemaVersion: 10,
         data: {
           battery_level: "high",
           battery_status: "bogus",

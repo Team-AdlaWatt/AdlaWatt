@@ -27,10 +27,10 @@ describe("getEstimatedTimeRemaining", () => {
     ).toBe(CHARGING_ETR);
   });
 
-  test("does not label a Cycle as charging", () => {
+  test("does not label Pass-Through as charging", () => {
     expect(
       getEstimatedTimeRemaining({
-        batteryStatus: "Cycle",
+        batteryStatus: "Pass-Through",
         wattHours: null,
         batteryLevel: null,
         currentLoad: null,

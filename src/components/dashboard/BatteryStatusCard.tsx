@@ -47,7 +47,7 @@ function resolveBatLabel(
   // Priority 2: If at cutoff, always show "Charge Needed" regardless of status
   if (cutoff) return "Charge Needed";
   // Priority 3: Show charging status
-  if (status === "Charging" || status === "Cycle") return "Charging";
+  if (status === "Charging" || status === "Pass-Through") return "Charging";
   // Priority 4: Show discharging status
   if (status === "Discharging") return "Discharging";
   // Priority 5: Show idle status
@@ -103,7 +103,7 @@ export default function BatteryStatusCard({
         : d.batGood;
 
   const status = monitoring?.battery_status;
-  const isCharging = status === "Charging" || status === "Cycle";
+  const isCharging = status === "Charging" || status === "Pass-Through";
   const isDischarging = status === "Discharging";
   const shouldPulse = online && !reduceMotion && (isCharging || isDischarging || cutoff);
 

@@ -35,6 +35,7 @@ const STATUS_COLUMNS = {
   "INA228 Load Battery status": [
     "Charging",
     "Discharging",
+    "Pass-Through",
     "Idle",
     "Reading Error",
   ],

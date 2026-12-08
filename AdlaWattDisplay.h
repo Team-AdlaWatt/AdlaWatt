@@ -567,7 +567,7 @@ static void uiUpdateDashboard() {
     uint16_t sc = UI_DIM;
     if (charging)                                   sc = UI_CYAN;
     else if (strcmp(d.battStatus, "Discharging") == 0) sc = UI_ORANGE;
-    else if (strcmp(d.battStatus, "Cycle") == 0)        sc = UI_GREEN;
+    else if (strcmp(d.battStatus, "Pass-Through") == 0)        sc = UI_GREEN;
     else if (strcmp(d.battStatus, "Reading Error") == 0) sc = UI_RED;
 
     tft.setFont(f12b);
