@@ -46,6 +46,9 @@ export const LOAD_BASELINE_W = INVERTER_IDLE_W;
 /** Sustained increase above the baseline that implies another load. */
 export const LOAD_DETECTION_DELTA_W = 7;
 
+/** Sustained increase after the first load that implies another appliance. */
+export const ADDITIONAL_LOAD_DELTA_W = 1;
+
 /** Time a load/recovery condition must persist before it is accepted. */
 export const LOAD_VERIFICATION_MS = 30_000;
 

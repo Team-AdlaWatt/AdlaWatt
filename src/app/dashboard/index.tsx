@@ -1,8 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import {
-  useNavigation,
-  useRouter,
-} from "expo-router";
+import { useRouter } from "expo-router";
 
 import React, {
   useCallback,
@@ -14,7 +11,7 @@ import React, {
 
 import {
   AppState,
-  BackHandler,
+  DeviceEventEmitter,
   Pressable,
   type ScrollViewInstance,
   StyleSheet,
@@ -37,9 +34,6 @@ import AppText from "@/components/ui/AppText";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
 import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
-import TemporaryDemoCard from "@/components/dashboard/TemporaryDemoCard";
-import PlugInLoadModal from "@/components/forms/PlugInLoadModal";
-import UnpluggedPopupModal from "@/components/forms/UnpluggedPopupModal";
 import {
   useAppColors,
   type AppColors,
@@ -85,6 +79,7 @@ import {
 import {
   deriveProtectionState,
 } from "@/services/batteryProtection";
+import { ELECTRONICS_REGISTRATION_COMPLETED_EVENT } from "@/services/electronicsEvents";
 import {
   evaluateSelection,
 } from "@/services/recommendationSelection";
@@ -113,22 +108,10 @@ const FORECAST_REFRESH_INTERVAL_MS =
 // DASHBOARD SCREEN
 // ============================================================
 
-type BeforeRemoveNavigation = {
-  addListener: (
-    event: "beforeRemove",
-    handler: (event: {
-      preventDefault: () => void;
-    }) => void,
-  ) => () => void;
-};
-
 export default function DashboardScreen() {
   const { t } = useTranslation();
   const colors = useAppColors();
   const router = useRouter();
-  const navigation =
-    useNavigation() as unknown as BeforeRemoveNavigation;
-
   const screenPadding = useScreenPadding();
   const { width: windowWidth } = useWindowDimensions();
   const isTablet = windowWidth >= 640;
@@ -160,36 +143,15 @@ export default function DashboardScreen() {
     setDashboardElectronics,
   ] = useState<ResolvedElectronics[]>([]);
 
-  const [
-    forcedElectronicsModalVisible,
-    setForcedElectronicsModalVisible,
-  ] = useState(false);
-
-  const [unpluggedModalVisible, setUnpluggedModalVisible] = useState(false);
-  const [unpluggedElectronics, setUnpluggedElectronics] = useState("");
-
-  useEffect(() => {
-    if (!forcedElectronicsModalVisible) {
-      return;
-    }
-
-    const removeBeforeRemove = navigation.addListener(
-      "beforeRemove",
-      (event) => {
-        event.preventDefault();
-      },
-    );
-    const backSubscription =
-      BackHandler.addEventListener(
-        "hardwareBackPress",
-        () => true,
-      );
-
-    return () => {
-      removeBeforeRemove();
-      backSubscription.remove();
-    };
-  }, [forcedElectronicsModalVisible, navigation]);
+  const { detected: unlistedLoadDetected } =
+    useLoadDetection({
+      loadW: monitoring?.current_load ?? null,
+      lastSeenAt: monitoring?.last_seen ?? null,
+      enabled:
+        Boolean(deviceOnline) &&
+        !stale,
+      solarW: monitoring?.solar_input ?? 0,
+    });
 
   const reloadDashboardElectronics =
     useCallback(async () => {
@@ -201,6 +163,16 @@ export default function DashboardScreen() {
         setDashboardElectronics([]);
       }
     }, []);
+
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(
+      ELECTRONICS_REGISTRATION_COMPLETED_EVENT,
+      () => {
+        void reloadDashboardElectronics();
+      },
+    );
+    return () => subscription.remove();
+  }, [reloadDashboardElectronics]);
 
   useEffect(() => {
     let cancelled = false;
@@ -220,34 +192,6 @@ export default function DashboardScreen() {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const handleLoadConfirmed = useCallback(() => {
-    setForcedElectronicsModalVisible(true);
-  }, []);
-
-  const { detected: unlistedLoadDetected } =
-    useLoadDetection({
-      loadW: monitoring?.current_load ?? null,
-      lastSeenAt: monitoring?.last_seen ?? null,
-      enabled:
-        Boolean(deviceOnline) &&
-        !stale &&
-        !forcedElectronicsModalVisible,
-      onConfirmed: handleLoadConfirmed,
-    });
-
-  const handleForcedElectronicsDone = useCallback(() => {
-    void reloadDashboardElectronics();
-  }, [reloadDashboardElectronics]);
-
-  const handleForcedCustomChange = useCallback(() => {
-    void reloadDashboardElectronics();
-  }, [reloadDashboardElectronics]);
-
-  const handleUnplugged = useCallback((name: string) => {
-    setUnpluggedElectronics(name);
-    setUnpluggedModalVisible(true);
   }, []);
 
   const recommendationBattery =
@@ -824,16 +768,6 @@ export default function DashboardScreen() {
           subtitle={t("dashboard.home.subtitle")}
         />
 
-        {/* TEMPORARY DEMO (test only; no ESP32). One panel at a time. */}
-        <TemporaryDemoCard
-          loadW={monitoring?.current_load ?? 0}
-          soc={monitoring?.battery_level ?? null}
-          usableWh={batteryEnergy.usableWh}
-          voltage={monitoring?.voltage ?? null}
-          safeMaxW={systemFlow.safeMaxW}
-          cutoff={systemFlow.cutoff}
-        />
-
         {/* BATTERY CUTOFF WARNING (pulsing, red) */}
         {isCutoff && (
           <View style={[styles.warningBanner, styles.warningBannerCutoff]}>
@@ -967,30 +901,6 @@ export default function DashboardScreen() {
         {/* COPYRIGHT */}
         <Copyright />
       </PullRefreshScroll>
-
-      {/* MODALS */}
-      <PlugInLoadModal
-        visible={forcedElectronicsModalVisible}
-        onClose={() => {
-          setForcedElectronicsModalVisible(false);
-        }}
-        onSubmit={(payload) => {
-          setForcedElectronicsModalVisible(false);
-          void reloadDashboardElectronics();
-        }}
-      />
-
-      <UnpluggedPopupModal
-        visible={unpluggedModalVisible}
-        electronicsName={unpluggedElectronics}
-        onClose={() => {
-          setUnpluggedModalVisible(false);
-        }}
-        onConfirm={() => {
-          setUnpluggedModalVisible(false);
-          void reloadDashboardElectronics();
-        }}
-      />
 
       </ScreenContainer2>
     );

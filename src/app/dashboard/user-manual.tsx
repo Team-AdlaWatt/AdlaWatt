@@ -507,9 +507,9 @@ export default function UserManualScreen() {
             >
               <Para>
                 When the outlet detects a new
-                load above 8 W, the
+                load above 7 W, the
                 Electronics Detected (&gt;
-                8W) panel opens, marked
+                7W) panel opens, marked
                 Mandatory • Cannot Skip.
                 Registration keeps the
                 plugged-in list and advice
@@ -967,7 +967,7 @@ export default function UserManualScreen() {
             <Faq
               id="q8"
               q="Why must I register what I plugged in?"
-              a="The outlet saw a new load above 8 W. Enter the name, exact watts, and area, then Save & Track Electronics. Minimize hides the panel for only 10 seconds; it returns until the entry is saved."
+              a="The outlet saw a new load above 7 W. Enter the name, exact watts, and area, then Save & Track Electronics. Minimize hides the panel for only 10 seconds; it returns until the entry is saved."
               openRow={openRow}
               onToggle={toggleRow}
             />
@@ -1028,7 +1028,7 @@ export default function UserManualScreen() {
             />
             <Term
               term="Plug-in detection"
-              def="The outlet notices a new load above 8 W and asks you to register it."
+              def="The outlet notices a new load above 7 W and asks you to register it."
             />
             <Term
               term="ESP32"

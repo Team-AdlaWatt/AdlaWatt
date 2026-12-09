@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  DeviceEventEmitter,
   Image,
   Pressable,
   StyleSheet,
@@ -15,13 +16,7 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 
-import OverloadModal from "@/components/forms/OverloadModal";
-import UnpluggedPopupModal from "@/components/forms/UnpluggedPopupModal";
-import MandatoryRegisterPanel, {
-  type AdviceLevel,
-  type MandatoryRegisterPayload,
-  type PlugInDetection,
-} from "@/components/forms/MandatoryRegisterPanel";
+
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
 import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
@@ -30,19 +25,21 @@ import Copyright from "@/components/ui/Copyright";
 import AppText from "@/components/ui/AppText";
 import { useScrollToTopController } from "@/hooks/useScrollToTopController";
 import { useTableRealtimeRefresh } from "@/hooks/useTableRealtimeRefresh";
-import { useLoadDetection } from "@/hooks/useLoadDetection";
-import { BATTERY_RESERVE_WH, LOAD_BASELINE_W } from "@/constants/battery";
+import { BATTERY_RESERVE_WH } from "@/constants/battery";
 import { CATALOG_IMAGES } from "@/constants/electronicsCatalog";
 import { useScreenPadding } from "@/constants/sizing";
 import { DashboardMedium } from "@/constants/dashboardMedium";
 import { useMonitoringContext } from "@/context/MonitoringContext";
 import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
-import { logPower } from "@/services/activityLogService";
 import { fetchSelectedElectronics } from "@/services/electronicsService";
+import {
+  ELECTRONICS_REGISTRATION_COMPLETED_EVENT,
+  emitElectronicsUnplugged,
+} from "@/services/electronicsEvents";
 import { evaluateSelection } from "@/services/recommendationSelection";
-import { registerElectronics } from "@/services/electronicsRegistration";
 import { getSystemFlowMetrics } from "@/services/systemFlow";
+import { formatHours } from "@/utils/formatHours";
 
 type SelectedElectronics = {
   id: string;
@@ -88,18 +85,6 @@ const FILTER_STATUS: Record<Exclude<SafetyFilter, "All">, ElectronicsStatus> = {
   Blocked: "notAdvisable",
 };
 
-// Mandatory pending queue auto-returns after 10s (prototype parity).
-const MINIMIZE_REOPEN_MS = 10_000;
-
-function formatHours(hours: number): string {
-  if (!Number.isFinite(hours) || hours <= 0) return "0m";
-  if (hours >= 99) return "99h+";
-  const h = Math.floor(hours);
-  const min = Math.round((hours - h) * 60);
-  if (h === 0) return `${min}m`;
-  if (min === 0) return `${h}h`;
-  return `${h}h ${min}m`;
-}
 
 const toFinite = (v: number | null | undefined): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
@@ -124,28 +109,11 @@ export default function ElectronicsScreen() {
   const [selectedElectronics, setSelectedElectronics] = useState<SelectedElectronics[]>([]);
   const [safetyFilter, setSafetyFilter] = useState<SafetyFilter>("All");
 
-  // ---- Unplugged popup (prototype parity) ----
-  const [unpluggedModalVisible, setUnpluggedModalVisible] = useState(false);
-  const [unpluggedElectronics, setUnpluggedElectronics] = useState("");
-
-  // ---- Mandatory register panel + pending queue ----
-  const [mandatoryPanelVisible, setMandatoryPanelVisible] = useState(false);
-  const [pendingDetections, setPendingDetections] = useState<PlugInDetection[]>([]);
-  const [minimizeCountdown, setMinimizeCountdown] = useState(0);
-  const pendingRef = useRef<PlugInDetection[]>([]);
-  const mandatoryVisibleRef = useRef(false);
-  const prevLoadRef = useRef<number | null>(null);
-  const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // ---- Overload detected panel ----
-  const [overloadClearedKey, setOverloadClearedKey] = useState<string | null>(null);
-
   const isOnline = Boolean(deviceOnline) && !stale;
   const soc = toFinite(monitoring?.battery_level);
   const loadW = Math.max(0, toFinite(monitoring?.current_load) ?? 0);
   const solarW = Math.max(0, toFinite(monitoring?.solar_input) ?? 0);
   const usableWh = Math.max(0, toFinite(monitoring?.watt_hours) ?? 0);
-  const voltage = Math.max(0, toFinite(monitoring?.voltage) ?? 0);
 
   const recommendationBattery = useMemo(
     () =>
@@ -233,6 +201,16 @@ export default function ElectronicsScreen() {
   }, [loadSelectedElectronics]);
 
   useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(
+      ELECTRONICS_REGISTRATION_COMPLETED_EVENT,
+      () => {
+        void loadSelectedElectronics();
+      },
+    );
+    return () => subscription.remove();
+  }, [loadSelectedElectronics]);
+
+  useEffect(() => {
     const interval = setInterval(() => {
       void refreshMonitoring();
     }, 15000);
@@ -267,208 +245,12 @@ export default function ElectronicsScreen() {
     : "—";
 
   // ==========================================================
-  // CAPACITY VIOLATION (prototype checkCapacityViolation)
+  // UNPLUG (SHARED CUTOFF + UNPLUG PANELS LIVE IN LAYOUT)
   // ==========================================================
-  const capacityViolationFor = useCallback(
-    (watts: number): string | null => {
-      if (!flowMetrics.online) return "Device is offline — cannot add electronicss.";
-      if (flowMetrics.cutoff) return "Battery at 20% Reserve Cutoff — CANNOT be used! Recharge required.";
-      const projectedTotal = totalLoadW + Math.max(0, watts);
-      if (projectedTotal > flowMetrics.safeMaxW) {
-        return `Total ${Math.round(projectedTotal)}W exceeds safe limit (${flowMetrics.safeMaxW}W${
-          soc != null ? ` at ${Math.round(soc)}% SoC` : ""
-        })!`;
-      }
-      return null;
-    },
-    [flowMetrics, totalLoadW, soc],
-  );
-
-  // ==========================================================
-  // ADVICE PREVIEW PILL (Safe / Caution / Blocked)
-  // ==========================================================
-  const adviceFor = useCallback(
-    (watts: number): AdviceLevel => {
-      if (!flowMetrics.online) return { label: "Offline", bg: "#E5E7EB", text: "#374151" };
-      if (flowMetrics.cutoff) return BLOCKED_META;
-      if (capacityViolationFor(watts)) return { label: "Blocked", bg: BLOCKED_META.bg, text: BLOCKED_META.text };
-      const evaluation = evaluateSelection(
-        recommendationBattery,
-        [{ id: "preview", name: "Electronics", watts: String(watts), area: "—", imageKey: null, imageUrl: null }],
-        { deviceOnline: deviceOnline ?? false, readingFresh: dbReadingFresh, alternativesLimit: 0 },
-      );
-      if (evaluation.verdict === "notRecommended") return { label: "Blocked", bg: BLOCKED_META.bg, text: BLOCKED_META.text };
-      if (evaluation.verdict === "care") return { label: "Caution", bg: CAUTION_META.bg, text: CAUTION_META.text };
-      return { label: "Safe", bg: SAFE_META.bg, text: SAFE_META.text };
-    },
-    [flowMetrics, capacityViolationFor, recommendationBattery, deviceOnline, dbReadingFresh],
-  );
-
-  // ==========================================================
-  // MANDATORY QUEUE HELPERS
-  // ==========================================================
-  const setPending = useCallback((next: PlugInDetection[]) => {
-    pendingRef.current = next;
-    setPendingDetections(next);
-  }, []);
-
-  const countdownRef = useRef(0);
-
-  const clearCountdown = useCallback(() => {
-    if (countdownTimerRef.current) {
-      clearInterval(countdownTimerRef.current);
-      countdownTimerRef.current = null;
-    }
-    countdownRef.current = 0;
-    setMinimizeCountdown(0);
-  }, []);
-
-  const openMandatoryPanel = useCallback(() => {
-    clearCountdown();
-    mandatoryVisibleRef.current = true;
-    setMandatoryPanelVisible(true);
-  }, [clearCountdown]);
-
-  const startCountdown = useCallback(() => {
-    clearCountdown();
-    const seconds = MINIMIZE_REOPEN_MS / 1000;
-    countdownRef.current = seconds;
-    setMinimizeCountdown(seconds);
-    countdownTimerRef.current = setInterval(() => {
-      countdownRef.current -= 1;
-      if (countdownRef.current <= 0) {
-        clearCountdown();
-        if (pendingRef.current.length > 0) {
-          openMandatoryPanel();
-        }
-      } else {
-        setMinimizeCountdown(countdownRef.current);
-      }
-    }, 1000);
-  }, [clearCountdown, openMandatoryPanel]);
-
-  useEffect(() => () => clearCountdown(), [clearCountdown]);
-
-  // ---- Plug-in detection -> queue + mandatory panel ----
-  const handlePlugDetected = useCallback(() => {
-    const current = loadW;
-    const prev = prevLoadRef.current ?? LOAD_BASELINE_W;
-    const newTotal = Math.max(0, Math.round(current));
-    const prevTotal = Math.max(0, Math.round(prev));
-    const delta = Math.max(1, Math.round(newTotal - prevTotal));
-    const detection: PlugInDetection = {
-      id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      deltaWatts: delta,
-      prevTotal,
-      newTotal,
-      suggestedName: "",
-      currentLoadW: Math.max(0, current),
-    };
-    setPending([...pendingRef.current, detection]);
-    if (!mandatoryVisibleRef.current) openMandatoryPanel();
-  }, [loadW, setPending, openMandatoryPanel]);
-
-  useLoadDetection({
-    loadW,
-    lastSeenAt: monitoring?.last_seen ?? null,
-    enabled: isOnline && flowMetrics.online && !mandatoryPanelVisible,
-    onConfirmed: handlePlugDetected,
-  });
-
-  // Track previous load for prev->new totals. Runs after
-  // useLoadDetection's own effect so onConfirmed sees the
-  // previous value in prevLoadRef.
-  useEffect(() => {
-    prevLoadRef.current = loadW;
-  }, [loadW]);
-
-  const onMandatoryMinimize = useCallback(() => {
-    mandatoryVisibleRef.current = false;
-    setMandatoryPanelVisible(false);
-    startCountdown();
-  }, [startCountdown]);
-
-  // ---- Mandatory registration submit ----
-  const handleMandatoryRegister = useCallback(
-    async (payload: MandatoryRegisterPayload) => {
-      try {
-        await registerElectronics(payload);   // SHARED actual + demo -> `electronics`
-        const rest = pendingRef.current.slice(1);
-        setPending(rest);
-        clearCountdown();
-        mandatoryVisibleRef.current = rest.length > 0;
-        setMandatoryPanelVisible(rest.length > 0);
-        await loadSelectedElectronics();
-      } catch (error) {
-        console.error("Mandatory registration failed", error);
-        mandatoryVisibleRef.current = true;
-        setMandatoryPanelVisible(true);
-      }
-    },
-    [setPending, clearCountdown, loadSelectedElectronics],
-  );
-
-  // ==========================================================
-  // OVERLOAD DETECTED
-  // ==========================================================
-  const safeMaxW = flowMetrics.safeMaxW;
-  // Overload panel ONLY when the DEVICE is online (battery
-  // status available); never on offline device, even if the
-  // app itself is connected to the internet. `flowMetrics.online`
-  // == `isOnline` == `deviceOnline && !stale` == monitoring
-  // device_status==='Online' + fresh reading + soc != null.
-  // Same gate as the detected plugged-electronics panel.
-  const overloadActive =
-    isOnline &&
-    flowMetrics.online &&
-    !flowMetrics.cutoff &&
-    safeMaxW >= 0 &&
-    totalLoadW > safeMaxW;
-  const overW = Math.max(1, Math.round(totalLoadW - safeMaxW));
-  const overloadKey = overloadActive ? `o:${Math.round(totalLoadW)}:${Math.round(safeMaxW)}` : null;
-  const overloadVisible = overloadActive && overloadClearedKey !== overloadKey;
-
-  const minsLeft = usableWh > 0 && totalLoadW > 0 ? Math.max(1, Math.round((usableWh / totalLoadW) * 60)) : 0;
-  const ampsFromBattery = voltage > 0 ? (totalLoadW / voltage).toFixed(1) : "—";
-  const overloadReason = `Total ${Math.round(totalLoadW)}W exceeds safe limit (${safeMaxW}W${
-    soc != null ? ` at ${Math.round(soc)}% SoC` : ""
-  })!`;
-  const consequence1 = flowMetrics.cutoff
-    ? "Battery is ALREADY at 20% cutoff — cannot be used!"
-    : `Battery will hit 20% cutoff in just ${minsLeft} minutes!`;
-  const consequence2 = `Drawing ${ampsFromBattery} A from battery bank — heats cells & inverter!`;
-
-  useEffect(() => {
-    if (overloadVisible) {
-      logPower.overload(totalLoadW);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overloadKey]);
-
-  const clearOverload = useCallback(() => {
-    setOverloadClearedKey(overloadKey);
-  }, [overloadKey]);
-
-  const handleOverloadUnplug = useCallback(() => {
-    const name = pendingRef.current[0]?.suggestedName || "Electronics";
-    clearOverload();
-    setUnpluggedElectronics(name);
-    setUnpluggedModalVisible(true);
-    void loadSelectedElectronics();
-  }, [clearOverload, refreshMonitoring, loadSelectedElectronics]);
-
-  const handleOverloadCutoff = useCallback(() => {
-    // Prototype parity + activity log. No relay/AC-cutoff backend in app.
-    clearOverload();
-    void refreshMonitoring();        // re-read battery status from monitoring
-    void loadSelectedElectronics();
-  }, [clearOverload, refreshMonitoring, loadSelectedElectronics]);
-
   // ---- Unplug (existing behavior) ----
   const handleUnplug = useCallback(
     async (item: SelectedElectronics) => {
-      setUnpluggedElectronics(item.name);
-      setUnpluggedModalVisible(true);
+      emitElectronicsUnplugged(item.name);
       try {
         const user = await getAuthenticatedUserSafe();
         if (!user) return;
@@ -566,7 +348,7 @@ export default function ElectronicsScreen() {
               <AppText style={styles.sectionSub}>
                 {isOnline && !flowMetrics.cutoff && totalLoadW > 0
                   ? `Remaining Runtime Together: ${sharedHours}`
-                  : "Auto-tracked when outlet detects > 8W"}
+                  : "Auto-tracked when outlet detects > 7W"}
               </AppText>
             </View>
             <View style={styles.autoDetectBadge}>
@@ -581,13 +363,11 @@ export default function ElectronicsScreen() {
                   ? "Device is offline."
                   : flowMetrics.cutoff
                     ? "Locked at 20% SoC — recharge required."
-                    : "Nothing detected on the outlet yet. Wait for outlet detection (> 8W)."}
+                    : "Nothing detected on the outlet yet. Wait for outlet detection (> 7W)."}
               </AppText>
             </View>
           ) : (
             selectedElectronics.map((item) => {
-              const status = getElectronicsStatus(item);
-              const meta = statusMeta(status);
               const soloHours = isOnline && item.watts > 0 ? formatHours(usableWh / item.watts) : "—";
               const imageSource = imageSourceFor(item);
               return (
@@ -700,63 +480,6 @@ export default function ElectronicsScreen() {
         <Copyright />
       </PullRefreshScroll>
 
-      {/* MANDATORY PENDING QUEUE BANNER (10s auto-return) */}
-      {!mandatoryPanelVisible && pendingDetections.length > 0 ? (
-        <Pressable
-          style={styles.pendingBanner}
-          onPress={openMandatoryPanel}
-          accessibilityRole="button"
-          accessibilityLabel={`${pendingDetections.length} mandatory entry pending. Open now.`}
-        >
-          <View style={styles.pendingLeft}>
-            <View style={styles.pendingDot} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <AppText style={styles.pendingTitle} numberOfLines={1}>
-                {`${pendingDetections.length} Mandatory Entry Pending`}
-              </AppText>
-              <AppText style={styles.pendingSub} numberOfLines={1}>
-                {minimizeCountdown > 0 ? `Re-opening in ${minimizeCountdown}s...` : "Tap to open"}
-              </AppText>
-            </View>
-          </View>
-          <View style={styles.pendingBtn}>
-            <AppText style={styles.pendingBtnText}>Open Now</AppText>
-          </View>
-        </Pressable>
-      ) : null}
-
-      {/* MANDATORY REGISTER ELECTRONICS PANEL (every detected plug-in) */}
-      <MandatoryRegisterPanel
-        visible={mandatoryPanelVisible}
-        detection={pendingDetections[0] ?? null}
-        queueCount={pendingDetections.length}
-        capacityViolationFor={capacityViolationFor}
-        adviceFor={adviceFor}
-        currentLoadW={loadW}
-        onSubmit={(payload) => void handleMandatoryRegister(payload)}
-        onMinimize={onMandatoryMinimize}
-      />
-
-      {/* OVERLOAD DETECTED PANEL */}
-      <OverloadModal
-        visible={overloadVisible}
-        onClose={clearOverload}
-        onUnplug={handleOverloadUnplug}
-        onCutoff={handleOverloadCutoff}
-        electronicsName={pendingDetections[0]?.suggestedName}
-        watts={overW}
-        totalLoadW={totalLoadW}
-        reason={overloadReason}
-        consequence1={consequence1}
-        consequence2={consequence2}
-      />
-
-      <UnpluggedPopupModal
-        visible={unpluggedModalVisible}
-        electronicsName={unpluggedElectronics}
-        onClose={() => setUnpluggedModalVisible(false)}
-        onConfirm={() => setUnpluggedModalVisible(false)}
-      />
     </ScreenContainer2>
   );
 }

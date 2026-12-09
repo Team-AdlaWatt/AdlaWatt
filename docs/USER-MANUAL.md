@@ -153,7 +153,7 @@ Each row shows exact watts (e.g. `75W`; no min/max range) and estimated runtime 
 
 ### 7.1. Plug-in detection and mandatory registration
 
-The outlet watches for new loads. When something starts drawing more than **8 W**, the app opens the **Electronics Detected (> 8W)** panel, marked **Mandatory • Cannot Skip**. Registration is required — it keeps the plugged-in list, recommendations, and reports accurate.
+The outlet watches for new loads. When something starts drawing more than **7 W**, the app opens the **Electronics Detected (> 7W)** panel, marked **Mandatory • Cannot Skip**. Registration is required — it keeps the plugged-in list, recommendations, and reports accurate.
 
 1. The panel opens on the **Detected** tab with the watts the outlet measured.
 2. Enter the electronics **name**, **exact watts**, and **area** (pick one or type your own).
@@ -328,7 +328,7 @@ Check spam, verify the address in Menu → Account Profile, and respect the rese
 For custom electronics the picker is library-only (5 MB max). "Over 5 MB" means pick a smaller image or screenshot; "needs photo access" means allow access in device Settings and retry. The mandatory register panel can also use the device camera.
 
 **Why is the app asking me to register what I plugged in?**
-The outlet detected a new load above 8 W, so the app opened the required **Electronics Detected (> 8W)** panel. Enter the name, exact watts, and area, then tap **Save & Track Electronics**. **Minimize** only hides the panel for 10 seconds — it returns until the entry is saved. Registering keeps the plugged-in list, safety advice, and reports accurate.
+The outlet detected a new load above 7 W, so the app opened the required **Electronics Detected (> 7W)** panel. Enter the name, exact watts, and area, then tap **Save & Track Electronics**. **Minimize** only hides the panel for 10 seconds — it returns until the entry is saved. Registering keeps the plugged-in list, safety advice, and reports accurate.
 
 **Export fails or produces nothing.**
 Exports need history in the selected range — widen the dates. On phones, the share sheet and the generating step need a few seconds for large ranges (buttons show **Preparing...** then **Generating...**). Use **Open file** in the confirmation panel to reopen the report. On web, check the browser's download bar and popup blocker.
@@ -350,7 +350,7 @@ This manual covers app operation. For hardware faults (damaged panel, enclosure,
 - **Load** — the combined wattage your connected electronics draw right now.
 - **Solar input / solar status** — incoming panel watts, rated Low / Moderate / High.
 - **Time remaining** — estimated runtime at the current load (e.g. `7h 45m`).
-- **Plug-in detection** — the outlet notices a new load above 8 W and asks you to register it.
+- **Plug-in detection** — the outlet notices a new load above 7 W and asks you to register it.
 - **ESP32** — the unit's microcontroller that reads sensors and uploads data over Wi-Fi.
 - **INA228** — the current/voltage sensor; one monitors solar input, the other monitors load.
 - **DS18B20** — the solar-panel temperature sensor.

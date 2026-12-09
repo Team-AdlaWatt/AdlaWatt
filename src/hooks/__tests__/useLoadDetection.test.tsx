@@ -137,28 +137,28 @@ describe("useLoadDetection", () => {
     harness.unmount();
   });
 
-  test("does not rearm while load stays above 7 W", () => {
+  test("confirms another event when a sustained additional load appears while total remains above 7 W", () => {
     const onConfirmed = jest.fn();
     const harness = createHarness(onConfirmed);
 
-    harness.render({ loadW: 8 });
+    harness.render({ loadW: 7.9 });
     jest.setSystemTime(31_000);
-    harness.rerender({ loadW: 8.1 });
+    harness.rerender({ loadW: 8 });
     expect(onConfirmed).toHaveBeenCalledTimes(1);
 
-    harness.rerender({
-      loadW: 8.2,
-      enabled: false,
-    });
-    jest.setSystemTime(80_000);
-    harness.rerender({
-      loadW: 8.3,
-      enabled: true,
-    });
-    jest.setSystemTime(120_000);
-    harness.rerender({ loadW: 8.5 });
-
+    jest.setSystemTime(61_000);
+    harness.rerender({ loadW: 9 });
     expect(onConfirmed).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(onConfirmed).toHaveBeenCalledTimes(2);
+
+    expect(onConfirmed.mock.calls[1][0]).toMatchObject({
+      trigger: "additional-load",
+      currentLoadW: 9,
+    });
     harness.unmount();
   });
 

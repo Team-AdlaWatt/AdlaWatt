@@ -75,15 +75,25 @@ export type MandatoryRegisterPayload = {
   recentType?: string | null;
 };
 
+export type CapacityViolationOptions = {
+  /** Watts already present in `current_load`, not an additional proposed load. */
+  alreadyAdded?: boolean;
+};
+
+export type CapacityViolationCheck = (
+  watts: number,
+  options?: CapacityViolationOptions,
+) => string | null;
+
 export type MandatoryRegisterPanelProps = {
   visible: boolean;
   detection: PlugInDetection | null;
   queueCount: number;
-  capacityViolationFor: (watts: number) => string | null;
+  capacityViolationFor: CapacityViolationCheck;
   adviceFor: (watts: number) => AdviceLevel;
   /** Live `monitoring.current_load`, exact value, NOT previous. */
   currentLoadW?: number | null;
-  onSubmit: (payload: MandatoryRegisterPayload) => void;
+  onSubmit: (payload: MandatoryRegisterPayload) => void | Promise<void>;
   onMinimize: () => void;
 };
 
@@ -228,7 +238,7 @@ const [minimized, setMinimized] = useState(false);
                 </View>
                 <AppText style={styles.queueLabel}>{queueLabel}</AppText>
               </View>
-              <AppText style={styles.title}>Electronics Detected (&gt; 8W)</AppText>
+              <AppText style={styles.title}>Electronics Detected (&gt; 7W)</AppText>
             </View>
             <View style={styles.deltaBadge}>
               <AppText style={styles.deltaBadgeText}>{`+${round(pill)} W`}</AppText>
@@ -240,7 +250,7 @@ const [minimized, setMinimized] = useState(false);
             detection={detection}
             capacityViolationFor={capacityViolationFor}
             adviceFor={adviceFor}
-            onSubmit={(p) => { clearReopen(); setMinimized(false); onSubmit(p); }}
+            onSubmit={async (p) => { clearReopen(); setMinimized(false); await onSubmit(p); }}
             onMinimize={handleMinimize}
             currentLoadW={currentLoadW}
           />
@@ -259,9 +269,9 @@ function RegisterForm({
   currentLoadW,
 }: {
   detection: PlugInDetection;
-  capacityViolationFor: (watts: number) => string | null;
+  capacityViolationFor: CapacityViolationCheck;
   adviceFor: (watts: number) => AdviceLevel;
-  onSubmit: (payload: MandatoryRegisterPayload) => void;
+  onSubmit: (payload: MandatoryRegisterPayload) => void | Promise<void>;
   onMinimize: () => void;
   currentLoadW?: number | null;
 }) {
@@ -270,7 +280,11 @@ function RegisterForm({
   const styles = getStyles(colors);
 // DETECTED mode fields.
   const [name, setName] = useState(""); // empty when detected plugged electronics; user types
-  const [wattsStr, setWattsStr] = useState(clampWattsStr(String(detection.deltaWatts), MAX_WATTS));
+  const [wattsStr, setWattsStr] = useState(
+    detection.deltaWatts > 0
+      ? clampWattsStr(String(detection.deltaWatts), MAX_WATTS)
+      : "",
+  );
   const [area, setArea] = useState("");
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [imageMimeType, setImageMimeType] = useState<string | null>(null);
@@ -287,10 +301,15 @@ function RegisterForm({
   const [recentLoading, setRecentLoading] = useState(false);
   const [recentError, setRecentError] = useState<string | null>(null);
   const [recentKey, setRecentKey] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const watts = useMemo(() => { const n = Number(wattsStr); return Number.isFinite(n) ? n : 0; }, [wattsStr]);
 
-  const violation = watts > 0 ? capacityViolationFor(watts) : null;
+  const violation =
+    watts > 0
+      ? capacityViolationFor(watts, { alreadyAdded: true })
+      : null;
 
   // DETECTED requires strict name + watts + area; CATALOG selection requires not-advisable=blocked.
   const canSubmitDetected = nameValid(name) && watts > 0 && watts <= MAX_WATTS && area.trim().length > 0 && !violation;
@@ -302,7 +321,9 @@ function RegisterForm({
   // ---- CATALOG advisability ----
   const catalog = useMemo(() => {
     const scored = GIVEN_CATALOG.map((item) => {
-      const itemViolation = capacityViolationFor(item.watts);
+      const itemViolation = capacityViolationFor(item.watts, {
+        alreadyAdded: false,
+      });
       const itemAdvice = adviceFor(item.watts);
       const notAdvisable = !!itemViolation || itemAdvice.label === "Blocked";
       return { item, notAdvisable };
@@ -322,7 +343,11 @@ function RegisterForm({
     return matchRecentElectronic(selectedRecent.watts, detectedAddedW, currentLoadTotalW);
   }, [selectedRecent, detectedAddedW, currentLoadTotalW]);
 
-  const recentViolation = selectedRecent ? capacityViolationFor(selectedRecent.watts) : null;
+  const recentViolation = selectedRecent
+    ? capacityViolationFor(selectedRecent.watts, {
+        alreadyAdded: true,
+      })
+    : null;
   const recentNotAdvisable = selectedRecent
     ? adviceFor(selectedRecent.watts).label === "Blocked" || !!recentViolation
     : false;
@@ -339,7 +364,11 @@ function RegisterForm({
   // reset everything back to DETECTED baseline (when exiting catalog)
   const resetDetected = useCallback(() => {
     setName("");
-    setWattsStr(clampWattsStr(String(detection.deltaWatts), MAX_WATTS));
+    setWattsStr(
+      detection.deltaWatts > 0
+        ? clampWattsStr(String(detection.deltaWatts), MAX_WATTS)
+        : "",
+    );
     setArea("");
     setImageUri(null);
     setImageMimeType(null);
@@ -379,11 +408,24 @@ function RegisterForm({
     // CATALOG read-only fields; no custom area; no editing watts/area
   }, []);
 
+  const runSubmit = useCallback(async (payload: MandatoryRegisterPayload) => {
+    if (submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await onSubmit(payload);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Could not register electronics.");
+    } finally {
+      setSubmitting(false);
+    }
+  }, [onSubmit, submitting]);
+
   // RECENT `Save & Track Electronics` -> re-select existing row (no re-entry, no duplicate). Blocked unless matching + advisable.
   const handleSubmitRecent = useCallback(() => {
-    if (!canSubmitRecent || !selectedRecent) return;
+    if (!canSubmitRecent || !selectedRecent || submitting) return;
     const isGiven = (selectedRecent.type ?? "custom") === "given";
-    onSubmit({
+    void runSubmit({
       name: selectedRecent.name,
       watts: selectedRecent.watts,
       area: selectedRecent.area.trim(),
@@ -397,15 +439,17 @@ function RegisterForm({
       recentId: selectedRecent.id,
       recentType: isGiven ? "given" : "custom",
     });
-  }, [canSubmitRecent, selectedRecent, onSubmit, detection]);
+  }, [canSubmitRecent, selectedRecent, runSubmit, detection, submitting]);
 
   // CATALOG `Save & Track Electronics` -> type='given' -> `electronics`.
   const handleSubmitCatalog = useCallback(() => {
     const item = GIVEN_CATALOG.find((c) => c.key === catalogKey);
-    if (!item) return;
-    const v = capacityViolationFor(item.watts);
+    if (!item || submitting) return;
+    const v = capacityViolationFor(item.watts, {
+      alreadyAdded: false,
+    });
     if (v || adviceFor(item.watts).label === "Blocked") return; // only advisable catalog electronics
-    onSubmit({
+    void runSubmit({
       name: item.name,
       watts: item.watts,
       area: item.uiArea,
@@ -417,7 +461,7 @@ function RegisterForm({
       catalogKey: item.key,
       appId: null,
     });
-  }, [catalogKey, capacityViolationFor, adviceFor, onSubmit, detection]);
+  }, [catalogKey, capacityViolationFor, adviceFor, runSubmit, detection, submitting]);
 
   const handlePickImage = useCallback(async () => {
     try {
@@ -457,8 +501,8 @@ function RegisterForm({
   }, []);
 
   const handleSubmitDetected = useCallback(() => {
-    if (!canSubmitDetected) return;
-    onSubmit({
+    if (!canSubmitDetected || submitting) return;
+    void runSubmit({
       name: name.trim(),
       watts,
       area: area.trim(),
@@ -470,7 +514,7 @@ function RegisterForm({
       catalogKey: null,
       appId: null,
     });
-  }, [canSubmitDetected, name, watts, area, imageUri, imageMimeType, detection, onSubmit]);
+  }, [canSubmitDetected, name, watts, area, imageUri, imageMimeType, detection, runSubmit, submitting]);
 
   /* ================= RECENT MODE (previously registered; matching-gated; no re-entry) ================= */
   if (isRecent) {
@@ -478,7 +522,7 @@ function RegisterForm({
       <ScrollView style={styles.scroll} contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
         <View style={styles.infoRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText style={styles.infoLabel}>Active Load Above 8W Inverter Baseline</AppText>
+            <AppText style={styles.infoLabel}>Active Load Above 7W Inverter Baseline</AppText>
             <AppText style={styles.infoValue}>{`${detection.prevTotal} W → ${detection.newTotal} W (+${detection.deltaWatts} W)`}</AppText>
           </View>
         </View>
@@ -508,7 +552,9 @@ function RegisterForm({
             {recents.map((item) => {
               const active = recentKey === item.id;
               const m = matchRecentElectronic(item.watts, detectedAddedW, currentLoadTotalW);
-              const v = capacityViolationFor(item.watts);
+              const v = capacityViolationFor(item.watts, {
+                alreadyAdded: true,
+              });
               const notAdvisable = adviceFor(item.watts).label === "Blocked" || !!v;
               const disabled = !m.match || notAdvisable || item.area.trim().length === 0;
               return (
@@ -544,8 +590,10 @@ function RegisterForm({
           </ScrollView>
         )}
 
+        {submitError ? <AppText style={styles.notAdvisableTag} accessibilityRole="alert">{submitError}</AppText> : null}
+
         <View style={styles.actions}>
-          <Pressable onPress={handleSubmitRecent} disabled={!canSubmitRecent} style={[styles.submitBtn, !canSubmitRecent ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !canSubmitRecent }} accessibilityLabel="Save and Track Electronics">
+          <Pressable onPress={handleSubmitRecent} disabled={!canSubmitRecent || submitting} style={[styles.submitBtn, !canSubmitRecent || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !canSubmitRecent || submitting }} accessibilityLabel="Save and Track Electronics">
             <AppText style={styles.submitText}>Save &amp; Track Electronics</AppText>
           </Pressable>
           <Pressable onPress={onMinimize} style={styles.minimizeBtn} accessibilityRole="button" accessibilityLabel="Minimize, auto-returns in 10 seconds">
@@ -563,7 +611,7 @@ function RegisterForm({
         {/* ACTIVE LOAD INFO + SAFE/UNSAFE (same as Detected) */}
         <View style={styles.infoRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText style={styles.infoLabel}>Active Load Above 8W Inverter Baseline</AppText>
+            <AppText style={styles.infoLabel}>Active Load Above 7W Inverter Baseline</AppText>
             <AppText style={styles.infoValue}>{`${detection.prevTotal} W → ${detection.newTotal} W (+${detection.deltaWatts} W)`}</AppText>
           </View>
           
@@ -611,9 +659,11 @@ function RegisterForm({
           })}
         </ScrollView>
 
+        {submitError ? <AppText style={styles.notAdvisableTag} accessibilityRole="alert">{submitError}</AppText> : null}
+
         {/* Save & Track Electronics + Minimize (same as Detected) */}
         <View style={styles.actions}>
-          <Pressable onPress={handleSubmitCatalog} disabled={!catalogKey} style={[styles.submitBtn, !catalogKey ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !catalogKey }} accessibilityLabel="Save and Track Electronics">
+          <Pressable onPress={handleSubmitCatalog} disabled={!catalogKey || submitting} style={[styles.submitBtn, !catalogKey || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !catalogKey || submitting }} accessibilityLabel="Save and Track Electronics">
             <AppText style={styles.submitText}>Save &amp; Track Electronics</AppText>
           </Pressable>
           <Pressable onPress={onMinimize} style={styles.minimizeBtn} accessibilityRole="button" accessibilityLabel="Minimize, auto-returns in 10 seconds">
@@ -629,7 +679,7 @@ function RegisterForm({
     <ScrollView style={styles.scroll} contentContainerStyle={styles.form} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <View style={styles.infoRow}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <AppText style={styles.infoLabel}>Active Load Above 8W Inverter Baseline</AppText>
+          <AppText style={styles.infoLabel}>Active Load Above 7W Inverter Baseline</AppText>
           <AppText style={styles.infoValue}>{`${detection.prevTotal} W → ${detection.newTotal} W (+${detection.deltaWatts} W)`}</AppText>
         </View>
         
@@ -689,9 +739,11 @@ function RegisterForm({
         </View>
       </View>
 
+      {submitError ? <AppText style={styles.notAdvisableTag} accessibilityRole="alert">{submitError}</AppText> : null}
+
       {/* ACTIONS */}
       <View style={styles.actions}>
-        <Pressable onPress={handleSubmitDetected} disabled={!canSubmitDetected} style={[styles.submitBtn, !canSubmitDetected ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !canSubmitDetected }} accessibilityLabel="Save and Track Electronics">
+        <Pressable onPress={handleSubmitDetected} disabled={!canSubmitDetected || submitting} style={[styles.submitBtn, !canSubmitDetected || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !canSubmitDetected || submitting }} accessibilityLabel="Save and Track Electronics">
           <AppText style={styles.submitText}>Save &amp; Track Electronics</AppText>
         </Pressable>
         <Pressable onPress={onMinimize} style={styles.minimizeBtn} accessibilityRole="button" accessibilityLabel="Minimize, auto-returns in 10 seconds">

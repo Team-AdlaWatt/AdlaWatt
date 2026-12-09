@@ -18,6 +18,7 @@ import {
   type AppColors,
 } from "@/hooks/useAppColors";
 import type { MonitoringData } from "@/services/monitoringSchema";
+import { formatHours } from "@/utils/formatHours";
 import { formatMetric } from "@/utils/monitoringDisplay";
 
 type AcLoadCardProps = {
@@ -39,16 +40,6 @@ const m = (
   const s = formatMetric(value, unit, options);
   return s === "--" ? "—" : s;
 };
-
-function formatHours(hours: number): string {
-  if (!Number.isFinite(hours) || hours <= 0) return "0m";
-  if (hours >= 99) return "99h+";
-  const h = Math.floor(hours);
-  const min = Math.round((hours - h) * 60);
-  if (h === 0) return `${min}m`;
-  if (min === 0) return `${h}h`;
-  return `${h}h ${min}m`;
-}
 
 export default function AcLoadCard({
   monitoring,
