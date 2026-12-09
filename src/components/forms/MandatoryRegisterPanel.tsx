@@ -1,12 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type ImageStyle } from "react-native";
 
 import AppText from "@/components/ui/AppText";
+import { recentImageSourceFor } from "@/components/forms/recentImageSource";
 import { useAppColors } from "@/hooks/useAppColors";
 import { DropdownModal, RadioOptionRow } from "@/components/ui/DropdownModal";
 import { CATALOG_IMAGES, GIVEN_CATALOG, type CatalogItem } from "@/constants/electronicsCatalog";
+import { prefetchElectronicsPhotos } from "@/services/electronicsPhotoService";
 import { getRecentElectronics } from "@/services/recentElectronics";
 
 // ============================================================
@@ -73,6 +75,8 @@ export type MandatoryRegisterPayload = {
   recentId?: string | null;
   /** RECENT: original `type` ('given'|'custom'). */
   recentType?: string | null;
+  /** RECENT: existing image URL for rendered restoration; no upload. */
+  recentImageUrl?: string | null;
 };
 
 export type CapacityViolationOptions = {
@@ -193,6 +197,26 @@ function detectedWattsPill(d: PlugInDetection, currentLoadW: number | null | und
 // Catalog areas from `GIVEN_CATALOG` (NO `CUSTOM_AREA`).
 const AREA_OPTIONS: string[] = Array.from(new Set(GIVEN_CATALOG.map((c) => c.uiArea)));
 const DEFAULT_IMAGE = require("@/assets/images/adlawatt-icon.png");
+
+function RecentImage({ item, name, style }: { item: RecentElectronic; name: string; style: ImageStyle }) {
+  const source = recentImageSourceFor(item, DEFAULT_IMAGE);
+  const [failedSourceKey, setFailedSourceKey] = useState<string | null>(null);
+  const sourceKey = typeof source === "number"
+    ? `n:${source}`
+    : JSON.stringify(source);
+  const failed = failedSourceKey === sourceKey;
+
+  return (
+    <Image
+      source={failed ? DEFAULT_IMAGE : source}
+      defaultSource={DEFAULT_IMAGE}
+      style={style}
+      resizeMode="contain"
+      onError={() => setFailedSourceKey(sourceKey)}
+      accessibilityLabel={`${name} image`}
+    />
+  );
+}
 
 export default function MandatoryRegisterPanel({
   visible,
@@ -384,6 +408,7 @@ function RegisterForm({
     try {
       const rows = await getRecentElectronics();
       setRecents(rows);
+      prefetchElectronicsPhotos(rows.map((item) => item.type === "given" ? null : item.imageUrl));
     } catch (e) {
       setRecentError(e instanceof Error ? e.message : "Could not load recent electronics");
       setRecents([]);
@@ -438,6 +463,7 @@ function RegisterForm({
       appId: selectedRecent.id,
       recentId: selectedRecent.id,
       recentType: isGiven ? "given" : "custom",
+      recentImageUrl: selectedRecent.imageUrl ?? null,
     });
   }, [canSubmitRecent, selectedRecent, runSubmit, detection, submitting]);
 
@@ -568,7 +594,7 @@ function RegisterForm({
                   accessibilityLabel={`${item.name}, ${item.watts} watts, ${item.area}, ${m.match ? "matches detected" : "not matching detected"}${notAdvisable ? ", not advisable" : ""}`}
                 >
                   <View style={styles.catalogImageWrap}>
-                    <Image source={item.imageUrl ? { uri: item.imageUrl } : DEFAULT_IMAGE} style={styles.catalogImage} resizeMode="contain" />
+                    <RecentImage item={item} name={item.name} style={styles.catalogImage} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <AppText style={styles.catalogName} numberOfLines={2}>{item.name}</AppText>

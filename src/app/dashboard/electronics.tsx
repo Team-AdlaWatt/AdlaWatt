@@ -25,21 +25,26 @@ import Copyright from "@/components/ui/Copyright";
 import AppText from "@/components/ui/AppText";
 import { useScrollToTopController } from "@/hooks/useScrollToTopController";
 import { useTableRealtimeRefresh } from "@/hooks/useTableRealtimeRefresh";
-import { BATTERY_RESERVE_WH } from "@/constants/battery";
+import {
+  BATTERY_RESERVE_WH,
+  INVERTER_IDLE_W,
+} from "@/constants/battery";
 import { CATALOG_IMAGES } from "@/constants/electronicsCatalog";
 import { useScreenPadding } from "@/constants/sizing";
 import { DashboardMedium } from "@/constants/dashboardMedium";
 import { useMonitoringContext } from "@/context/MonitoringContext";
 import { useAppColors, type AppColors } from "@/hooks/useAppColors";
-import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
 import { fetchSelectedElectronics } from "@/services/electronicsService";
 import {
   ELECTRONICS_REGISTRATION_COMPLETED_EVENT,
+  ELECTRONICS_RENDERED_RESTORE_EVENT,
   emitElectronicsUnplugged,
+  type RenderedElectronicRestore,
 } from "@/services/electronicsEvents";
 import { evaluateSelection } from "@/services/recommendationSelection";
 import { getSystemFlowMetrics } from "@/services/systemFlow";
 import { formatHours } from "@/utils/formatHours";
+import { renderedSharedHours } from "@/utils/renderedSharedHours";
 
 type SelectedElectronics = {
   id: string;
@@ -79,6 +84,34 @@ function imageSourceFor(item: {
   return catalog ?? CATALOG_IMAGES["default"];
 }
 
+function renderedElectronicFromRestore(
+  item: RenderedElectronicRestore,
+): SelectedElectronics {
+  return {
+    id: item.id,
+    name: item.name,
+    watts: item.watts,
+    area: item.area,
+    imageUrl: item.imageUrl ?? null,
+    source: item.source === "catalog" ? "catalog" : "custom",
+    appId: item.appId ?? null,
+    catalogKey: item.catalogKey ?? null,
+  };
+}
+
+function renderedElectronicMatches(
+  a: SelectedElectronics,
+  b: SelectedElectronics,
+): boolean {
+  return (
+    a.id === b.id ||
+    (!!a.appId && !!b.appId && a.appId === b.appId) ||
+    (!!a.catalogKey &&
+      !!b.catalogKey &&
+      a.catalogKey === b.catalogKey)
+  );
+}
+
 const FILTER_STATUS: Record<Exclude<SafetyFilter, "All">, ElectronicsStatus> = {
   Safe: "advisable",
   Caution: "care",
@@ -108,6 +141,7 @@ export default function ElectronicsScreen() {
   const [electronicsRefreshing, setElectronicsRefreshing] = useState(false);
   const [selectedElectronics, setSelectedElectronics] = useState<SelectedElectronics[]>([]);
   const [safetyFilter, setSafetyFilter] = useState<SafetyFilter>("All");
+  const removedRenderedElectronicsRef = useRef<SelectedElectronics[]>([]);
 
   const isOnline = Boolean(deviceOnline) && !stale;
   const soc = toFinite(monitoring?.battery_level);
@@ -183,9 +217,17 @@ export default function ElectronicsScreen() {
         appId: item.appId ?? null,
         catalogKey: item.source === "catalog" ? item.id : null,
       }));
-      setSelectedElectronics(mapped);
+
+      const locallyRemoved = removedRenderedElectronicsRef.current;
+      const visibleMapped = mapped.filter(
+        (item) =>
+          !locallyRemoved.some((removed) =>
+            renderedElectronicMatches(removed, item),
+          ),
+      );
+      setSelectedElectronics(visibleMapped);
     } catch {
-      setSelectedElectronics([]);
+      // Preserve currently rendered local changes if a refresh cannot read DB.
     }
   }, []);
 
@@ -196,7 +238,6 @@ export default function ElectronicsScreen() {
   });
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load on mount
     void loadSelectedElectronics();
   }, [loadSelectedElectronics]);
 
@@ -209,6 +250,27 @@ export default function ElectronicsScreen() {
     );
     return () => subscription.remove();
   }, [loadSelectedElectronics]);
+
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(
+      ELECTRONICS_RENDERED_RESTORE_EVENT,
+      (item: RenderedElectronicRestore) => {
+        const restored = renderedElectronicFromRestore(item);
+        removedRenderedElectronicsRef.current =
+          removedRenderedElectronicsRef.current.filter(
+            (removed) => !renderedElectronicMatches(removed, restored),
+          );
+        setSelectedElectronics((current) =>
+          current.some((rendered) =>
+            renderedElectronicMatches(rendered, restored),
+          )
+            ? current
+            : [...current, restored],
+        );
+      },
+    );
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -239,34 +301,31 @@ export default function ElectronicsScreen() {
   );
 
   const totalLoadW = loadW;
-  const netDrain = Math.max(1, totalLoadW - solarW);
-  const sharedHours = isOnline && !flowMetrics.cutoff && totalLoadW > 0
-    ? formatHours(usableWh / netDrain)
-    : "—";
+  const sharedHours = renderedSharedHours({
+    renderedElectronics: selectedElectronics,
+    solarW,
+    usableWh,
+    online: isOnline,
+    cutoff: flowMetrics.cutoff,
+    inverterW: INVERTER_IDLE_W,
+  });
 
   // ==========================================================
   // UNPLUG (SHARED CUTOFF + UNPLUG PANELS LIVE IN LAYOUT)
   // ==========================================================
-  // ---- Unplug (existing behavior) ----
-  const handleUnplug = useCallback(
-    async (item: SelectedElectronics) => {
-      emitElectronicsUnplugged(item.name);
-      try {
-        const user = await getAuthenticatedUserSafe();
-        if (!user) return;
-        await supabase
-          .from("electronics")
-          .update({ selection: false })
-          .eq("user_id", user.id)
-          .eq("app_id", item.id);
-      } catch {
-        // ignore
-      } finally {
-        void loadSelectedElectronics();
-      }
-    },
-    [loadSelectedElectronics],
-  );
+  // ---- Unplug: rendered list only; database remains unchanged. ----
+  const handleUnplug = useCallback((item: SelectedElectronics) => {
+    removedRenderedElectronicsRef.current = [
+      ...removedRenderedElectronicsRef.current.filter(
+        (removed) => !renderedElectronicMatches(removed, item),
+      ),
+      item,
+    ];
+    setSelectedElectronics((current) =>
+      current.filter((rendered) => rendered.id !== item.id),
+    );
+    emitElectronicsUnplugged(item.name);
+  }, []);
 
   const statusMeta = (status: ElectronicsStatus) => {
     switch (status) {
@@ -346,7 +405,7 @@ export default function ElectronicsScreen() {
             <View style={{ flex: 1 }}>
               <View style={styles.sectionTitleRow}><Ionicons name="power-outline" size={14} color={colors.text} /><AppText style={styles.sectionTitle}>Currently Plugged In ({selectedElectronics.length})</AppText></View>
               <AppText style={styles.sectionSub}>
-                {isOnline && !flowMetrics.cutoff && totalLoadW > 0
+                {isOnline && !flowMetrics.cutoff && selectedElectronics.length > 0
                   ? `Remaining Runtime Together: ${sharedHours}`
                   : "Auto-tracked when outlet detects > 7W"}
               </AppText>
