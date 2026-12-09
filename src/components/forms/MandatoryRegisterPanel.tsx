@@ -34,7 +34,7 @@ export type PlugInDetection = {
   prevTotal: number;
   newTotal: number;
   suggestedName?: string;
-  /** Live `monitoring.current_load` (`INA228 Load Side battery load`), exact, NOT previous. */
+  /** Live `monitoring.current_load` (`INA226 Load Side battery load`), exact, NOT previous. */
   currentLoadW?: number;
 };
 

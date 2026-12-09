@@ -19,33 +19,33 @@ const here = dirname(
 const root = resolve(here, "..");
 
 const NON_NEGATIVE_COLUMNS = [
-  "INA228 Solar Side input",
-  "INA228 Solar Side voltage",
-  "INA228 Solar Side current",
-  "INA228 Load Side total energy",
-  "INA228 Load Side battery load",
+  "INA226 Solar Side input",
+  "INA226 Solar Side voltage",
+  "INA226 Solar Side current",
+  "INA226 Load Side total energy",
+  "INA226 Load Side battery load",
   "DHT22 Interior Temp",
-  "INA228 Voltage",
-  "INA228 Load Side battery watt_hour",
+  "INA226 Voltage",
+  "INA226 Load Side battery watt_hour",
   "cumulative_energy_input_wh",
   "cumulative_energy_output_wh",
 ];
 
 const STATUS_COLUMNS = {
-  "INA228 Load Battery status": [
+  "INA226 Load Battery status": [
     "Charging",
     "Discharging",
     "Pass-Through",
     "Idle",
     "Reading Error",
   ],
-  "INA228 Solar Side solar status": [
+  "INA226 Solar Side solar status": [
     "Low",
     "Moderate",
     "High",
   ],
   "ESP32 Status": ["Online", "Offline"],
-  "INA228 Load Side dod_status": ["Safe", "Unsafe"],
+  "INA226 Load Side dod_status": ["Safe", "Unsafe"],
   "DHT11 2 Solar Temp Status": [
     "Nominal",
     "Elevated",
@@ -265,13 +265,13 @@ for (const [index, row] of rows.entries()) {
   }
 
   if (
-    row["INA228 Voltage Percentage"] != null &&
-    (!isFiniteNumber(row["INA228 Voltage Percentage"]) ||
-      row["INA228 Voltage Percentage"] < 0 ||
-      row["INA228 Voltage Percentage"] > 100)
+    row["INA226 Voltage Percentage"] != null &&
+    (!isFiniteNumber(row["INA226 Voltage Percentage"]) ||
+      row["INA226 Voltage Percentage"] < 0 ||
+      row["INA226 Voltage Percentage"] > 100)
   ) {
     fail(
-      `${label}: INA228 Voltage Percentage is not a number in 0..100 (${row["INA228 Voltage Percentage"]}).`,
+      `${label}: INA226 Voltage Percentage is not a number in 0..100 (${row["INA226 Voltage Percentage"]}).`,
     );
   }
 

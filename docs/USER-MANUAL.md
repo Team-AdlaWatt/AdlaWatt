@@ -280,7 +280,7 @@ Filter by **type** (Info, Warning, Error, Critical) and **time range**, and page
 
 ## 11. Components: Checking System Health
 
-The **Components** screen lists the eight parts currently installed in the unit with live **Active / Inactive** status and photos. The eight parts are **ESP32-S3**, **INA228 Solar**, **INA228 Load**, **DS18B20**, **DHT11**, **Relay Module 5V 1 Channel**, **SPI TFT Display**, and **5V DC Fan**. If the ESP32 device is offline, **all** components show as Inactive.
+The **Components** screen lists the eight parts currently installed in the unit with live **Active / Inactive** status and photos. The eight parts are **ESP32-S3**, **INA226 Solar**, **INA226 Load**, **DS18B20**, **DHT11**, **Relay Module 5V 1 Channel**, **SPI TFT Display**, and **5V DC Fan**. If the ESP32 device is offline, **all** components show as Inactive.
 
 Use it to answer "is the unit itself healthy?" If the Dashboard shows Offline but your phone has internet, check here: an Inactive controller or sensor points to a hardware-side problem (power, wiring, or Wi-Fi at the unit) rather than an app problem.
 
@@ -352,7 +352,7 @@ This manual covers app operation. For hardware faults (damaged panel, enclosure,
 - **Time remaining** — estimated runtime at the current load (e.g. `7h 45m`).
 - **Plug-in detection** — the outlet notices a new load above 7 W and asks you to register it.
 - **ESP32** — the unit's microcontroller that reads sensors and uploads data over Wi-Fi.
-- **INA228** — the current/voltage sensor; one monitors solar input, the other monitors load.
+- **INA226** — the current/voltage sensor; one monitors solar input, the other monitors load.
 - **DS18B20** — the solar-panel temperature sensor.
 - **DHT11** — the interior temperature sensor.
 - **Real-time updates** — the app streams database changes live; no pull-to-refresh needed while online.

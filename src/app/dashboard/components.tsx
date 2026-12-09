@@ -52,13 +52,13 @@ const componentImages: Record<string, any> = {
     "@/assets/images/components/ESP32.png",
   ),
 
-  // Two individual INA228 sensors (solar + load); shared image.
-  "INA228 Solar": require(
-    "@/assets/images/components/INA228.png",
+  // Two individual INA226 sensors (solar + load); shared image.
+  "INA226 Solar": require(
+    "@/assets/images/components/INA226.png",
   ),
 
-  "INA228 Load": require(
-    "@/assets/images/components/INA228.png",
+  "INA226 Load": require(
+    "@/assets/images/components/INA226.png",
   ),
 
   DHT11: require(
@@ -103,8 +103,8 @@ type ComponentData = {
 
 const CANONICAL_COMPONENT_NAMES = new Set([
   "ESP32",
-  "INA228 Solar",
-  "INA228 Load",
+  "INA226 Solar",
+  "INA226 Load",
   "DHT11",
   "DHT22",
   "DS3231 RTC",
@@ -125,26 +125,37 @@ const normalizeComponentName = (
     case "esp32":
     case "esp32-s3":
       return "ESP32";
+    case "ina226 solar":
+    case "ina226 solar side":
+    case "ina226 (solar)":
+    case "ina226 solar (input)":
+    case "ina226 (input)":
     case "ina228 solar":
     case "ina228 solar side":
     case "ina228 (solar)":
     case "ina228 solar (input)":
     case "ina228 (input)":
-      return "INA228 Solar";
+      return "INA226 Solar";
+    case "ina226 load":
+    case "ina226 load side":
+    case "ina226 (load)":
+    case "ina226 (output)":
+    case "ina226 load (output)":
     case "ina228 load":
     case "ina228 load side":
     case "ina228 (load)":
     case "ina228 (output)":
     case "ina228 load (output)":
-      return "INA228 Load";
-    // bare 'INA228' (single-name hardware): treat as solar side;
+      return "INA226 Load";
+    // bare 'INA226' (single-name hardware): treat as solar side;
     // the individual solar/load rows above win when present.
+    case "ina226":
     case "ina228":
-      return "INA228 Solar";
+      return "INA226 Solar";
     // Legacy rollout aliases (pre-migration rows / old firmware).
     case "voltage sensor":
     case "ina219":
-      return "INA228 Solar";
+      return "INA226 Solar";
     case "dht11":
       return "DHT11";
     case "dht22":

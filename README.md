@@ -103,7 +103,7 @@ Electricity interruptions are common for outage-prone households, and commercial
 - **Weather Information** — Current temperature, condition, and location. *(The 5-day solar forecast and Bukidnon location snapping are implementation additions.)*
 - **Notifications** — Critical battery, temperature, solar, load, and device-status alerts. *(Online-gated hardware/stale alerts, **Device Offline**, alert-only email, vibration, and offline reminders are implementation additions.)* Hardware and stale alerts run only while the unit is **Online**; email is sent for alerts only.
 - **Historical Data & Reports** — Charts and reports over selected date ranges and frequencies. *(Rolling Daily/Weekly/Monthly/Yearly, scrollable charts with pinned axis and 0–160 W scale, **Generate Overall Report**, CSV/PDF export via share sheet + **Device storage** + **Open file** are implementation additions.)*
-- **Device Status** — Live **Active / Inactive** for the canonical eight parts: **ESP32-S3, INA228 Solar, INA228 Load, DS18B20, DHT11, Relay Module 5V 1 Channel, SPI TFT Display, 5V DC Fan**; all Inactive when the ESP32 is offline.
+- **Device Status** — Live **Active / Inactive** for the canonical eight parts: **ESP32-S3, INA226 Solar, INA226 Load, DS18B20, DHT11, Relay Module 5V 1 Channel, SPI TFT Display, 5V DC Fan**; all Inactive when the ESP32 is offline.
 - **Activity Logs** — A history of system events, separate from notifications.
 - **Admin Dashboard (implementation addition)** — Role-gated, read-only in-app dashboard, exactly two screens (**Analytics** + **Users**); admin RLS SELECT for per-user data; pinned light mode + English-only; no admin content in the household User Manual.
 - **Personalization (implementation addition)** — Dark mode, font size and family, language (English, Filipino, Cebuano), vibration, and email notifications.
@@ -133,7 +133,7 @@ The **power path** and **data path** are separate. Solar energy charges the batt
 
 ### Data collection and processing
 
-- **Sensing** — ESP32-S3 samples solar/load voltage + current (INA228 Solar/Load), solar-panel temperature (DS18B20), interior temperature (DHT11), derives battery state, drives relay + fan, renders SPI TFT.
+- **Sensing** — ESP32-S3 samples solar/load voltage + current (INA226 Solar/Load), solar-panel temperature (DS18B20), interior temperature (DHT11), derives battery state, drives relay + fan, renders SPI TFT.
 - **Transport** — Telemetry sent over Wi-Fi to **Supabase**; live `monitoring`; append-only `monitoring_history`.
 - **Processing** — App computes depth of discharge, runtime, energy Wh, appliance safety; **battery model** = **756 Wh nominal / 151.2 Wh reserve / 604.8 Wh usable** (12.6 V × 60 Ah @ 80% DoD) + **6 W inverter idle @ 90% efficiency**; rolling analytics; online-gated notifications.
 
@@ -169,8 +169,8 @@ Battery constants remain **`BATTERY_CAPACITY_WH=756`**, **`BATTERY_RESERVE_WH=15
 | Component | Purpose |
 |---|---|
 | ESP32-S3 | Main controller and Wi-Fi communication |
-| INA228 Solar | Solar voltage / current monitor |
-| INA228 Load | Load voltage / current monitor |
+| INA226 Solar | Solar voltage / current monitor |
+| INA226 Load | Load voltage / current monitor |
 | DS18B20 | Solar panel temperature |
 | DHT11 | Interior temperature |
 | Relay Module 5V 1 Channel | Load control |
@@ -370,7 +370,7 @@ The admin area is pinned to light mode and English-only, so household theme and 
 ## Data Availability
 
 - **Generated telemetry** — app reads `monitoring` + `monitoring_history`; analytics/reports derive from `monitoring_history`; no re-collection needed for reproduction of **app behavior**, but **formal results** need the evaluation data from the manuscript.
-- **Sensor sources** — on-unit ESP32-S3 + INA228 + DS18B20 + DHT11; sent to **Supabase**.
+- **Sensor sources** — on-unit ESP32-S3 + INA226 + DS18B20 + DHT11; sent to **Supabase**.
 - **External source** — **OpenWeatherMap** (weather); needs your key; location snapping uses local `src/data/weather.json` (467 Bukidnon places); no PII in weather.
 - **App data sources** — Supabase tables; local cached readings; `electronics`; `notifications`; `activity_logs`; `components`.
 

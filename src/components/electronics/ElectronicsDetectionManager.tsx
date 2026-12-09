@@ -73,7 +73,7 @@ async function readCurrentTotalLoadW(): Promise<number | null> {
     const result = await fetchMonitoringRowForUserResult(user.id);
     if (result.status !== "ok") return null;
 
-    const value = result.row["INA228 Load Side battery load"];
+    const value = result.row["INA226 Load Side battery load"];
     if (typeof value !== "number" || !Number.isFinite(value)) {
       return null;
     }

@@ -201,7 +201,7 @@ Supabase history, 17 analytics charts, 5-day forecast strip, electronics carouse
 | TFT widget | ESP32 source | Notes |
 |---|---|---|
 | Batt V | ADC voltage divider | calibrate, EMA filter |
-| Solar V / A / W | INA228 / divider + shunt | W = V × A |
+| Solar V / A / W | INA226 / divider + shunt | W = V × A |
 | SoC % | computed from V curve 9.0–12.6V | show % + bar |
 | Temps °C | DS18B20 / DHT11 ×3 | batt / solar / interior |
 | Relay ON/OFF | GPIO relay out + back-read | big touch target |

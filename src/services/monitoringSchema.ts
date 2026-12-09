@@ -129,25 +129,25 @@ export const DOD_STATUS_VALUES = [
 export interface MonitoringRow {
   monitor_id: number;
   user_id: string;
-  "INA228 Voltage Percentage": number | null;
-  "INA228 Load Battery status": string | null;
-  "INA228 Load battery time remaining": string | null;
-  "INA228 Solar Side input": number | null;
-  "INA228 Solar Side timer": string | null;
-  "INA228 Solar Side voltage": number | null;
-  "INA228 Solar Side current": number | null;
-  "INA228 Load Side total energy": number | null;
-  "INA228 Solar Side solar status": string | null;
-  "INA228 Load Side battery load": number | null;
+  "INA226 Voltage Percentage": number | null;
+  "INA226 Load Battery status": string | null;
+  "INA226 Load battery time remaining": string | null;
+  "INA226 Solar Side input": number | null;
+  "INA226 Solar Side timer": string | null;
+  "INA226 Solar Side voltage": number | null;
+  "INA226 Solar Side current": number | null;
+  "INA226 Load Side total energy": number | null;
+  "INA226 Solar Side solar status": string | null;
+  "INA226 Load Side battery load": number | null;
   "ESP32 Status": string | null;
   "ESP32 Last seen": string | null;
-  "INA228 Load Side dod_status": string | null;
+  "INA226 Load Side dod_status": string | null;
   "DHT11 2 Solar Temp": number | null;
   "DHT11 2 Solar Temp Status": string | null;
   "DHT22 Interior Temp": number | null;
   "DHT22 Interior Temp Status": string | null;
-  "INA228 Voltage": number | null;
-  "INA228 Load Side battery watt_hour": number | null;
+  "INA226 Voltage": number | null;
+  "INA226 Load Side battery watt_hour": number | null;
   cumulative_energy_input_wh: number | null;
   cumulative_energy_output_wh: number | null;
   heartbeat_expires_at: string | null;
@@ -230,26 +230,26 @@ type RenamedMonitoringColumn = Exclude<
 >;
 
 export const MONITORING_RAW_TO_UI = {
-  "INA228 Voltage Percentage": "battery_level",
-  "INA228 Load Battery status": "battery_status",
-  "INA228 Load battery time remaining": "time_remaining",
-  "INA228 Solar Side input": "solar_input",
-  "INA228 Solar Side timer": "solar_timer",
-  "INA228 Solar Side voltage": "solar_voltage",
-  "INA228 Solar Side current": "solar_current",
-  "INA228 Load Side total energy": "total_energy",
-  "INA228 Solar Side solar status": "solar_status",
-  "INA228 Load Side battery load": "current_load",
+  "INA226 Voltage Percentage": "battery_level",
+  "INA226 Load Battery status": "battery_status",
+  "INA226 Load battery time remaining": "time_remaining",
+  "INA226 Solar Side input": "solar_input",
+  "INA226 Solar Side timer": "solar_timer",
+  "INA226 Solar Side voltage": "solar_voltage",
+  "INA226 Solar Side current": "solar_current",
+  "INA226 Load Side total energy": "total_energy",
+  "INA226 Solar Side solar status": "solar_status",
+  "INA226 Load Side battery load": "current_load",
   "ESP32 Status": "device_status",
   "ESP32 Last seen": "last_seen",
   heartbeat_expires_at: "heartbeat_expires_at",
-  "INA228 Load Side dod_status": "dod_status",
+  "INA226 Load Side dod_status": "dod_status",
   "DHT11 2 Solar Temp": "solar_temperature",
   "DHT11 2 Solar Temp Status": "solar_temperature_status",
   "DHT22 Interior Temp": "interior_temp",
   "DHT22 Interior Temp Status": "interior_temp_status",
-  "INA228 Voltage": "voltage",
-  "INA228 Load Side battery watt_hour": "watt_hours",
+  "INA226 Voltage": "voltage",
+  "INA226 Load Side battery watt_hour": "watt_hours",
 } as const satisfies Record<
   RenamedMonitoringColumn,
   keyof MonitoringData

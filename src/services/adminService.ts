@@ -184,19 +184,19 @@ const USER_COLUMNS =
   "id, username, email, role, created_at, onboarding_completed";
 
 const MONITORING_DIRECTORY_COLUMNS =
-  'user_id, monitor_id, "ESP32 Status", "INA228 Voltage Percentage", "ESP32 Last seen"';
+  'user_id, monitor_id, "ESP32 Status", "INA226 Voltage Percentage", "ESP32 Last seen"';
 
 const MONITORING_DETAIL_COLUMNS = [
   "monitor_id",
-  '"INA228 Voltage Percentage"',
-  '"INA228 Load Battery status"',
+  '"INA226 Voltage Percentage"',
+  '"INA226 Load Battery status"',
   '"ESP32 Status"',
   '"ESP32 Last seen"',
-  '"INA228 Voltage"',
-  '"INA228 Load Side battery load"',
-  '"INA228 Solar Side input"',
+  '"INA226 Voltage"',
+  '"INA226 Load Side battery load"',
+  '"INA226 Solar Side input"',
   '"DHT22 Interior Temp"',
-  '"INA228 Load battery time remaining"',
+  '"INA226 Load battery time remaining"',
   "cumulative_energy_input_wh",
   "cumulative_energy_output_wh",
 ].join(",");
@@ -339,25 +339,25 @@ function parseLive(value: unknown): AdminUserLive {
   return {
     monitor_id: toNullableNumber(row.monitor_id),
     battery_level: toNullableNumber(
-      row["INA228 Voltage Percentage"],
+      row["INA226 Voltage Percentage"],
     ),
     battery_status: readString(
-      row["INA228 Load Battery status"],
+      row["INA226 Load Battery status"],
     ),
     device_status: readString(row["ESP32 Status"]),
     last_seen: readString(row["ESP32 Last seen"]),
-    voltage: toNullableNumber(row["INA228 Voltage"]),
+    voltage: toNullableNumber(row["INA226 Voltage"]),
     current_load: toNullableNumber(
-      row["INA228 Load Side battery load"],
+      row["INA226 Load Side battery load"],
     ),
     solar_input: toNullableNumber(
-      row["INA228 Solar Side input"],
+      row["INA226 Solar Side input"],
     ),
     interior_temp: toNullableNumber(
       row["DHT22 Interior Temp"],
     ),
     time_remaining: readString(
-      row["INA228 Load battery time remaining"],
+      row["INA226 Load battery time remaining"],
     ),
     energy_input_wh: toNullableNumber(
       row.cumulative_energy_input_wh,
@@ -441,7 +441,7 @@ export async function getAdminUsers(): Promise<AdminUsersResult> {
           monitor_id: toNullableNumber(live.monitor_id),
           device_status: readString(live["ESP32 Status"]),
           battery_level: toNullableNumber(
-            live["INA228 Voltage Percentage"],
+            live["INA226 Voltage Percentage"],
           ),
           last_seen: readString(live["ESP32 Last seen"]),
           last_recorded_at: readString(

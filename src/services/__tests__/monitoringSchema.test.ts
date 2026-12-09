@@ -32,25 +32,25 @@ import {
 const row: MonitoringRow = {
   monitor_id: 1,
   user_id: "user-1",
-  "INA228 Voltage Percentage": 80,
-  "INA228 Load Battery status": "Charging",
-  "INA228 Load battery time remaining": "5h 00m",
-  "INA228 Solar Side input": 100,
-  "INA228 Solar Side timer": "00:00:00",
-  "INA228 Solar Side voltage": 18,
-  "INA228 Solar Side current": 5,
-  "INA228 Load Side total energy": 1200,
-  "INA228 Solar Side solar status": "Moderate",
-  "INA228 Load Side battery load": 50,
+  "INA226 Voltage Percentage": 80,
+  "INA226 Load Battery status": "Charging",
+  "INA226 Load battery time remaining": "5h 00m",
+  "INA226 Solar Side input": 100,
+  "INA226 Solar Side timer": "00:00:00",
+  "INA226 Solar Side voltage": 18,
+  "INA226 Solar Side current": 5,
+  "INA226 Load Side total energy": 1200,
+  "INA226 Solar Side solar status": "Moderate",
+  "INA226 Load Side battery load": 50,
   "ESP32 Status": "Online",
   "ESP32 Last seen": "2026-11-12T10:00:00.000Z",
-  "INA228 Load Side dod_status": "Safe",
+  "INA226 Load Side dod_status": "Safe",
   "DHT11 2 Solar Temp": 35,
   "DHT11 2 Solar Temp Status": "Nominal",
   "DHT22 Interior Temp": 28,
   "DHT22 Interior Temp Status": "Nominal",
-  "INA228 Voltage": 12.6,
-  "INA228 Load Side battery watt_hour": 500,
+  "INA226 Voltage": 12.6,
+  "INA226 Load Side battery watt_hour": 500,
   cumulative_energy_input_wh: 1000,
   cumulative_energy_output_wh: 900,
   heartbeat_expires_at:
@@ -224,7 +224,7 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA228 Voltage Percentage": "42",
+        "INA226 Voltage Percentage": "42",
         "DHT22 Interior Temp": "31.5",
       });
 
@@ -242,7 +242,7 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA228 Load Battery status":
+        "INA226 Load Battery status":
           "Reading Error",
       });
 
@@ -255,7 +255,7 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA228 Load Battery status":
+        "INA226 Load Battery status":
           "Pass-Through",
       });
 
@@ -290,7 +290,7 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA228 Load Battery status": "Bogus",
+        "INA226 Load Battery status": "Bogus",
         "ESP32 Status": "Unknown",
         "DHT11 2 Solar Temp Status": "Hot",
         "ESP32 Last seen": "not-a-date",
@@ -312,8 +312,8 @@ describe("normalization", () => {
     expect(
       normalizeMonitoringRow({
         ...row,
-        "INA228 Load Side dod_status": null,
-        "INA228 Voltage Percentage": 10,
+        "INA226 Load Side dod_status": null,
+        "INA226 Voltage Percentage": 10,
       }).dod_status,
     ).toBeNull();
   });

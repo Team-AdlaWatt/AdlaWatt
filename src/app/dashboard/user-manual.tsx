@@ -837,7 +837,7 @@ export default function UserManualScreen() {
           >
             <Para>
               The eight installed parts —
-              ESP32-S3, INA228 Solar, INA228
+              ESP32-S3, INA226 Solar, INA226
               Load, DS18B20, DHT11, Relay
               Module 5V 1 Channel, SPI TFT
               Display, and 5V DC Fan — show
@@ -1035,7 +1035,7 @@ export default function UserManualScreen() {
               def="Unit microcontroller reading sensors over Wi-Fi."
             />
             <Term
-              term="INA228"
+              term="INA226"
               def="Current/voltage sensor — one for solar input, one for load."
             />
             <Term
