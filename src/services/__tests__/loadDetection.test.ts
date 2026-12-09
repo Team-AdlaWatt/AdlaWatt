@@ -118,7 +118,7 @@ describe("load detection helpers", () => {
       evaluateAbsoluteLoadDwell(
         8,
         started.startedAt,
-        30_999,
+        1_999,
       ).active,
     ).toBe(false);
 
@@ -126,7 +126,7 @@ describe("load detection helpers", () => {
       evaluateAbsoluteLoadDwell(
         8,
         started.startedAt,
-        31_000,
+        2_000,
       ).active,
     ).toBe(true);
   });

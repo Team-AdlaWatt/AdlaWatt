@@ -253,7 +253,6 @@ export default function ElectronicsDetectionManager({
       try {
         await registerElectronics(payload);
         emitElectronicsRegistrationCompleted();
-        await refreshMonitoring();
       } catch (error) {
         console.error("Mandatory registration failed", error);
         mandatoryVisibleRef.current = true;
@@ -267,6 +266,11 @@ export default function ElectronicsDetectionManager({
       clearCountdown();
       mandatoryVisibleRef.current = rest.length > 0;
       setMandatoryPanelVisible(rest.length > 0);
+
+      // `electronics` rendered reload must not wait for unrelated monitoring.
+      void refreshMonitoring().catch((error: unknown) => {
+        console.error("Mandatory registration monitoring refresh failed", error);
+      });
     },
     [clearCountdown, refreshMonitoring, setPending],
   );

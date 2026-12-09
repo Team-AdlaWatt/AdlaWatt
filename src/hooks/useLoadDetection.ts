@@ -8,7 +8,9 @@ import {
 import {
   ADDITIONAL_LOAD_DELTA_W,
   LOAD_BASELINE_W,
-  LOAD_VERIFICATION_MS,
+  LOAD_DETECTION_POLL_MS,
+  MANDATORY_ADDITIONAL_LOAD_DWELL_MS,
+  MANDATORY_INITIAL_LOAD_DWELL_MS,
 } from "@/constants/battery";
 import {
   evaluateAbsoluteLoadDwell,
@@ -259,7 +261,7 @@ export function useLoadDetection({
 
         if (
           now - riseSinceRef.current >=
-          LOAD_VERIFICATION_MS
+          MANDATORY_ADDITIONAL_LOAD_DWELL_MS
         ) {
           emitConfirmed(
             "additional-load",
@@ -296,6 +298,7 @@ export function useLoadDetection({
       current,
       candidateSinceRef.current,
       now,
+      MANDATORY_INITIAL_LOAD_DWELL_MS,
     );
 
     candidateSinceRef.current = result.startedAt;
@@ -340,7 +343,7 @@ export function useLoadDetection({
       return;
     }
 
-    const timer = setInterval(evaluate, 1000);
+    const timer = setInterval(evaluate, LOAD_DETECTION_POLL_MS);
 
     return () => clearInterval(timer);
   }, [enabled, evaluate]);

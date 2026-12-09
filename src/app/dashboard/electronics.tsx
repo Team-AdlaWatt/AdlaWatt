@@ -112,6 +112,7 @@ export default function ElectronicsScreen() {
   const [electronicsRefreshing, setElectronicsRefreshing] = useState(false);
   const [selectedElectronics, setSelectedElectronics] = useState<SelectedElectronics[]>([]);
   const [safetyFilter, setSafetyFilter] = useState<SafetyFilter>("All");
+  const renderedReloadSequenceRef = useRef(0);
 
   const isOnline = Boolean(deviceOnline) && !stale;
   const soc = toFinite(monitoring?.battery_level);
@@ -175,6 +176,7 @@ export default function ElectronicsScreen() {
   );
 
   const loadSelectedElectronics = useCallback(async () => {
+    const requestId = ++renderedReloadSequenceRef.current;
     try {
       const items = await fetchSelectedElectronics();
       const mapped: SelectedElectronics[] = items.map((item) => ({
@@ -188,7 +190,9 @@ export default function ElectronicsScreen() {
         catalogKey: item.source === "catalog" ? item.id : null,
       }));
 
-      setSelectedElectronics(mapped);
+      if (requestId === renderedReloadSequenceRef.current) {
+        setSelectedElectronics(mapped);
+      }
     } catch {
       // Preserve currently rendered local changes if a refresh cannot read DB.
     }
