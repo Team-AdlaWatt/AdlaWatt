@@ -150,35 +150,17 @@ export async function loadElectronics(): Promise<
 }
 
 // Readers: only currently selected (catalog picks +
-// selected customs).
+// selected customs). Selection is the source of truth for
+// both catalog/given and custom electronics.
 export async function fetchSelectedElectronics(): Promise<
   ResolvedElectronics[]
 > {
   const rows = await fetchRows();
 
   return rows
-    .filter((row) => {
-      if (row.catalog_key) {
-        return true;
-      }
-
-      if (row.type === "given") {
-        return row.selection === true;
-      }
-
-      return (
-        row.type === "custom" && row.selection === true
-      );
-    })
+    .filter((row) => row.selection === true)
     .map(resolveRow)
     .filter(
       (item): item is ResolvedElectronics => item !== null,
-    )
-    .filter((item) => {
-      if (item.source === "catalog") {
-        return true;
-      }
-
-      return item.selected;
-    });
+    );
 }

@@ -88,6 +88,7 @@ const mockSupabaseFrom = jest.fn();
 const mockUpdate = jest.fn();
 const mockEqFirst = jest.fn();
 const mockEqFinal = jest.fn();
+const mockSelect = jest.fn();
 const mockGetAuthenticatedUserSafe = jest.fn();
 
 jest.mock("@/lib/supabase", () => ({
@@ -187,11 +188,23 @@ describe("ElectronicsScreen selection-based Unplug + Recent restore", () => {
     mockUpdate.mockReset();
     mockEqFirst.mockReset();
     mockEqFinal.mockReset();
+    mockSelect.mockReset();
 
     mockSupabaseFrom.mockReturnValue({ update: mockUpdate });
     mockUpdate.mockReturnValue({ eq: mockEqFirst });
     mockEqFirst.mockReturnValue({ eq: mockEqFinal });
-    mockEqFinal.mockResolvedValue({ error: null });
+    mockEqFinal.mockReturnValue({ select: mockSelect });
+    // Mirrors Supabase `.update(...).select(...)`: return the
+    // updated row so the screen can confirm `selection=false`.
+    mockSelect.mockImplementation(async () => {
+      const calls = mockEqFinal.mock.calls;
+      const lastEq = calls[calls.length - 1];
+      const appId = lastEq?.[0] === "app_id" ? lastEq[1] : undefined;
+      return {
+        data: appId ? [{ app_id: appId, selection: false }] : [],
+        error: null,
+      };
+    });
     mockGetAuthenticatedUserSafe.mockResolvedValue({ id: "user1" });
   });
 
@@ -281,7 +294,7 @@ describe("ElectronicsScreen selection-based Unplug + Recent restore", () => {
   test("Supabase error preserves rendered item and does not claim Unplug", async () => {
     const item = fetchedElectronic();
     mockFetchSelectedElectronics.mockResolvedValueOnce([item]);
-    mockEqFinal.mockResolvedValueOnce({ error: { message: "denied" } });
+    mockSelect.mockResolvedValueOnce({ data: null, error: { message: "denied" } });
 
     const tree = await renderScreen();
     await press(findUnplugButton(tree)! as unknown as { props: Record<string, unknown> });

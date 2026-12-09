@@ -272,12 +272,21 @@ export default function ElectronicsScreen() {
           (item.source === "catalog" ? null : item.id);
         if (!appId) return;
 
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from("electronics")
           .update({ selection: false })
           .eq("user_id", user.id)
-          .eq("app_id", appId);
+          .eq("app_id", appId)
+          .select("app_id, selection");
         if (error) return;
+        if (
+          !data?.some(
+            (row) =>
+              row.app_id === appId && row.selection === false,
+          )
+        ) {
+          return;
+        }
 
         setSelectedElectronics((current) =>
           current.filter((rendered) => rendered.id !== item.id),
