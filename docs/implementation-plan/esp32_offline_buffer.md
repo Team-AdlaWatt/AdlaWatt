@@ -1,11 +1,11 @@
 # ESP32 Offline Buffer — Firmware Handoff Spec
 
 Hardware-teammate contract for surviving Wi-Fi outages on the
-unit side. The heartbeat sketch lives at
-`firmware/esp32_heartbeat/esp32_heartbeat.ino`; the app side is
-done (`monitoringService` last-reading cache + 10s online gate
-+ offline banner). This document states what the firmware
-must guarantee so both sides agree on offline semantics.
+unit side. Firmware sources are maintained outside this
+repository; the app side is done (`monitoringService`
+last-reading cache + 10s online gate + offline banner). This
+document states what the firmware must guarantee so both sides
+agree on offline semantics.
 
 Related: `monitoring_history.md` (snapshot + heartbeat
 semantics), `notification_catalog.md` (stale rules),

@@ -1,6 +1,6 @@
 # What is applied to the system
 
-This is the current AW-01 provisioning contract implemented in the AdlaWatt mobile app. Use this as the source of truth when generating or updating the ESP32 `.ino` firmware.
+This is the current AW-01 provisioning contract implemented in the AdlaWatt mobile app. Use this as the source of truth when generating or updating the ESP32 firmware (maintained outside this repository).
 
 The ESP32 must not call Supabase. Supabase authentication and `monitor_id` assignment are handled only by the mobile app. Any signed-in user can provision a nearby device with their own `monitor_id` over BLE.
 

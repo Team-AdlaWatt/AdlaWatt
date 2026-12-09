@@ -69,9 +69,9 @@ What you do well already:
 | 7   | P1       | No offline story             | ✅ Done    | App side: last-reading AsyncStorage cache painted stale  |
 |     |          |                              |            | on cold open, NetInfo offline banner + last-updated on   |
 |     |          |                              |            | Dashboard, app online gate 10s with a 60s stale alert.   |
-|     |          |                              |            | ESP32 heartbeat sketch lives in                          |
-|     |          |                              |            | `firmware/esp32_heartbeat/`; buffer/retry remains a      |
-|     |          |                              |            | firmware handoff spec (`esp32_offline_buffer.md`).       |
+|     |          |                              |            | ESP32 firmware is maintained outside this repo;          |
+|     |          |                              |            | buffer/retry remains a firmware handoff spec             |
+|     |          |                              |            | (`esp32_offline_buffer.md`).                             |
 |     |          |                              |            | Needs dev-client rebuild (NetInfo) + airplane-mode       |
 |     |          |                              |            | manual test.                                             |
 +-----+----------+------------------------------+------------+----------------------------------------------------------+

@@ -141,7 +141,7 @@ The **power path** and **data path** are separate. Solar energy charges the batt
 
 AdlaWatt saves the provided **101-row / 1%-step** table in `src/services/socTable.ts` as `SOC_TABLE`. Each row preserves **Voltage**, **SoC**, **DoD**, **Remaining Energy (Wh)**, and **Notes**. Key points are **`12.60 V → 100% → 756.0 Wh`**, **`12.20 V → 80% → 604.8 Wh`**, **`11.40 V → 50% → 378.0 Wh`**, **`10.80 V → 20% → 151.2 Wh`** (recommended **80% DoD** cutoff; `CAUTION_VOLTAGE=10.8`, `CAUTION_SOC=20`), **`10.50 V → 10% → 75.6 Wh`**, **`9.00 V → 0% → 0.0 Wh`**, and notes `Full Charge`, `Halfway`, `Low Warning`, `Recommended Cutoff (80% DoD)`, `Critical`, `Empty / Safe Cutoff`. Table `0% = 9.00 V`; **hardware BMS ~8.4 V cutoff is separate**.
 
-Battery constants remain **`BATTERY_CAPACITY_WH=756`**, **`BATTERY_RESERVE_WH=151.2`**, **`BATTERY_USABLE_WH=604.8`**, **`BATTERY_CAPACITY_AH=60`**, **`BATTERY_NOMINAL_VOLTAGE=12.6`**, **`BATTERY_DOD=0.8`**. `SOC_TABLE_CAPACITY_WH=756`, `SOC_TABLE_RESERVE_WH=151.2`, `SOC_TABLE_USABLE_WH=604.8`, `SOC_TABLE_RESERVE_SOC=20`. `DoD = 100 − SoC`; `Remaining Wh = 756 × SoC/100` saved per row. Voltage-only SoC is an estimate; prefer energy counting; not factory-verified. Safety remains **`CAUTION_VOLTAGE=10.8`**, **`CAUTION_SOC=20`**, **`UNSAFE_VOLTAGE=10.6`**, **`Unsafe`**, never clear `Unsafe`, no app-only reliance on firmware cutoff. `applySocTableToBatteryState` is applied in recommendation selection and notification selection; table `soc` + `remainingWh` are **conservative minimums** (`soc=min(existing,table)`, `remainingWh=min(existing,table)`), `dod=Unsafe` if already `Unsafe` or `soc<=20`. `remainingWhFromSoc` returns saved printed Wh for integer SoC; fractional SoC is linear on `756` Wh. Raw upstream `monitoring` `battery_level` / `watt_hours` / `dod_status` are preserved; app `watt_hours` can still override table-derived totals; no Supabase schema rewrite is applied. This repo does not include `integrated_firmware.ino` changes.
+Battery constants remain **`BATTERY_CAPACITY_WH=756`**, **`BATTERY_RESERVE_WH=151.2`**, **`BATTERY_USABLE_WH=604.8`**, **`BATTERY_CAPACITY_AH=60`**, **`BATTERY_NOMINAL_VOLTAGE=12.6`**, **`BATTERY_DOD=0.8`**. `SOC_TABLE_CAPACITY_WH=756`, `SOC_TABLE_RESERVE_WH=151.2`, `SOC_TABLE_USABLE_WH=604.8`, `SOC_TABLE_RESERVE_SOC=20`. `DoD = 100 − SoC`; `Remaining Wh = 756 × SoC/100` saved per row. Voltage-only SoC is an estimate; prefer energy counting; not factory-verified. Safety remains **`CAUTION_VOLTAGE=10.8`**, **`CAUTION_SOC=20`**, **`UNSAFE_VOLTAGE=10.6`**, **`Unsafe`**, never clear `Unsafe`, no app-only reliance on firmware cutoff. `applySocTableToBatteryState` is applied in recommendation selection and notification selection; table `soc` + `remainingWh` are **conservative minimums** (`soc=min(existing,table)`, `remainingWh=min(existing,table)`), `dod=Unsafe` if already `Unsafe` or `soc<=20`. `remainingWhFromSoc` returns saved printed Wh for integer SoC; fractional SoC is linear on `756` Wh. Raw upstream `monitoring` `battery_level` / `watt_hours` / `dod_status` are preserved; app `watt_hours` can still override table-derived totals; no Supabase schema rewrite is applied. This repo does not include firmware changes; the ESP32 sketch is maintained separately.
 - **Registration** — New loads >7 W require mandatory registration before tracking.
 - **Storage** — Supabase PostgreSQL + Realtime + Storage; no secrets in repo; `.env.local` not committed.
 
@@ -196,7 +196,7 @@ The manuscript limits compatible appliances to **600 W total** and excludes high
 | Charts | react-native-gifted-charts |
 | Reports | jsPDF (web) and expo-print (native), plus CSV |
 | Alerts | In-app + AgentMail email via a Supabase Edge Function |
-| Firmware | ESP32-S3 (`integrated_firmware.ino`, `firmware/`, `AdlaWattDisplay.h`) |
+| Firmware | ESP32-S3 — maintained outside this repository |
 | App version | 1.0.0 |
 
 ### Requirements
@@ -436,9 +436,6 @@ AdlaWatt/
 ├── skills/                  # agent skills (DESIGNER.md, DEVELOPER.md)
 ├── scripts/                 # utility scripts
 ├── android/                 # native Android project
-├── firmware/                # ESP32 firmware sources
-├── integrated_firmware.ino
-├── AdlaWattDisplay.h
 ├── app.json                 # Expo config
 ├── eas.json                 # EAS build/config
 ├── package.json
