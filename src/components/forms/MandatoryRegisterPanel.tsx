@@ -75,8 +75,6 @@ export type MandatoryRegisterPayload = {
   recentId?: string | null;
   /** RECENT: original `type` ('given'|'custom'). */
   recentType?: string | null;
-  /** RECENT: existing image URL for rendered restoration; no upload. */
-  recentImageUrl?: string | null;
 };
 
 export type CapacityViolationOptions = {
@@ -463,7 +461,6 @@ function RegisterForm({
       appId: selectedRecent.id,
       recentId: selectedRecent.id,
       recentType: isGiven ? "given" : "custom",
-      recentImageUrl: selectedRecent.imageUrl ?? null,
     });
   }, [canSubmitRecent, selectedRecent, runSubmit, detection, submitting]);
 

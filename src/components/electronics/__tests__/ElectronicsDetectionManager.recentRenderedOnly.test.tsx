@@ -4,10 +4,7 @@ import { DeviceEventEmitter } from "react-native";
 
 import ElectronicsDetectionManager from "@/components/electronics/ElectronicsDetectionManager";
 import type { MandatoryRegisterPayload } from "@/components/forms/MandatoryRegisterPanel";
-import {
-  ELECTRONICS_REGISTRATION_COMPLETED_EVENT,
-  ELECTRONICS_RENDERED_RESTORE_EVENT,
-} from "@/services/electronicsEvents";
+import { ELECTRONICS_REGISTRATION_COMPLETED_EVENT } from "@/services/electronicsEvents";
 import { registerElectronics } from "@/services/electronicsRegistration";
 
 let mockOnSubmit: ((payload: MandatoryRegisterPayload) => Promise<void>) | null = null;
@@ -68,7 +65,6 @@ function recentPayload(
     appId: "app1",
     recentId: "app1",
     recentType: "custom",
-    recentImageUrl: null,
     ...overrides,
   };
 }
@@ -82,20 +78,19 @@ async function renderManager(): Promise<renderer.ReactTestRenderer> {
   return tree;
 }
 
-describe("MandatoryRegisterPanel Recent rendered-only restoration", () => {
+describe("MandatoryRegisterPanel Recent rendered + persisted restoration", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockOnSubmit = null;
   });
 
-  test("custom Recent re-add emits rendered restore without registerElectronics or DB reload", async () => {
+  test("custom Recent re-add re-selects app_id through registerElectronics; no rendered-only event", async () => {
     const tree = await renderManager();
-    expect(mockOnSubmit).not.toBeNull();
-
+    const payload = recentPayload();
     const renderedRestore = jest.fn();
     const registrationCompleted = jest.fn();
     const renderedSubscription = DeviceEventEmitter.addListener(
-      ELECTRONICS_RENDERED_RESTORE_EVENT,
+      "electronics:rendered-restore",
       renderedRestore,
     );
     const registrationSubscription = DeviceEventEmitter.addListener(
@@ -103,63 +98,61 @@ describe("MandatoryRegisterPanel Recent rendered-only restoration", () => {
       registrationCompleted,
     );
 
-    await act(async () => {
-      await mockOnSubmit!(recentPayload());
-    });
+    await act(async () => { await mockOnSubmit!(payload); });
 
-    expect(renderedRestore).toHaveBeenCalledWith({
-      id: "app1",
-      name: "Laptop",
-      watts: 65,
-      area: "Work",
-      imageUrl: null,
-      source: "custom",
-      appId: "app1",
-      catalogKey: null,
-    });
-    expect(registerElectronics).not.toHaveBeenCalled();
-    expect(registrationCompleted).not.toHaveBeenCalled();
-    expect(mockRefreshMonitoring).not.toHaveBeenCalled();
+    expect(registerElectronics).toHaveBeenCalledWith(payload);
+    expect(registrationCompleted).toHaveBeenCalledTimes(1);
+    expect(mockRefreshMonitoring).toHaveBeenCalledTimes(1);
+    expect(renderedRestore).not.toHaveBeenCalled();
 
     renderedSubscription.remove();
     registrationSubscription.remove();
     await act(async () => { tree.unmount(); });
   });
 
-  test("catalog Recent re-add uses app_id + catalog_key without table changes", async () => {
+  test("catalog Recent re-add preserves app_id + catalog_key + type=given; no insert/upsert duplicate in manager", async () => {
     const tree = await renderManager();
-    const renderedRestore = jest.fn();
-    const renderedSubscription = DeviceEventEmitter.addListener(
-      ELECTRONICS_RENDERED_RESTORE_EVENT,
-      renderedRestore,
-    );
-
-    await act(async () => {
-      await mockOnSubmit!(recentPayload({
-        name: "LED Light Bulb",
-        watts: 10,
-        area: "Kitchen",
-        recentType: "given",
-        recentId: "app_catalog1",
-        appId: "app_catalog1",
-        catalogKey: "catalog:general:led-light-bulb",
-      }));
-    });
-
-    expect(renderedRestore).toHaveBeenCalledWith({
-      id: "catalog:general:led-light-bulb",
+    const payload = recentPayload({
       name: "LED Light Bulb",
       watts: 10,
       area: "Kitchen",
-      imageUrl: null,
-      source: "catalog",
+      recentType: "given",
+      recentId: "app_catalog1",
       appId: "app_catalog1",
       catalogKey: "catalog:general:led-light-bulb",
     });
-    expect(registerElectronics).not.toHaveBeenCalled();
+
+    await act(async () => { await mockOnSubmit!(payload); });
+
+    expect(registerElectronics).toHaveBeenCalledWith(expect.objectContaining({
+      source: "recent",
+      recentId: "app_catalog1",
+      appId: "app_catalog1",
+      recentType: "given",
+      catalogKey: "catalog:general:led-light-bulb",
+      name: "LED Light Bulb",
+      watts: 10,
+      area: "Kitchen",
+    }));
+    expect(registerElectronics).toHaveBeenCalledTimes(1);
+
+    await act(async () => { tree.unmount(); });
+  });
+
+  test("registration failure leaves pending Recent event unprocessed and does not reload", async () => {
+    const tree = await renderManager();
+    const registrationCompleted = jest.fn();
+    const registrationSubscription = DeviceEventEmitter.addListener(
+      ELECTRONICS_REGISTRATION_COMPLETED_EVENT,
+      registrationCompleted,
+    );
+    jest.mocked(registerElectronics).mockRejectedValueOnce(new Error("selection update denied"));
+
+    await expect(mockOnSubmit!(recentPayload())).rejects.toThrow("selection update denied");
+    expect(registrationCompleted).not.toHaveBeenCalled();
     expect(mockRefreshMonitoring).not.toHaveBeenCalled();
 
-    renderedSubscription.remove();
+    registrationSubscription.remove();
     await act(async () => { tree.unmount(); });
   });
 });

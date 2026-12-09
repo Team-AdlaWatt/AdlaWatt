@@ -166,7 +166,6 @@ describe("MandatoryRegisterPanel Recent payload", () => {
       recentId: recentElectronic.id,
       recentType: "custom",
       catalogKey: null,
-      recentImageUrl: null,
       imageUri: null,
       imageMimeType: null,
     }));

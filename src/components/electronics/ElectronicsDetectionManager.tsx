@@ -22,7 +22,6 @@ import { useLoadDetection } from "@/hooks/useLoadDetection";
 import { getAuthenticatedUserSafe } from "@/lib/supabase";
 import {
   emitElectronicsRegistrationCompleted,
-  emitElectronicsRenderedRestore,
   ELECTRONICS_UNPLUGGED_EVENT,
 } from "@/services/electronicsEvents";
 import { registerElectronics } from "@/services/electronicsRegistration";
@@ -252,31 +251,9 @@ export default function ElectronicsDetectionManager({
   const handleMandatoryRegister = useCallback(
     async (payload: MandatoryRegisterPayload) => {
       try {
-        if (payload.source === "recent") {
-          // Rendered-only restoration. Existing `electronics` row stays untouched.
-          const isGiven = payload.recentType === "given";
-          const appId = payload.recentId ?? payload.appId ?? null;
-          const renderedId =
-            (isGiven
-              ? payload.catalogKey ?? appId
-              : appId) ??
-            payload.name;
-
-          emitElectronicsRenderedRestore({
-            id: renderedId,
-            name: payload.name,
-            watts: payload.watts,
-            area: payload.area.trim(),
-            imageUrl: payload.recentImageUrl ?? null,
-            source: isGiven ? "catalog" : "custom",
-            appId,
-            catalogKey: payload.catalogKey ?? null,
-          });
-        } else {
-          await registerElectronics(payload);
-          emitElectronicsRegistrationCompleted();
-          await refreshMonitoring();
-        }
+        await registerElectronics(payload);
+        emitElectronicsRegistrationCompleted();
+        await refreshMonitoring();
       } catch (error) {
         console.error("Mandatory registration failed", error);
         mandatoryVisibleRef.current = true;
