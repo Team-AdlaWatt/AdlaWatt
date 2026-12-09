@@ -20,7 +20,7 @@
 9. [Notifications](#9-notifications)
 10. [Activity Logs](#10-activity-logs)
 11. [Components: Checking System Health](#11-components-checking-system-health)
-12. [Menu: Profile and Preferences](#12-menu-profile-and-preferences)
+12. [Menu: Account, Add Device, and Preferences](#12-menu-account-add-device-and-preferences)
 13. [Troubleshooting and FAQs](#13-troubleshooting-and-faqs)
 14. [Glossary](#14-glossary)
 15. [Safety, Limits, and Support](#15-safety-limits-and-support)
@@ -88,7 +88,7 @@ That is enough to start monitoring. The rest of this manual explains each screen
 
 **If sign-in fails:** the most common causes are a wrong password, an unconfirmed email, or no internet connection. The error message on screen tells you which one — follow what it says, then retry. After too many rapid attempts the app briefly locks further tries; wait a moment and try again.
 
-**Staying signed in:** the app keeps you signed in between sessions. To switch accounts or secure a shared phone, sign out from the Menu (see [Section 12](#12-menu-profile-and-preferences)).
+**Staying signed in:** the app keeps you signed in between sessions. To switch accounts or secure a shared phone, sign out from the Menu (see [Section 12](#12-menu-account-add-device-and-preferences)).
 
 <!-- SCREENSHOT: Login screen with Google button and Forgot Password link callouts -->
 
@@ -282,15 +282,21 @@ Filter by **type** (Info, Warning, Error, Critical) and **time range**, and page
 
 The **Components** screen lists the eight parts currently installed in the unit with live **Active / Inactive** status and photos. The eight parts are **ESP32-S3**, **INA226 Solar**, **INA226 Load**, **DS18B20**, **DHT11**, **Relay Module 5V 1 Channel**, **SPI TFT Display**, and **5V DC Fan**. If the ESP32 device is offline, **all** components show as Inactive.
 
+**SPI TFT Display** on the unit:
+
+- Shows **minimal live data from real-time monitoring** on the Dashboard.
+- Includes a **QR code screen for downloading the app**.
+- Includes a **Wi-Fi connection screen for connecting to Wi-Fi**.
+
 Use it to answer "is the unit itself healthy?" If the Dashboard shows Offline but your phone has internet, check here: an Inactive controller or sensor points to a hardware-side problem (power, wiring, or Wi-Fi at the unit) rather than an app problem.
 
 <!-- SCREENSHOT: Components grid with status callouts -->
 
 ---
 
-## 12. Menu: Profile and Preferences
+## 12. Menu: Account, Add Device, and Preferences
 
-Open the **Menu** tab. Changes here are staged as drafts — **Save** applies them, **Cancel** discards them.
+Open the **Menu** tab.
 
 ### Account Profile
 
@@ -298,18 +304,33 @@ Open the **Menu** tab. Changes here are staged as drafts — **Save** applies th
 - **Password** — enter the current password plus the new password twice.
 - **Log Out** — asks for confirmation first. On shared phones, always log out.
 
+### Add Device
+
+Menu → **Add Device** connects and sets up your AdlaWatt monitoring device.
+
+1. Turn on **Bluetooth** and allow permission. Keep your AdlaWatt device **powered on and nearby**.
+2. Tap **Scan for Devices**, then select your AdlaWatt device. Tap **Scan Again** if it is not listed.
+3. Under **Wi-Fi Configuration**, enter **Network Name (SSID)** and **Wi-Fi Password**.
+4. Under **Account**, confirm **Monitoring assignment verified**.
+5. Tap **Send Configuration** and wait for **Configuration saved successfully**.
+
+If setup fails, check your Wi-Fi details and Bluetooth, then tap **Retry** or **Send Configuration** again. See Section 13 for troubleshooting.
+
 ### Preferences
 
-- **Theme** — System, Light, or Dark (applies instantly across the app).
-- **Color Blind Mode** — adjusts colors for readability (resets each session).
-- **Font Size** — Small, Medium, or Big. **Font Family** — Inter, Roboto, Times New Roman, Monospace, or System Default.
-- **Language** — English, Filipino, or Cebuano (screen labels; this manual stays English).
-- **Vibration** — on/off for alert buzzes (saved).
-- **Email Notifications** — global on/off for alert emails (saved, default ON).
+Menu → **Preferences** opens a separate **Preferences** screen.
 
-Theme, fonts, language, vibration, and the email toggle survive restarts and hold their last saved values offline. Color-blind mode resets each session; live data always needs an active connection.
+- **Theme** — System, Light, or Dark.
+- **Font Size** — Small, Medium, or Big. **Font Family** — Inter, Times New Roman, Roboto, Monospace, or System Default.
+- **Language** — English, Tagalog, or Cebuano (Bisaya) (screen labels; this manual stays English).
+- **Vibration** — on/off for alert buzzes.
+- **Guidance Messages** — on/off for short in-app tips.
+- **Reminders** — on/off for daily evening review and low-sun phone banners; works offline.
+- **Email Notifications** — on/off for alert-type events (default **ON**).
 
-<!-- SCREENSHOT: Menu preferences with Save/Cancel callouts -->
+**Save** applies theme, fonts, and email changes; **Cancel** discards those drafts. **Vibration**, **Guidance Messages**, and **Reminders** change immediately; **Language** applies when you choose it. Live monitoring data always needs an active connection.
+
+<!-- SCREENSHOT: Menu Add Device and Preferences with Save/Cancel callouts -->
 
 ---
 
@@ -335,6 +356,12 @@ Exports need history in the selected range — widen the dates. On phones, the s
 
 **Login keeps failing.**
 Confirm the email verification is done, check caps lock, and note that too many rapid attempts briefly lock sign-in. Use **Forgot Password?** if unsure about the password rather than guessing repeatedly.
+
+**Can't find or connect the AdlaWatt device in Add Device?**
+Check Bluetooth is on and permission is allowed. Keep your AdlaWatt device powered on and nearby, then tap **Scan for Devices** or **Scan Again**. If it still does not appear, check the unit's power, then retry.
+
+**Wi-Fi setup or provisioning failed.**
+Confirm your **Network Name (SSID)** and **Wi-Fi Password**, Bluetooth is ready, the device is powered and nearby, and **Monitoring assignment verified**. Check your Wi-Fi connection, then tap **Retry** or **Send Configuration** again.
 
 **Who do I contact?**
 This manual covers app operation. For hardware faults (damaged panel, enclosure, outlet) or account issues you cannot resolve above, contact the AdlaWatt research team at Northern Bukidnon State College — see the **About Us** screen in the app.

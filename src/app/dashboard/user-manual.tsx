@@ -854,6 +854,22 @@ export default function UserManualScreen() {
               the app.
             </Para>
 
+            <GroupLabel text="SPI TFT Display" />
+            <Bullet>
+              Shows minimal live data from
+              real-time monitoring on the
+              Dashboard.
+            </Bullet>
+            <Bullet>
+              Includes a QR code screen for
+              downloading the app.
+            </Bullet>
+            <Bullet>
+              Includes a Wi-Fi connection
+              screen for connecting to
+              Wi-Fi.
+            </Bullet>
+
             <ManualOpenButton
               label="Components"
               route="/dashboard/components"
@@ -862,15 +878,15 @@ export default function UserManualScreen() {
           </ManualSectionCard>
         </View>
 
-        {/* 12 · Menu */}
+        {/* 12 · Menu, Add Device, Preferences */}
         <View
           onLayout={rememberTop("s12")}
         >
           <ManualSectionCard
             number="12"
-            title="Menu: Profile and Preferences"
+            title="Menu: Account, Add Device, and Preferences"
             icon="settings"
-            subtitle="Account and app behavior."
+            subtitle="Your profile, device setup, and app preferences."
           >
             <GroupLabel text="Account Profile" />
             <Bullet>
@@ -886,34 +902,67 @@ export default function UserManualScreen() {
               shared phones.
             </Bullet>
 
+            <GroupLabel text="Add Device" />
+            <Para>
+              Menu → Add Device connects
+              and sets up your AdlaWatt
+              monitoring device.
+            </Para>
+            <Step n="1" text="Turn on Bluetooth and allow permission; keep your AdlaWatt device powered on and nearby." />
+            <Step n="2" text="Tap Scan for Devices, then select your AdlaWatt device. Tap Scan Again if it is not listed." />
+            <Step n="3" text="Under Wi-Fi Configuration, enter Network Name (SSID) and Wi-Fi Password." />
+            <Step n="4" text="Under Account, confirm Monitoring assignment verified." />
+            <Step n="5" text="Tap Send Configuration and wait for Configuration saved successfully." />
+            <ManualCallout kind="note">
+              If setup fails, check your
+              Wi-Fi details and Bluetooth,
+              then tap Retry or Send
+              Configuration again. See
+              Troubleshooting below.
+            </ManualCallout>
+
             <GroupLabel text="Preferences" />
             <Bullet>
+              Menu → Preferences opens a
+              separate Preferences screen.
               Theme System / Light / Dark;
               Font Size Small / Medium /
-              Big; Font Family incl.
-              Inter, Roboto, Monospace.
+              Big; Font Family Inter,
+              Times New Roman, Roboto,
+              Monospace, or System Default.
             </Bullet>
             <Bullet>
-              Color Blind Mode (resets
-              each session), Language
-              (English / Filipino /
-              Cebuano), Vibration and
-              Email Notifications toggles
-              (both saved, both default
+              Language English / Tagalog /
+              Cebuano (Bisaya); Vibration;
+              Guidance Messages; Reminders;
+              and Email Notifications
+              (alert-type events; default
               ON).
             </Bullet>
 
             <ManualCallout kind="note">
-              Menu edits are drafts: Save
-              applies, Cancel discards.
-              Theme, fonts, language,
-              vibration, and email survive
-              restarts and hold offline.
+              Save applies theme, fonts,
+              and email changes; Cancel
+              discards those drafts.
+              Vibration, Guidance Messages,
+              and Reminders change
+              immediately; language applies
+              when chosen.
             </ManualCallout>
 
             <ManualOpenButton
               label="Menu"
               route="/dashboard/menu"
+              icon="settings"
+            />
+            <ManualOpenButton
+              label="Add Device"
+              route="/dashboard/add-device"
+              icon="bluetooth"
+            />
+            <ManualOpenButton
+              label="Preferences"
+              route="/dashboard/preferences"
               icon="settings"
             />
           </ManualSectionCard>
@@ -975,6 +1024,20 @@ export default function UserManualScreen() {
               id="q6"
               q="Login keeps failing?"
               a="Finish email verification, check caps lock, and pause after rapid attempts (brief lockout). Use Forgot Password? instead of guessing."
+              openRow={openRow}
+              onToggle={toggleRow}
+            />
+            <Faq
+              id="q9"
+              q="Can't find or connect the AdlaWatt device in Add Device?"
+              a="Check Bluetooth is on and permission is allowed, keep the AdlaWatt device powered on and nearby, then tap Scan for Devices or Scan Again. If it still does not appear, check the unit's power, then retry."
+              openRow={openRow}
+              onToggle={toggleRow}
+            />
+            <Faq
+              id="q10"
+              q="Wi-Fi setup or provisioning failed?"
+              a="Confirm the Network Name (SSID) and Wi-Fi Password, Bluetooth is ready, the device is powered and nearby, and Monitoring assignment verified. Check your Wi-Fi connection, then tap Retry or Send Configuration again."
               openRow={openRow}
               onToggle={toggleRow}
             />
