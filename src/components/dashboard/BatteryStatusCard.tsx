@@ -156,7 +156,7 @@ export default function BatteryStatusCard({
       : `${boxTemp.toFixed(1)} °C • —% RH`;
 
   const fillPct =
-    online && hasLevel
+    hasLevel
       ? Math.max(0, Math.min(100, pct))
       : 0;
 
@@ -169,8 +169,8 @@ export default function BatteryStatusCard({
         style,
       ]}
       accessibilityLabel={`Battery Bank. ${
-        online && hasLevel
-          ? Math.round(pct) + " percent"
+        hasLevel
+          ? Math.round(pct) + " percent" + (online ? "" : ". Last known; offline")
           : online
             ? "unknown percent"
             : "Offline"
@@ -206,10 +206,10 @@ export default function BatteryStatusCard({
             </View>
             <View style={styles.valueRow}>
               <AppText style={styles.value}>
-                {online && hasLevel ? `${Math.round(pct)}%` : "—"}
+                {hasLevel ? `${Math.round(pct)}%` : "—"}
               </AppText>
               <AppText style={[styles.subValue, { color: d.metricLabel }]}>
-                {online ? ` • ${usableText}` : " • Offline"}
+                {` • ${usableText}`}
               </AppText>
             </View>
           </View>
@@ -226,7 +226,7 @@ export default function BatteryStatusCard({
       <View style={styles.grid}>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Voltage</AppText>
-          <AppText style={styles.gridValue}>{online ? m(monitoring?.voltage, " V", { decimals: 1 }) : "—"}</AppText>
+          <AppText style={styles.gridValue}>{m(monitoring?.voltage, " V", { decimals: 1 })}</AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Current</AppText>
@@ -240,7 +240,7 @@ export default function BatteryStatusCard({
 
       <View style={[styles.tempRow, { backgroundColor: d.batTempBg, borderColor: d.batTempBorder }]}>
         <AppText style={[styles.tempLabel, { color: d.batTempLabel }]}>🌡️ Inside Box (DHT22)</AppText>
-        <AppText style={[styles.tempValue, { color: d.batTempText }]}>{online ? tempLabel : "—"}</AppText>
+        <AppText style={[styles.tempValue, { color: d.batTempText }]}>{tempLabel}</AppText>
       </View>
     </View>
   );

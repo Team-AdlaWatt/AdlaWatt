@@ -47,19 +47,19 @@ import {
 // COMPONENT IMAGE MAPPING
 // ============================================
 
+const INA226_IMAGE = require(
+  "@/assets/images/components/INA226.png",
+);
+
 const componentImages: Record<string, any> = {
   ESP32: require(
     "@/assets/images/components/ESP32.png",
   ),
 
   // Two individual INA226 sensors (solar + load); shared image.
-  "INA226 Solar": require(
-    "@/assets/images/components/INA226.png",
-  ),
+  "INA226 Solar": INA226_IMAGE,
 
-  "INA226 Load": require(
-    "@/assets/images/components/INA226.png",
-  ),
+  "INA226 Load": INA226_IMAGE,
 
   DHT11: require(
     "@/assets/images/components/DHT11.png",

@@ -108,19 +108,15 @@ export default function WeatherCard({
     typeof weather.temperature === "number" &&
     Number.isFinite(weather.temperature);
   const hasFeels =
-    !loading &&
     typeof weather?.feelsLike === "number" &&
     Number.isFinite(weather.feelsLike);
   const hasHumidity =
-    !loading &&
     typeof weather?.humidity === "number" &&
     Number.isFinite(weather.humidity);
 
-  const tempValue = loading
-    ? "—"
-    : hasTemp
-      ? `${Math.round(Number(weather.temperature))}°C`
-      : "—";
+  const tempValue = hasTemp
+    ? `${Math.round(Number(weather.temperature))}°C`
+    : "—";
 
   const feelsLikeText =
     !loading && hasFeels && hasTemp
@@ -132,7 +128,7 @@ export default function WeatherCard({
       : undefined;
 
   const todayLocationLabel = weather?.city ?? "—";
-  const description = weather?.description ?? "Clear sky";
+  const description = weather?.description ?? "—";
   const mainGroup = weather?.mainGroup;
 
   const condition = resolveCondition(description, mainGroup);
@@ -185,19 +181,6 @@ export default function WeatherCard({
     ? "Location needed"
     : "Weather unavailable";
 
-  const headerIconName: keyof typeof Ionicons.glyphMap = hasWeatherError
-    ? isLocationError
-      ? "location-outline"
-      : "cloud-offline-outline"
-    : condition.icon;
-
-  const headerIconBg = hasWeatherError
-    ? d.batPillBgOffline
-    : weatherBadge.bg;
-  const headerIconColor = hasWeatherError
-    ? d.batPillTextOffline
-    : weatherBadge.text;
-
   return (
     <View
       style={[
@@ -207,37 +190,14 @@ export default function WeatherCard({
       ]}
       accessibilityLabel={`Weather Monitoring. ${hasWeatherError ? weatherErrorTitle : `${tempValue}, ${description}`}`}
     >
-      {/* HEADER — Matches PvCard / BatteryStatusCard */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View
-            style={[
-              styles.iconChip,
-              { backgroundColor: headerIconBg },
-            ]}
-          >
-            <Ionicons
-              name={headerIconName}
-              size={22}
-              color={headerIconColor}
-            />
-          </View>
-
-          <View style={styles.headerText}>
-            <View style={styles.titleRow}>
-              <AppText
-                variant="caption"
-                style={[styles.title, { color: d.cardBorder }]}
-              >
-                Weather Monitoring
-              </AppText>
-            </View>
-          </View>
-        </View>
-      </View>
-
       {/* TODAY SECTION */}
-      <View style={[styles.sectionBlock, { borderTopColor: d.gridBorder }]}>
+      <View
+        style={[
+          styles.sectionBlock,
+          styles.todaySection,
+          { borderTopColor: d.gridBorder },
+        ]}
+      >
         <AppText style={[styles.sectionTag, { color: d.metricLabel }]}>
           Today
         </AppText>
@@ -333,7 +293,6 @@ export default function WeatherCard({
                 borderColor: d.cardBorder,
                 backgroundColor: colors.surface,
                 paddingHorizontal: isNarrow ? 10 : 12,
-                gap: isNarrow ? 8 : 10,
               },
               todayStale ? styles.todayStale : null,
               pressed && canTapRefresh ? styles.pressed : null,
@@ -341,74 +300,95 @@ export default function WeatherCard({
             accessibilityRole={canTapRefresh ? "button" : "none"}
             accessibilityLabel={`Today, ${todayLabel.weekday} ${todayLabel.date}, ${
               todayBusy
-                ? "updating weather"
+                ? "updating weather; last known data remains"
                 : `${tempValue}${feelsLikeText ? `, ${feelsLikeText}` : ""}, ${description}`
-            }${canTapRefresh ? ", tap to refresh" : ""}`}
+            }, ${todayLocationLabel}${canTapRefresh ? ", tap to refresh" : ""}`}
             accessibilityState={
               canTapRefresh
-                ? { busy: todayBusy, disabled: todayBusy }
+                ? { busy: todayBusy }
                 : undefined
             }
             onPress={canTapRefresh ? onRefreshToday : undefined}
             disabled={!canTapRefresh || todayBusy}
           >
-            <View style={styles.todayLeft}>
-              <AppText style={styles.forecastWeekday}>
-                {todayLabel.weekday}
-              </AppText>
-              <AppText
-                style={[styles.forecastDate, { color: d.metricLabel }]}
-              >
-                {todayLabel.date}
-              </AppText>
-            </View>
-
-            <View
-              style={[
-                styles.iconChip,
-                { backgroundColor: weatherBadge.bg },
-              ]}
-            >
-              <Ionicons
-                name={condition.icon}
-                size={22}
-                color={weatherBadge.text}
-              />
-            </View>
-
-            <View style={styles.todayRight}>
-              <AppText style={styles.todayTemp}>
-                {todayBusy ? "…" : tempValue}
-              </AppText>
-
-              {!todayBusy && feelsLikeText ? (
-                <AppText
-                  numberOfLines={2}
-                  style={[styles.todaySubtext, { color: d.metricLabel }]}
-                >
-                  {feelsLikeText}
+            <View style={styles.todayMain}>
+              <View style={styles.todayLeft}>
+                <AppText style={styles.forecastWeekday}>
+                  {todayLabel.weekday}
                 </AppText>
-              ) : null}
+                <AppText
+                  style={[styles.forecastDate, { color: d.metricLabel }]}
+                >
+                  {todayLabel.date}
+                </AppText>
+              </View>
 
               <View
                 style={[
-                  styles.inlinePill,
-                  {
-                    backgroundColor: weatherBadge.bg,
-                    borderColor: weatherBadge.border,
-                  },
+                  styles.iconChip,
+                  { backgroundColor: weatherBadge.bg },
                 ]}
               >
-                <AppText
-                  numberOfLines={1}
+                <Ionicons
+                  name={condition.icon}
+                  size={22}
+                  color={weatherBadge.text}
+                />
+              </View>
+
+              <View style={styles.todayRight}>
+                <AppText style={styles.todayTemp}>
+                  {tempValue}
+                </AppText>
+
+                {feelsLikeText ? (
+                  <AppText
+                    numberOfLines={2}
+                    style={[styles.todaySubtext, { color: d.metricLabel }]}
+                  >
+                    {feelsLikeText}
+                  </AppText>
+                ) : null}
+
+                <View
                   style={[
-                    styles.inlinePillText,
-                    { color: weatherBadge.text },
+                    styles.inlinePill,
+                    {
+                      backgroundColor: weatherBadge.bg,
+                      borderColor: weatherBadge.border,
+                    },
                   ]}
                 >
-                  {description}
-                </AppText>
+                  <AppText
+                    numberOfLines={1}
+                    style={[
+                      styles.inlinePillText,
+                      { color: weatherBadge.text },
+                    ]}
+                  >
+                    {description}
+                  </AppText>
+                </View>
               </View>
+            </View>
+
+            <View style={styles.todayLocationRow}>
+              <Ionicons
+                name="location-outline"
+                size={14}
+                color={d.metricLabel}
+              />
+              <AppText
+                numberOfLines={2}
+                style={[styles.todayLocationText, { color: d.metricLabel }]}
+              >
+                {`${todayLocationLabel} • Updated ${
+                  todayAgeLabel ??
+                  (forecast
+                    ? formatClockTime(new Date(forecast.fetchedAt))
+                    : "—")
+                }`}
+              </AppText>
             </View>
           </Pressable>
         )}
@@ -426,7 +406,7 @@ export default function WeatherCard({
             isTablet ? styles.forecastListTablet : null,
           ]}
         >
-          {forecastError ? (
+          {forecastError && !forecast ? (
             <View
               style={[
                 styles.forecastErrorRow,
@@ -450,7 +430,7 @@ export default function WeatherCard({
                 {forecastError}
               </AppText>
             </View>
-          ) : forecastLoading || !forecast ? (
+          ) : !forecast ? (
             [0, 1, 2, 3].map((key) => (
               <View
                 key={`skeleton-${key}`}
@@ -582,30 +562,6 @@ export default function WeatherCard({
           },
         ]}
       >
-        {!hasWeatherError ? (
-          <View style={styles.footerLocationRow}>
-            <Ionicons
-              name="location-outline"
-              size={14}
-              color={d.metricLabel}
-            />
-            <AppText
-              numberOfLines={2}
-              style={[
-                styles.footerLocationText,
-                { color: d.metricLabel },
-              ]}
-            >
-              {`${todayLocationLabel} • Updated ${
-                todayAgeLabel ??
-                (forecast
-                  ? formatClockTime(new Date(forecast.fetchedAt))
-                  : "—")
-              }`}
-            </AppText>
-          </View>
-        ) : null}
-
         {outsideScope && !hasWeatherError ? (
           <View style={styles.footerScopeNotice}>
             <Ionicons
@@ -630,7 +586,7 @@ export default function WeatherCard({
           </AppText>
         ) : null}
 
-        {forecast && !forecastError ? (
+        {forecast ? (
           <AppText
             style={[
               styles.footerSummaryText,
@@ -703,6 +659,10 @@ const createStyles = (colors: AppColors) =>
       paddingTop: 8,
       gap: 8,
     },
+    todaySection: {
+      borderTopWidth: 0,
+      paddingTop: 0,
+    },
     sectionTag: {
       fontSize: 10,
       fontWeight: "700",
@@ -712,12 +672,35 @@ const createStyles = (colors: AppColors) =>
     todayCard: {
       width: "100%",
       minHeight: 64,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
+      flexDirection: "column",
+      alignItems: "stretch",
+      justifyContent: "flex-start",
+      gap: 8,
       borderWidth: 1.5,
       borderRadius: 12,
       paddingVertical: 10,
+    },
+    todayMain: {
+      width: "100%",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    todayLocationRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      minWidth: 0,
+      marginTop: 4,
+      paddingTop: 4,
+    },
+    todayLocationText: {
+      flex: 1,
+      minWidth: 0,
+      fontSize: 11,
+      fontWeight: "600",
+      lineHeight: 15,
     },
     todayStale: {
       opacity: 0.6,

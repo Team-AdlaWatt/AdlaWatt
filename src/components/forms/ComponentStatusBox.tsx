@@ -72,7 +72,20 @@ export default function ComponentStatusBox({
         <Image
           source={imageSource}
           style={electronicsCardStyles.image}
-          resizeMode="cover"
+          resizeMode="contain"
+          accessibilityLabel={name}
+          onLoad={() => {
+            if (__DEV__) {
+              console.debug("Component image loaded", name);
+            }
+          }}
+          onError={(event) => {
+            console.warn(
+              "Component image failed to load",
+              name,
+              event.nativeEvent.error,
+            );
+          }}
         />
       </View>
 

@@ -6,81 +6,60 @@ import {
   resolveOnboardingAwareRoute,
 } from "@/services/auth";
 import { Routes } from "@/constants/routes";
+import AppText from "@/components/ui/AppText";
 import { router } from "expo-router";
-import { useEffect } from "react";
+import { useCallback } from "react";
 import {
-    ActivityIndicator,
-    Image,
-    StyleSheet,
-    View
+  ActivityIndicator,
+  Image,
+  Pressable,
+  StyleSheet,
+  View,
 } from "react-native";
 
 export default function SplashScreen() {
   const fontsLoaded = useAppFonts();
-  const {
-    isLoaded: authLoaded,
-    isSignedIn,
-    user,
-  } = useAuth();
+  const { isLoaded: authLoaded, isSignedIn } =
+    useAuth();
 
-  useEffect(() => {
-    if (!fontsLoaded || !authLoaded) {
-      return;
-    }
+  const ready = fontsLoaded && authLoaded;
 
-    // Cold-start restore diagnosis (task 1): records whether
-    // a persisted session survived, so a "logged out again"
-    // report shows found/missing instead of guesswork.
+  const continueToApp = useCallback(async () => {
+    if (!ready) return;
+
+    // Cold-start restore diagnosis: records whether
+    // a persisted session survived.
     console.info(
       `[auth] cold-start restore: ${
-        isSignedIn
-          ? `signed-in (${user?.id ?? "unknown-id"})`
-          : "no-session"
+        isSignedIn ? "signed-in" : "no-session"
       }`,
     );
 
-    let cancelled = false;
+    if (!isSignedIn) {
+      router.replace(Routes.LOGIN);
+      return;
+    }
 
-    const timer = setTimeout(() => {
-      void (async () => {
-        if (!isSignedIn) {
-          if (!cancelled) {
-            router.replace(Routes.LOGIN);
-          }
-          return;
-        }
+    // Cold start routing: admin test account lands on
+    // /admin, first-time household users on /onboarding,
+    // everyone else on /dashboard.
+    try {
+      const profile = await getCurrentUserProfile();
 
-        // Cold start routing: admin test account lands on
-        // /admin, first-time household users on /onboarding,
-        // everyone else on /dashboard.
-        try {
-          const profile = await getCurrentUserProfile();
-
-          if (!cancelled) {
-            router.replace(
-              resolveOnboardingAwareRoute(
-                profile.success
-                  ? (profile as { role?: unknown }).role
-                  : null,
-                profile.success
-                  ? profile.onboardingCompleted
-                  : true,
-              ) as never,
-            );
-          }
-        } catch {
-          if (!cancelled) {
-            router.replace(Routes.DASHBOARD);
-          }
-        }
-      })();
-    }, 1500);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [fontsLoaded, authLoaded, isSignedIn, user?.id]);
+      router.replace(
+        resolveOnboardingAwareRoute(
+          profile.success
+            ? (profile as { role?: unknown }).role
+            : null,
+          profile.success
+            ? profile.onboardingCompleted
+            : true,
+        ) as never,
+      );
+    } catch {
+      router.replace(Routes.DASHBOARD);
+    }
+  }, [isSignedIn, ready]);
 
   return (
     <View style={styles.container}>
@@ -90,11 +69,33 @@ export default function SplashScreen() {
         resizeMode="contain"
       />
 
-      <ActivityIndicator
-        size="large"
-        color={Colors.light.primary}
-        style={styles.loading}
-      />
+      <Pressable
+        style={[
+          styles.loadingButton,
+          !ready && styles.loadingButtonDisabled,
+        ]}
+        onPress={() => {
+          void continueToApp();
+        }}
+        disabled={!ready}
+        accessibilityRole="button"
+        accessibilityLabel={ready ? "Continue" : "Loading"}
+        accessibilityState={{
+          busy: !ready,
+          disabled: !ready,
+        }}
+      >
+        {!ready ? (
+          <ActivityIndicator
+            size="small"
+            color={Colors.light.primary}
+          />
+        ) : null}
+
+        <AppText style={styles.loadingButtonText}>
+          {ready ? "Continue" : "Loading"}
+        </AppText>
+      </Pressable>
     </View>
   );
 }
@@ -107,14 +108,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 30,
   },
-
   logo: {
     width: 300,
     height: 200,
     marginBottom: 5,
   },
-
-  loading: {
+  loadingButton: {
+    minHeight: 48,
+    minWidth: 144,
     marginTop: 40,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: Colors.light.primary,
+  },
+  loadingButtonDisabled: {
+    opacity: 0.7,
+  },
+  loadingButtonText: {
+    color: Colors.light.onPrimary,
+    fontWeight: "700",
   },
 });

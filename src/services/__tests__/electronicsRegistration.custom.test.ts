@@ -105,7 +105,7 @@ describe("custom electronics table insertion", () => {
     expect(mockUploadElectronicsPhoto).not.toHaveBeenCalled();
   });
 
-  test("optional custom image is inserted first + attached to image_url after upload, without blocking INSERT", async () => {
+  test("optional custom image is uploaded first + inserted with image_url", async () => {
     type UploadResult = Awaited<ReturnType<typeof uploadElectronicsPhoto>>;
     let resolveUpload!: (value: UploadResult) => void;
     const pendingUpload = new Promise<UploadResult>((resolve) => {
@@ -113,49 +113,38 @@ describe("custom electronics table insertion", () => {
     });
     mockUploadElectronicsPhoto.mockReturnValueOnce(pendingUpload);
 
-    await registerElectronics(customPayload({
+    const registration = registerElectronics(customPayload({
       name: "Desk Lamp",
       imageUri: "file:///photo.jpg",
       imageMimeType: "image/jpeg",
       useDefaultImage: false,
     }));
 
-    expect(mockInsert).toHaveBeenCalledWith(expect.objectContaining({
-      type: "custom",
-      image_url: null,
-      electronics_name: "Desk Lamp",
-    }));
-    expect(mockSingle).toHaveBeenCalledTimes(1);
-    expect(mockUpdate).not.toHaveBeenCalled(); // optional image can't block custom INSERT
+    await Promise.resolve();
+    expect(mockInsert).not.toHaveBeenCalled();
 
     resolveUpload({
       success: true,
       url: "https://example.test/user1/photo.jpg",
     });
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    await registration;
 
     expect(mockUploadElectronicsPhoto).toHaveBeenCalledWith(
       "user1",
       "file:///photo.jpg",
       "image/jpeg",
     );
-    expect(mockUpdate).toHaveBeenCalledTimes(1);
-    expect(mockUpdate).toHaveBeenCalledWith({
+    expect(mockInsert).toHaveBeenCalledWith(expect.objectContaining({
+      type: "custom",
       image_url: "https://example.test/user1/photo.jpg",
-    });
-    expect(mockUpdate.mock.calls[0][0]).toEqual({
-      image_url: "https://example.test/user1/photo.jpg",
-    });
-    expect(mockEqFirst).toHaveBeenCalledWith("user_id", "user1");
-    expect(mockEqSecond).toHaveBeenCalledWith("app_id", "app-custom1");
-    expect(mockEqFinal).toHaveBeenCalledWith("type", "custom");
+      electronics_name: "Desk Lamp",
+    }));
+    expect(mockSingle).toHaveBeenCalledTimes(1);
+    expect(mockUpdate).not.toHaveBeenCalled();
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  test("failed optional image does not fail custom electronics insertion", async () => {
+  test("failed optional image rejects + does not insert a false default-image success", async () => {
     mockUploadElectronicsPhoto.mockResolvedValueOnce({
       success: false,
       error: "Unable to upload that photo. Please try again.",
@@ -164,19 +153,17 @@ describe("custom electronics table insertion", () => {
     await expect(registerElectronics(customPayload({
       imageUri: "file:///bad.jpg",
       useDefaultImage: false,
-    }))).resolves.toBeUndefined();
+    }))).rejects.toThrow("Unable to upload that photo. Please try again.");
 
-    expect(mockInsert).toHaveBeenCalledTimes(1);
+    expect(mockInsert).not.toHaveBeenCalled();
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
-  test("Supabase INSERT error checked; failed custom insertion throws + no background image", async () => {
+  test("Supabase INSERT error checked; failed custom insertion throws + no image update", async () => {
     mockSingle.mockResolvedValueOnce({ data: null, error: { message: "denied" } });
 
-    await expect(registerElectronics(customPayload({
-      imageUri: "file:///photo.jpg",
-      useDefaultImage: false,
-    }))).rejects.toThrow("denied");
+    await expect(registerElectronics(customPayload()))
+      .rejects.toThrow("denied");
 
     expect(mockUploadElectronicsPhoto).not.toHaveBeenCalled();
     expect(mockUpdate).not.toHaveBeenCalled();

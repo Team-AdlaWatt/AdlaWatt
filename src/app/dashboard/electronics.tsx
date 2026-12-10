@@ -324,8 +324,14 @@ export default function ElectronicsScreen() {
         refreshing={electronicsRefreshing}
         onRefresh={async () => {
           setElectronicsRefreshing(true);
-          await Promise.all([refreshMonitoring(), loadSelectedElectronics()]);
-          setElectronicsRefreshing(false);
+          try {
+            await Promise.allSettled([
+              refreshMonitoring(),
+              loadSelectedElectronics(),
+            ]);
+          } finally {
+            setElectronicsRefreshing(false);
+          }
         }}
         refreshLabel={t("dashboard.common.pullToRefresh")}
         refreshTint={colors.primary}

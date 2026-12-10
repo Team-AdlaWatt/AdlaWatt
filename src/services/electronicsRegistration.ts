@@ -21,42 +21,6 @@ import type { MandatoryRegisterPayload } from "@/components/forms/MandatoryRegis
 // `CATALOG_IMAGES[catalog_key]`; custom rows use `image_url`
 // (user photo) ?? app `CATALOG_IMAGES["default"]`.
 
-async function uploadAndAttachCustomImage(
-  userId: string,
-  appId: string,
-  imageUri: string,
-  imageMimeType?: string,
-): Promise<void> {
-  try {
-    const upload = await uploadElectronicsPhoto(
-      userId,
-      imageUri,
-      imageMimeType,
-    );
-
-    if (!upload.success || !upload.url) {
-      console.warn("Custom electronics image upload skipped", upload.error);
-      return;
-    }
-
-    const { error } = await supabase
-      .from("electronics")
-      .update({ image_url: upload.url })
-      .eq("user_id", userId)
-      .eq("app_id", appId)
-      .eq("type", "custom");
-
-    if (error) {
-      console.warn("Custom electronics image_url update failed", error.message);
-    }
-  } catch (error) {
-    console.warn(
-      "Custom electronics image update failed",
-      error instanceof Error ? error.message : error,
-    );
-  }
-}
-
 export async function registerElectronics(payload: MandatoryRegisterPayload): Promise<void> {
   const user = await getAuthenticatedUserSafe();
   if (!user) throw new Error("You must be signed in to register electronics.");
@@ -106,6 +70,25 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
     error = result.error;
   } else {
     // `type='custom'` detected / typed electronics.
+    let imageUrl: string | null = null;
+
+    if (payload.imageUri) {
+      const upload = await uploadElectronicsPhoto(
+        user.id,
+        payload.imageUri,
+        payload.imageMimeType ?? undefined,
+      );
+
+      if (!upload.success || !upload.url) {
+        throw new Error(
+          upload.error ??
+            "Custom electronics image update failed",
+        );
+      }
+
+      imageUrl = upload.url;
+    }
+
     const result = await supabase
       .from("electronics")
       .insert({
@@ -114,7 +97,7 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
         type: "custom",
         watts,
         area,
-        image_url: null,
+        image_url: imageUrl,
         selection: true,
         archive: false,
         catalog_key: null,
@@ -122,15 +105,6 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
       .select("app_id")
       .single();
     error = result.error;
-
-    if (!error && result.data?.app_id && payload.imageUri) {
-      void uploadAndAttachCustomImage(
-        user.id,
-        result.data.app_id,
-        payload.imageUri,
-        payload.imageMimeType ?? undefined,
-      );
-    }
   }
 
   if (error) throw new Error(error.message);

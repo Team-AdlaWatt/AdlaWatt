@@ -136,6 +136,39 @@ describe("WeatherCard and compact ActivityLogCard UI", () => {
     expect(out).toContain('"borderRadius":999');
   });
 
+  it("WeatherCard keeps rendered data while loading or refreshing and preserves retained forecast on error", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <WeatherCard
+          loading={true}
+          weather={{
+            city: "Damilag, Manolo Fortich, Bukidnon",
+            temperature: 31,
+            description: "few clouds",
+            outsideScope: false,
+          }}
+          forecast={makeForecast()}
+          forecastLoading={true}
+          forecastError="Temporary forecast error"
+          onRefreshToday={() => {}}
+          todayRefreshing={true}
+        />,
+      );
+    });
+
+    const out = serialize(tree);
+    expect(out).toContain("Today");
+    expect(out).toContain("31°C");
+    expect(out).toContain("few clouds");
+    expect(out).toContain("Next 4 days prediction");
+    expect(out).toContain("Fri");
+    expect(out).toContain("33°C");
+    expect(out).toContain("Damilag, Manolo Fortich, Bukidnon");
+    expect(out).not.toContain("…");
+    expect(out).not.toContain("Temporary forecast error");
+  });
+
   it("WeatherCard renders location error recovery actions", async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {

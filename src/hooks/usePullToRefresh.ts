@@ -5,6 +5,8 @@ import {
   useState,
 } from "react";
 
+import { TWO_SECONDS_MS } from "@/services/refreshCoordinator";
+
 // ============================================================
 // PULL TO REFRESH
 //
@@ -64,6 +66,15 @@ export function usePullToRefresh(
       setRefreshing(true);
     }
 
+    // Responsive after two seconds; work is not cancelled
+    // and currently rendered content is not disrupted.
+    let loadingTimer: ReturnType<typeof setTimeout> | null =
+      setTimeout(() => {
+        if (mounted.current) {
+          setRefreshing(false);
+        }
+      }, TWO_SECONDS_MS);
+
     // The rejection handler below is intentional: loaders
     // own their errors (they keep last-known values on
     // screen), so the hook must never leak an unhandled
@@ -73,6 +84,8 @@ export function usePullToRefresh(
     try {
       pending = loader();
     } catch {
+      if (loadingTimer) clearTimeout(loadingTimer);
+      loadingTimer = null;
       inflight.current = false;
 
       if (mounted.current) {
@@ -88,6 +101,8 @@ export function usePullToRefresh(
         () => undefined,
       )
       .finally(() => {
+        if (loadingTimer) clearTimeout(loadingTimer);
+        loadingTimer = null;
         inflight.current = false;
 
         if (mounted.current) {

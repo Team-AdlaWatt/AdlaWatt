@@ -116,7 +116,7 @@ export default function PvCard({
         hlStyle,
         style,
       ]}
-      accessibilityLabel={`PV Input. ${online ? m(monitoring?.solar_input, "", { decimals: 1 }) + " watts" : "Offline"}`}
+      accessibilityLabel={`PV Input. ${m(monitoring?.solar_input, "", { decimals: 1 })} watts${online ? "" : ". Last known; offline"}`}
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -140,7 +140,7 @@ export default function PvCard({
             </View>
             <View style={styles.valueRow}>
               <AppText style={styles.value}>
-                {online ? m(monitoring?.solar_input, "", { decimals: 1 }) : "—"}
+                {m(monitoring?.solar_input, "", { decimals: 1 })}
               </AppText>
               <AppText style={[styles.unit, { color: d.metricLabel }]}> W </AppText>
               <AppText style={[styles.rate, { color: d.metricLabel }]}>live rate</AppText>
@@ -156,13 +156,13 @@ export default function PvCard({
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>PV Voltage</AppText>
           <AppText style={styles.gridValue}>
-            {online ? m(monitoring?.solar_voltage, " V", { decimals: 1 }) : "—"}
+            {m(monitoring?.solar_voltage, " V", { decimals: 1 })}
           </AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>PV Current</AppText>
           <AppText style={styles.gridValue}>
-            {online ? m(monitoring?.solar_current, " A", { decimals: 2 }) : "—"}
+            {m(monitoring?.solar_current, " A", { decimals: 2 })}
           </AppText>
         </View>
         <View style={styles.gridCell}>
@@ -183,7 +183,7 @@ export default function PvCard({
           🌡️ Panel Temp (DHT11)
         </AppText>
         <AppText style={[styles.tempValue, { color: d.pvTempText }]}>
-          {online ? tempLabel : "—"}
+          {tempLabel}
         </AppText>
       </View>
     </View>

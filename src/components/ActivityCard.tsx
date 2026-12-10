@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -29,6 +30,13 @@ import { Routes } from "@/constants/routes";
 import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
 import { useTranslation } from "react-i18next";
 
+// Last-known recent activity survives tab unmounts. Realtime
+// revalidation updates it only after a successfully read snapshot;
+// transient query failures never erase the currently rendered list.
+let persistedRecentActivity: ActivityLogItem[] = [];
+let persistedRecentActivityUserId: string | null =
+  null;
+
 export default function ActivityCard() {
   const { t } = useTranslation();
   const colors = useAppColors();
@@ -39,74 +47,120 @@ export default function ActivityCard() {
   );
 
   const [activities, setActivities] =
-    useState<ActivityLogItem[]>([]);
+    useState<ActivityLogItem[]>(
+      () => persistedRecentActivity,
+    );
+
+  const [loading, setLoading] = useState(
+    persistedRecentActivity.length === 0,
+  );
+  const [loadedSuccessfully, setLoadedSuccessfully] =
+    useState(false);
+
+  const requestIdRef = useRef(0);
 
   const loadRecentActivities = useCallback(async () => {
-    const user = await getAuthenticatedUserSafe();
+    const requestId = ++requestIdRef.current;
+    setLoading(true);
 
-    if (!user) {
-      setActivities([]);
-      return;
+    try {
+      const user = await getAuthenticatedUserSafe();
+
+      if (requestId !== requestIdRef.current) return;
+
+      if (!user) {
+        // A temporary session read failure is not proof that
+        // activity was deleted; retain last-known data.
+        return;
+      }
+
+      if (
+        persistedRecentActivityUserId != null &&
+        persistedRecentActivityUserId !== user.id
+      ) {
+        persistedRecentActivity = [];
+        persistedRecentActivityUserId = null;
+        setActivities([]);
+      }
+
+      const { data, error } = await supabase
+        .from("activity_logs")
+        .select(
+          "act_id, title, description, type, created_at",
+        )
+        .eq("user_id", user.id)
+        .order("created_at", {
+          ascending: false,
+        })
+        .limit(5);
+
+      if (requestId !== requestIdRef.current) return;
+
+      if (error) {
+        // Keep currently rendered + last-known entries.
+        console.error(
+          "Error loading recent activities:",
+          error.message,
+        );
+        return;
+      }
+
+      const mappedActivities: ActivityLogItem[] = (
+        data ?? []
+      ).map((activity) => {
+        const dateObject = new Date(
+          activity.created_at,
+        );
+
+        const type: ActivityLogType =
+          activity.type === "warning" ||
+          activity.type === "error" ||
+          activity.type === "critical"
+            ? activity.type
+            : "info";
+
+        return {
+          id: activity.act_id,
+          type,
+          title: activity.title,
+          details: activity.description,
+          date: dateObject.toLocaleDateString(
+            "en-US",
+            {
+              month: "short",
+              day: "2-digit",
+              year: "numeric",
+            },
+          ),
+          time: dateObject.toLocaleTimeString(
+            "en-US",
+            {
+              hour: "2-digit",
+              minute: "2-digit",
+            },
+          ),
+        };
+      });
+
+      persistedRecentActivity = mappedActivities;
+      persistedRecentActivityUserId = user.id;
+      setActivities(mappedActivities);
+      setLoadedSuccessfully(true);
+    } catch (caught) {
+      // Network/shape errors retain last-known content.
+      if (requestId === requestIdRef.current) {
+        console.error(
+          "Error loading recent activities:",
+          caught instanceof Error
+            ? caught.message
+            : caught,
+        );
+      }
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-
-    const { data, error } = await supabase
-      .from("activity_logs")
-      .select(
-        "act_id, title, description, type, created_at",
-      )
-      .eq("user_id", user.id)
-      .order("created_at", {
-        ascending: false,
-      })
-      .limit(5);
-
-    if (error) {
-      console.error(
-        "Error loading recent activities:",
-        error.message,
-      );
-      setActivities([]);
-      return;
-    }
-
-    const mappedActivities: ActivityLogItem[] = (
-      data ?? []
-    ).map((activity) => {
-      const dateObject = new Date(
-        activity.created_at,
-      );
-
-      const type: ActivityLogType =
-        activity.type === "warning" ||
-        activity.type === "error" ||
-        activity.type === "critical"
-          ? activity.type
-          : "info";
-
-      return {
-        id: activity.act_id,
-        type,
-        title: activity.title,
-        details: activity.description,
-        date: dateObject.toLocaleDateString(
-          "en-US",
-          {
-            month: "short",
-            day: "2-digit",
-            year: "numeric",
-          },
-        ),
-        time: dateObject.toLocaleTimeString(
-          "en-US",
-          {
-            hour: "2-digit",
-            minute: "2-digit",
-          },
-        ),
-      };
-    });
-
-    setActivities(mappedActivities);
   }, []);
 
   useEffect(() => {
@@ -157,6 +211,20 @@ export default function ActivityCard() {
             compact
           />
         ))}
+
+        {activities.length === 0 && loading ? (
+          <AppText variant="caption">
+            Loading recent activity…
+          </AppText>
+        ) : null}
+
+        {activities.length === 0 && !loading ? (
+          <AppText variant="caption">
+            {loadedSuccessfully
+              ? "No recent activity."
+              : "Unable to refresh recent activity."}
+          </AppText>
+        ) : null}
       </View>
     </View>
   );

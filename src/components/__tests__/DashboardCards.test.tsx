@@ -164,6 +164,52 @@ describe("Dashboard prototype cards", () => {
     expect(out).toContain("Last Yield");
   });
 
+  it("PvCard preserves last-known readings while offline or stale", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <PvCard monitoring={makeMonitoring()} online={false} />,
+      );
+    });
+    const out = textOf(tree);
+    expect(out).toContain("120.0");
+    expect(out).toContain("18.4 V");
+    expect(out).toContain("6.52 A");
+    expect(out).toContain("42.5 °C");
+    expect(out).toContain("Last known; offline");
+  });
+
+  it("BatteryStatusCard preserves last-known readings while offline", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <BatteryStatusCard monitoring={makeMonitoring()} online={false} usableWh={300} />,
+      );
+    });
+    const out = textOf(tree);
+    expect(out).toContain("55%");
+    expect(out).toContain("300 Wh usable");
+    expect(out).toContain("12.6 V");
+    expect(out).toContain("31.2 °C");
+    expect(out).toContain("Last known; offline");
+  });
+
+  it("AcLoadCard preserves last-known readings while offline", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <AcLoadCard monitoring={makeMonitoring()} online={false} usableWh={300} />,
+      );
+    });
+    const out = textOf(tree);
+    expect(out).toContain("80");
+    expect(out).toContain("Last known");
+    expect(out).toContain("220 V");
+    expect(out).toContain("0.36 A");
+    expect(out).toContain("123.4 Wh");
+    expect(out).toContain("Last known; offline");
+  });
+
   it("BatteryStatusCard renders cutoff and Charge Needed", async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {

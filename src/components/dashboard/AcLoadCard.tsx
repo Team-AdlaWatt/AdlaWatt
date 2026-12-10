@@ -113,7 +113,9 @@ export default function AcLoadCard({
 
   const netDrain = Math.max(0, loadW - solarW);
   const estHoursLeft = !online
-    ? "—"
+    ? hasCurrentLoad
+      ? "Last known"
+      : "—"
     : cutoff
       ? "Locked (Charge)"
       : !hasCurrentLoad
@@ -126,9 +128,9 @@ export default function AcLoadCard({
               ? "Charging!"
               : `${formatHours(usableWh / netDrain)} left`;
 
-  const loadV = online ? (cutoff ? 0 : 220) : 0;
+  const loadV = cutoff ? 0 : 220;
   const loadA = loadV > 0 ? loadW / loadV : 0;
-  const inverterW = online && !cutoff ? INVERTER_IDLE_W : 0;
+  const inverterW = !cutoff ? INVERTER_IDLE_W : 0;
   const electronicsW = Math.max(0, Math.round(loadW - inverterW));
 
   const borderColor = highlighted ? d.cardBorderLoad : d.cardBorder;
@@ -147,8 +149,8 @@ export default function AcLoadCard({
     <View
       style={[styles.card, { borderColor }, hlStyle, style]}
       accessibilityLabel={`AC Load Output. ${
-        online && hasCurrentLoad
-          ? Math.round(loadW) + " watts"
+        hasCurrentLoad
+          ? Math.round(loadW) + " watts" + (online ? "" : ". Last known; offline")
           : online
             ? "unknown watts"
             : "Offline"
@@ -174,7 +176,7 @@ export default function AcLoadCard({
             </View>
             <View style={styles.valueRow}>
               <AppText style={styles.value}>
-                {online && hasCurrentLoad
+                {hasCurrentLoad
                   ? `${Math.round(loadW)}`
                   : "—"}
               </AppText>
@@ -191,12 +193,12 @@ export default function AcLoadCard({
       <View style={[styles.grid, { borderTopColor: d.gridBorder }]}>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>AC Voltage</AppText>
-          <AppText style={styles.gridValue}>{online ? `${loadV} V` : "—"}</AppText>
+          <AppText style={styles.gridValue}>{hasCurrentLoad ? `${loadV} V` : "—"}</AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Load Current</AppText>
           <AppText style={styles.gridValue}>
-                  {online && hasCurrentLoad
+                  {hasCurrentLoad
                     ? `${loadA.toFixed(2)} A`
                     : "—"}
                 </AppText>
@@ -209,9 +211,9 @@ export default function AcLoadCard({
 
       <View style={[styles.footer, { backgroundColor: d.loadFooterBg, borderColor: d.loadFooterBorder }]}>
         <AppText style={[styles.footerText, { color: colors.text }]}>
-          Inverter: <AppText style={styles.footerBold}>{online ? `${inverterW}W` : "—"}</AppText> (Exempt idle) • Devices:{" "}
+          Inverter: <AppText style={styles.footerBold}>{hasCurrentLoad ? `${inverterW}W` : "—"}</AppText> (Exempt idle) • Devices:{" "}
           <AppText style={styles.footerBold}>
-            {online && hasCurrentLoad ? `${electronicsW}W` : "—"}
+            {hasCurrentLoad ? `${electronicsW}W` : "—"}
           </AppText>
         </AppText>
         {onView ? (
