@@ -12,7 +12,7 @@ Status values: `Working`, `In progress`, `Limited`, `Available`, `Pending`.
 |---|---|---|
 | Mobile app | Working | Expo 57 / React Native 0.86. Auth, database, and real-time are connected. |
 | Backend | Working | Supabase Postgres, Auth, Realtime, Storage, and one Edge Function. |
-| Hardware feed | In progress | Heartbeat sketch added in `firmware/esp32_heartbeat/`; not yet flashed or verified end to end. |
+| Hardware feed | In progress | Heartbeat contract documented in `docs/implementation-plan/esp32_offline_buffer.md`; firmware source is maintained outside this repository; not yet flashed or verified end to end. |
 | Admin | Working | Role-gated fleet monitoring: battery, solar, load, and 24h/7d/30d history. |
 | Android build | Available | Preview APK through Expo. OTA updates are configured. |
 | Public site and docs | Working | GitHub Pages site is live. The latest app-download section is not merged yet. |
@@ -99,6 +99,5 @@ Status values: `Working`, `In progress`, `Limited`, `Available`, `Pending`.
 | `src/app/dashboard/` | App screens. |
 | `src/services/` | App logic. |
 | `supabase/migrations/` | Database and security. |
-| `firmware/esp32_heartbeat/` | ESP32 heartbeat sketch. |
 | `site/` | Public site and QR assets. |
 | `package.json`, `app.json`, `eas.json` | Build and release setup. |

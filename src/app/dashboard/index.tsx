@@ -1,8 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import {
-  useNavigation,
-  useRouter,
-} from "expo-router";
+import { useRouter } from "expo-router";
 
 import React, {
   useCallback,
@@ -14,7 +11,7 @@ import React, {
 
 import {
   AppState,
-  BackHandler,
+  DeviceEventEmitter,
   Pressable,
   type ScrollViewInstance,
   StyleSheet,
@@ -37,9 +34,6 @@ import AppText from "@/components/ui/AppText";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
 import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
-import TemporaryDemoCard from "@/components/dashboard/TemporaryDemoCard";
-import PlugInLoadModal from "@/components/forms/PlugInLoadModal";
-import UnpluggedPopupModal from "@/components/forms/UnpluggedPopupModal";
 import {
   useAppColors,
   type AppColors,
@@ -73,6 +67,10 @@ import {
 
 import { useMonitoringContext } from "@/context/MonitoringContext";
 import {
+  runAtomicRefresh,
+  TWO_SECONDS_MS,
+} from "@/services/refreshCoordinator";
+import {
   fetchSelectedElectronics,
 } from "@/services/electronicsService";
 import {
@@ -85,6 +83,7 @@ import {
 import {
   deriveProtectionState,
 } from "@/services/batteryProtection";
+import { ELECTRONICS_REGISTRATION_COMPLETED_EVENT } from "@/services/electronicsEvents";
 import {
   evaluateSelection,
 } from "@/services/recommendationSelection";
@@ -109,26 +108,21 @@ const WEATHER_REFRESH_INTERVAL_MS =
 const FORECAST_REFRESH_INTERVAL_MS =
   weatherJson.timing.forecastRefreshMs;
 
+// Keep last-known weather across dashboard tab unmount/remount.
+// Revalidation always runs in the background; rendered data is
+// replaced only after a successful newer response arrives.
+let persistedWeather: WeatherData | null = null;
+let persistedForecast: ForecastResult | null =
+  null;
+
 // ============================================================
 // DASHBOARD SCREEN
 // ============================================================
-
-type BeforeRemoveNavigation = {
-  addListener: (
-    event: "beforeRemove",
-    handler: (event: {
-      preventDefault: () => void;
-    }) => void,
-  ) => () => void;
-};
 
 export default function DashboardScreen() {
   const { t } = useTranslation();
   const colors = useAppColors();
   const router = useRouter();
-  const navigation =
-    useNavigation() as unknown as BeforeRemoveNavigation;
-
   const screenPadding = useScreenPadding();
   const { width: windowWidth } = useWindowDimensions();
   const isTablet = windowWidth >= 640;
@@ -152,41 +146,23 @@ export default function DashboardScreen() {
     dbReadingFresh,
   } = useMonitoringContext();
 
+  const isOnline =
+    Boolean(deviceOnline) && !stale && dbReadingFresh;
+
   const [
     dashboardElectronics,
     setDashboardElectronics,
   ] = useState<ResolvedElectronics[]>([]);
 
-  const [
-    forcedElectronicsModalVisible,
-    setForcedElectronicsModalVisible,
-  ] = useState(false);
-
-  const [unpluggedModalVisible, setUnpluggedModalVisible] = useState(false);
-  const [unpluggedElectronics, setUnpluggedElectronics] = useState("");
-
-  useEffect(() => {
-    if (!forcedElectronicsModalVisible) {
-      return;
-    }
-
-    const removeBeforeRemove = navigation.addListener(
-      "beforeRemove",
-      (event) => {
-        event.preventDefault();
-      },
-    );
-    const backSubscription =
-      BackHandler.addEventListener(
-        "hardwareBackPress",
-        () => true,
-      );
-
-    return () => {
-      removeBeforeRemove();
-      backSubscription.remove();
-    };
-  }, [forcedElectronicsModalVisible, navigation]);
+  const { detected: unlistedLoadDetected } =
+    useLoadDetection({
+      loadW: monitoring?.current_load ?? null,
+      lastSeenAt: monitoring?.last_seen ?? null,
+      enabled:
+        Boolean(deviceOnline) &&
+        !stale,
+      solarW: monitoring?.solar_input ?? 0,
+    });
 
   const reloadDashboardElectronics =
     useCallback(async () => {
@@ -198,6 +174,16 @@ export default function DashboardScreen() {
         setDashboardElectronics([]);
       }
     }, []);
+
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(
+      ELECTRONICS_REGISTRATION_COMPLETED_EVENT,
+      () => {
+        void reloadDashboardElectronics();
+      },
+    );
+    return () => subscription.remove();
+  }, [reloadDashboardElectronics]);
 
   useEffect(() => {
     let cancelled = false;
@@ -217,34 +203,6 @@ export default function DashboardScreen() {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const handleLoadConfirmed = useCallback(() => {
-    setForcedElectronicsModalVisible(true);
-  }, []);
-
-  const { detected: unlistedLoadDetected } =
-    useLoadDetection({
-      loadW: monitoring?.current_load ?? null,
-      lastSeenAt: monitoring?.last_seen ?? null,
-      enabled:
-        Boolean(deviceOnline) &&
-        !stale &&
-        !forcedElectronicsModalVisible,
-      onConfirmed: handleLoadConfirmed,
-    });
-
-  const handleForcedElectronicsDone = useCallback(() => {
-    void reloadDashboardElectronics();
-  }, [reloadDashboardElectronics]);
-
-  const handleForcedCustomChange = useCallback(() => {
-    void reloadDashboardElectronics();
-  }, [reloadDashboardElectronics]);
-
-  const handleUnplugged = useCallback((name: string) => {
-    setUnpluggedElectronics(name);
-    setUnpluggedModalVisible(true);
   }, []);
 
   const recommendationBattery =
@@ -334,17 +292,15 @@ export default function DashboardScreen() {
         solarW: monitoring?.solar_input,
         usableWh: batteryEnergy.usableWh,
         energyStatus: batteryEnergy.status,
-        online:
-          Boolean(deviceOnline) && !stale,
+        online: isOnline,
       }),
     [
       batteryEnergy.status,
       batteryEnergy.usableWh,
-      deviceOnline,
+      isOnline,
       monitoring?.battery_level,
       monitoring?.current_load,
       monitoring?.solar_input,
-      stale,
     ],
   );
 
@@ -483,10 +439,12 @@ export default function DashboardScreen() {
   // ==========================================================
 
   const [weather, setWeather] =
-    useState<WeatherData | null>(null);
+    useState<WeatherData | null>(
+      () => persistedWeather,
+    );
 
   const [weatherLoading, setWeatherLoading] =
-    useState(true);
+    useState(persistedWeather == null);
 
   const [weatherError, setWeatherError] = useState<{
     code: string;
@@ -504,17 +462,27 @@ export default function DashboardScreen() {
     useRef<number | null>(null);
 
   const [forecast, setForecast] =
-    useState<ForecastResult | null>(null);
+    useState<ForecastResult | null>(
+      () => persistedForecast,
+    );
 
   const [forecastLoading, setForecastLoading] =
-    useState(true);
+    useState(persistedForecast == null);
 
   const [forecastError, setForecastError] =
     useState("");
 
-  const hasLoadedForecast = useRef(false);
+  const hasLoadedForecast = useRef(
+    persistedForecast != null,
+  );
 
-  const hasLoadedWeather = useRef(false);
+  const forecastRequestIdRef = useRef(0);
+
+  const hasLoadedWeather = useRef(
+    persistedWeather != null,
+  );
+
+  const weatherRequestIdRef = useRef(0);
 
   const screenMounted = useRef(true);
 
@@ -523,27 +491,46 @@ export default function DashboardScreen() {
       fresh?: boolean;
       coordinates?: Coordinates;
     }) => {
+      const requestId = ++weatherRequestIdRef.current;
+      let loadingTimer: ReturnType<typeof setTimeout> | null = null;
+
       try {
         if (
           screenMounted.current &&
           !hasLoadedWeather.current
         ) {
           setWeatherLoading(true);
+          loadingTimer = setTimeout(() => {
+            if (
+              screenMounted.current &&
+              requestId === weatherRequestIdRef.current
+            ) {
+              setWeatherLoading(false);
+            }
+          }, TWO_SECONDS_MS);
         }
 
         const current = await getWeather(options);
+
+        if (requestId !== weatherRequestIdRef.current) {
+          return;
+        }
+
+        persistedWeather = current;
+        hasLoadedWeather.current = true;
+        lastAttemptFailedRef.current = false;
 
         if (!screenMounted.current) {
           return;
         }
 
-        hasLoadedWeather.current = true;
-
-        lastAttemptFailedRef.current = false;
-
         setWeather(current);
         setWeatherError(null);
       } catch (error) {
+        if (requestId !== weatherRequestIdRef.current) {
+          return;
+        }
+
         console.warn(
           "Weather refresh failed:",
           error instanceof Error
@@ -551,11 +538,11 @@ export default function DashboardScreen() {
             : error,
         );
 
+        lastAttemptFailedRef.current = true;
+
         if (!screenMounted.current) {
           return;
         }
-
-        lastAttemptFailedRef.current = true;
 
         setWeatherError(
           error instanceof WeatherError
@@ -576,9 +563,13 @@ export default function DashboardScreen() {
           setWeather(null);
         }
       } finally {
+        if (loadingTimer) clearTimeout(loadingTimer);
         lastFetchRef.current = Date.now();
 
-        if (screenMounted.current) {
+        if (
+          requestId === weatherRequestIdRef.current &&
+          screenMounted.current
+        ) {
           setWeatherLoading(false);
         }
       }
@@ -588,12 +579,23 @@ export default function DashboardScreen() {
 
   const loadForecast = useCallback(
     async (coordinates?: Coordinates) => {
+      const requestId = ++forecastRequestIdRef.current;
+      let loadingTimer: ReturnType<typeof setTimeout> | null = null;
+
       try {
         if (
           screenMounted.current &&
           !hasLoadedForecast.current
         ) {
           setForecastLoading(true);
+          loadingTimer = setTimeout(() => {
+            if (
+              screenMounted.current &&
+              requestId === forecastRequestIdRef.current
+            ) {
+              setForecastLoading(false);
+            }
+          }, TWO_SECONDS_MS);
         }
 
         const fix =
@@ -606,20 +608,28 @@ export default function DashboardScreen() {
           fix.lon
         );
 
-        if (!screenMounted.current) {
+        if (requestId !== forecastRequestIdRef.current) {
           return;
         }
 
+        persistedForecast = result;
         hasLoadedForecast.current = true;
-
-        setForecast(result);
 
         void maybeScheduleLowSunAdvisory(
           result,
         ).catch(() => {});
 
+        if (!screenMounted.current) {
+          return;
+        }
+
+        setForecast(result);
         setForecastError("");
       } catch (error) {
+        if (requestId !== forecastRequestIdRef.current) {
+          return;
+        }
+
         console.warn(
           "Forecast refresh failed:",
           error instanceof Error
@@ -639,7 +649,12 @@ export default function DashboardScreen() {
           );
         }
       } finally {
-        if (screenMounted.current) {
+        if (loadingTimer) clearTimeout(loadingTimer);
+
+        if (
+          requestId === forecastRequestIdRef.current &&
+          screenMounted.current
+        ) {
           setForecastLoading(false);
         }
       }
@@ -661,11 +676,125 @@ export default function DashboardScreen() {
       }
 
       if (fix) {
-        await Promise.all([
-          loadWeather({ coordinates: fix }),
-          loadForecast(fix),
-        ]);
+        const coordinates = fix;
+        const weatherRequestId = ++weatherRequestIdRef.current;
+        const forecastRequestId = ++forecastRequestIdRef.current;
 
+        if (screenMounted.current) {
+          if (!hasLoadedWeather.current) setWeatherLoading(true);
+          if (!hasLoadedForecast.current) setForecastLoading(true);
+        }
+
+        await runAtomicRefresh<{
+          weather: WeatherData;
+          forecast: ForecastResult;
+        }>(
+          {
+            weather: async () => {
+              try {
+                return await getWeather({
+                  coordinates,
+                });
+              } catch (error) {
+                console.warn(
+                  "Weather refresh failed:",
+                  error instanceof Error
+                    ? error.message
+                    : error,
+                );
+                throw error;
+              }
+            },
+            forecast: async () => {
+              try {
+                return await getForecast(
+                  coordinates.lat,
+                  coordinates.lon,
+                );
+              } catch (error) {
+                console.warn(
+                  "Forecast refresh failed:",
+                  error instanceof Error
+                    ? error.message
+                    : error,
+                );
+                throw error;
+              }
+            },
+          },
+          (patch) => {
+            const weatherSucceeded =
+              patch.weather != null;
+            const forecastSucceeded =
+              patch.forecast != null;
+
+            if (
+              patch.weather &&
+              weatherRequestId === weatherRequestIdRef.current
+            ) {
+              persistedWeather = patch.weather;
+              hasLoadedWeather.current = true;
+              lastAttemptFailedRef.current = false;
+
+              if (screenMounted.current) {
+                setWeather(patch.weather);
+                setWeatherError(null);
+              }
+            } else if (
+              !weatherSucceeded &&
+              weatherRequestId === weatherRequestIdRef.current &&
+              !hasLoadedWeather.current &&
+              screenMounted.current
+            ) {
+              lastAttemptFailedRef.current = true;
+              setWeatherError({
+                code: "unknown",
+                message: "Weather unavailable.",
+              });
+            }
+
+            if (
+              patch.forecast &&
+              forecastRequestId === forecastRequestIdRef.current
+            ) {
+              persistedForecast = patch.forecast;
+              hasLoadedForecast.current = true;
+
+              void maybeScheduleLowSunAdvisory(
+                patch.forecast,
+              ).catch(() => {});
+
+              if (screenMounted.current) {
+                setForecast(patch.forecast);
+                setForecastError("");
+              }
+            } else if (
+              !forecastSucceeded &&
+              forecastRequestId === forecastRequestIdRef.current &&
+              !hasLoadedForecast.current &&
+              screenMounted.current
+            ) {
+              setForecastError(
+                t("dashboard.home.forecastFailed"),
+              );
+            }
+
+            if (screenMounted.current) {
+              if (
+                weatherRequestId === weatherRequestIdRef.current
+              ) {
+                setWeatherLoading(false);
+              }
+              if (
+                forecastRequestId === forecastRequestIdRef.current
+              ) {
+                setForecastLoading(false);
+              }
+            }
+          },
+        );
+
+        lastFetchRef.current = Date.now();
         return;
       }
 
@@ -687,10 +816,18 @@ export default function DashboardScreen() {
     todayInflightRef.current = true;
 
     setTodayRefreshing(true);
+    let loadingTimer: ReturnType<typeof setTimeout> | null =
+      setTimeout(() => {
+        if (screenMounted.current) {
+          setTodayRefreshing(false);
+        }
+      }, TWO_SECONDS_MS);
 
     try {
       await fetchFreshWeatherSession();
     } finally {
+      if (loadingTimer) clearTimeout(loadingTimer);
+      loadingTimer = null;
       todayInflightRef.current = false;
 
       if (screenMounted.current) {
@@ -700,7 +837,7 @@ export default function DashboardScreen() {
   }, [fetchFreshWeatherSession]);
 
   const loadSession = useCallback(async () => {
-    await Promise.all([
+    await Promise.allSettled([
       refreshMonitoring(),
       fetchFreshWeatherSession(),
     ]);
@@ -770,10 +907,20 @@ export default function DashboardScreen() {
   // DERIVED VALUES FOR PROTOTYPE UI
   // ==========================================================
 
-  const isOnline = Boolean(deviceOnline) && !stale;
-  const batteryPct = monitoring?.battery_level ?? 0;
-  const isCutoff = batteryPct <= 20;
-  const isEarlyWarning = batteryPct > 20 && batteryPct <= 40;
+  const batteryPct =
+    typeof monitoring?.battery_level === "number" &&
+    Number.isFinite(monitoring.battery_level)
+      ? monitoring.battery_level
+      : null;
+  const isCutoff =
+    isOnline &&
+    batteryPct !== null &&
+    batteryPct <= 20;
+  const isEarlyWarning =
+    isOnline &&
+    batteryPct !== null &&
+    batteryPct > 20 &&
+    batteryPct <= 40;
 
   const solarWatts = monitoring?.solar_input ?? 0;
   const loadWatts = monitoring?.current_load ?? 0;
@@ -811,16 +958,6 @@ export default function DashboardScreen() {
         <ScreenHeaderCard
           title={t("dashboard.home.title")}
           subtitle={t("dashboard.home.subtitle")}
-        />
-
-        {/* TEMPORARY DEMO (test only; no ESP32). One panel at a time. */}
-        <TemporaryDemoCard
-          loadW={monitoring?.current_load ?? 0}
-          soc={monitoring?.battery_level ?? null}
-          usableWh={batteryEnergy.usableWh}
-          voltage={monitoring?.voltage ?? null}
-          safeMaxW={systemFlow.safeMaxW}
-          cutoff={systemFlow.cutoff}
         />
 
         {/* BATTERY CUTOFF WARNING (pulsing, red) */}
@@ -936,6 +1073,15 @@ export default function DashboardScreen() {
 
         {/* WEATHER */}
         <View style={styles.section}>
+          <AppText
+            variant="body"
+            style={styles.sectionTitle}
+          >
+            {t("dashboard.home.weatherMonitoring", {
+              defaultValue: "Weather Monitoring",
+            })}
+          </AppText>
+
           <WeatherCard
             weather={weather}
             weatherError={weatherError}
@@ -956,30 +1102,6 @@ export default function DashboardScreen() {
         {/* COPYRIGHT */}
         <Copyright />
       </PullRefreshScroll>
-
-      {/* MODALS */}
-      <PlugInLoadModal
-        visible={forcedElectronicsModalVisible}
-        onClose={() => {
-          setForcedElectronicsModalVisible(false);
-        }}
-        onSubmit={(payload) => {
-          setForcedElectronicsModalVisible(false);
-          void reloadDashboardElectronics();
-        }}
-      />
-
-      <UnpluggedPopupModal
-        visible={unpluggedModalVisible}
-        electronicsName={unpluggedElectronics}
-        onClose={() => {
-          setUnpluggedModalVisible(false);
-        }}
-        onConfirm={() => {
-          setUnpluggedModalVisible(false);
-          void reloadDashboardElectronics();
-        }}
-      />
 
       </ScreenContainer2>
     );

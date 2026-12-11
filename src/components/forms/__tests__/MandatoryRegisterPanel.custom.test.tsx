@@ -1,0 +1,191 @@
+import React from "react";
+import renderer, { act } from "react-test-renderer";
+
+import MandatoryRegisterPanel, {
+  type AdviceLevel,
+  type MandatoryRegisterPayload,
+  type PlugInDetection,
+} from "@/components/forms/MandatoryRegisterPanel";
+
+jest.mock("@expo/vector-icons", () => ({ Ionicons: "Ionicons" }));
+jest.mock("expo-image-picker", () => ({
+  requestMediaLibraryPermissionsAsync: jest.fn(),
+  launchImageLibraryAsync: jest.fn(),
+  requestCameraPermissionsAsync: jest.fn(),
+  launchCameraAsync: jest.fn(),
+}));
+jest.mock("@/components/forms/recentImageSource", () => ({ recentImageSourceFor: () => 1 }));
+jest.mock("@/services/electronicsPhotoService", () => ({ prefetchElectronicsPhotos: jest.fn() }));
+jest.mock("@/services/recentElectronics", () => ({ getRecentElectronics: jest.fn().mockResolvedValue([]) }));
+jest.mock("@/components/ui/DropdownModal", () => ({
+  DropdownModal: () => null,
+  RadioOptionRow: () => null,
+}));
+jest.mock("@/components/ui/AppText", () => {
+  const ReactModule = jest.requireActual<typeof import("react")>("react");
+  const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    __esModule: true,
+    default: ({ children, ...rest }: { children?: React.ReactNode }) =>
+      ReactModule.createElement(Text, rest, children),
+  };
+});
+jest.mock("@/hooks/useAppColors", () => ({
+  useAppColors: () => ({
+    overlay: "rgba(0,0,0,0.4)",
+    surface: "#FFFFFF",
+    primary: "#0B7A4B",
+    secondary: "#EEEEEE",
+    text: "#111111",
+    textSecondary: "#444444",
+    headerBackground: "#FFFFFF",
+    headerContent: "#111111",
+    error: "#DC2626",
+    onPrimary: "#FFFFFF",
+    dashboard: { gridBorder: "#E5E7EB" },
+  }),
+}));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const detection: PlugInDetection = {
+  id: "detection1",
+  deltaWatts: 20,
+  prevTotal: 6,
+  newTotal: 26,
+  suggestedName: "",
+  currentLoadW: 26,
+};
+
+const safeAdvice = (): AdviceLevel => ({
+  label: "Safe",
+  bg: "#DCFCE7",
+  text: "#166534",
+});
+
+function findInput(tree: renderer.ReactTestRenderer, label: string) {
+  const input = tree.root
+    .findAll((node) => node.props.accessibilityLabel === label)
+    .find((node) => typeof node.props.onChangeText === "function");
+  expect(input).toBeDefined();
+  return input!;
+}
+
+function findSave(tree: renderer.ReactTestRenderer) {
+  const save = tree.root
+    .findAll(
+      (node) =>
+        node.props.accessibilityLabel === "Save and Track Electronics" &&
+        typeof node.props.onPress === "function",
+    )[0];
+  expect(save).toBeDefined();
+  return save!;
+}
+
+describe("MandatoryRegisterPanel custom electronics", () => {
+  test("mandatory custom form submits required name + exact watts + area + source=detected; optional image; no fabricated app_id/type=custom payload conflict", async () => {
+    const onSubmit: jest.MockedFunction<
+      (payload: MandatoryRegisterPayload) => Promise<void>
+    > = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        React.createElement(MandatoryRegisterPanel, {
+          visible: true,
+          detection,
+          queueCount: 1,
+          capacityViolationFor: () => null,
+          adviceFor: safeAdvice,
+          currentLoadW: 26,
+          onSubmit,
+          onMinimize: jest.fn(),
+        }),
+      );
+      await Promise.resolve();
+    });
+
+    expect(findSave(tree).props.disabled).toBe(true);
+
+    await act(async () => {
+      findInput(tree, "Electronics Name").props.onChangeText("Kitchen Light");
+      findInput(tree, "Exact Watts").props.onChangeText("20");
+      findInput(tree, "Area").props.onChangeText("Kitchen");
+      await Promise.resolve();
+    });
+
+    expect(findSave(tree).props.disabled).toBe(false);
+
+    await act(async () => {
+      await findSave(tree).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      name: "Kitchen Light",
+      watts: 20,
+      area: "Kitchen",
+      source: "detected", // `registerElectronics` maps this to `electronics.type='custom'`
+      catalogKey: null,
+      appId: null,
+      imageUri: null,
+      imageMimeType: null,
+      useDefaultImage: true,
+      detection,
+    }));
+
+    const payload = onSubmit.mock.calls[0][0];
+    expect(payload.name.trim()).toBe("Kitchen Light");
+    expect(payload.watts).toBeGreaterThan(0);
+    expect(payload.area.trim()).toBe("Kitchen");
+    expect(payload.source).not.toBe("recent");
+    expect(payload.source).not.toBe("catalog");
+    expect(payload.source).not.toBe("custom"); // `source=custom` is rendered output, not panel source
+
+    await act(async () => { tree.unmount(); });
+  });
+
+  test("mandatory registration failure shows submitError + no successful rendered claim; pending not forcibly skipped", async () => {
+    const onSubmit: jest.MockedFunction<
+      (payload: MandatoryRegisterPayload) => Promise<void>
+    > = jest.fn();
+    onSubmit.mockRejectedValueOnce(new Error("electronics insert denied"));
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        React.createElement(MandatoryRegisterPanel, {
+          visible: true,
+          detection,
+          queueCount: 1,
+          capacityViolationFor: () => null,
+          adviceFor: safeAdvice,
+          onSubmit,
+          onMinimize: jest.fn(),
+        }),
+      );
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      findInput(tree, "Electronics Name").props.onChangeText("Desk Lamp");
+      findInput(tree, "Exact Watts").props.onChangeText("20");
+      findInput(tree, "Area").props.onChangeText("Office");
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await findSave(tree).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(tree.toJSON())).toContain("electronics insert denied");
+    expect(JSON.stringify(tree.toJSON())).not.toContain("rendered-only");
+    expect(findSave(tree).props.disabled).toBe(false);
+
+    await act(async () => { tree.unmount(); });
+  });
+});

@@ -517,7 +517,7 @@ export default function AnalyticsScreen() {
     return {
       charging: pct("charging"),
       discharging: pct("discharging"),
-      cycle: pct("cycle"),
+      passThrough: pct("pass-through"),
       idle: pct("idle"),
     };
   }, [activityData.activity]);
@@ -609,7 +609,7 @@ export default function AnalyticsScreen() {
             <View style={styles.metricGrid4}>
               <MetricTile label="Charging" value={activityMetrics.charging} />
               <MetricTile label="Discharging" value={activityMetrics.discharging} />
-              <MetricTile label="Cycle" value={activityMetrics.cycle} />
+              <MetricTile label="Pass-Through" value={activityMetrics.passThrough} />
               <MetricTile label="Idle" value={activityMetrics.idle} />
             </View>
             <BatteryActivityDonut slices={activityData.activity} />

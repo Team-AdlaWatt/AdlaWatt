@@ -54,12 +54,13 @@ export default function UnpluggedPopupModal({
           </View>
           <AppText style={styles.title}>
             {t("dashboard.unpluggedModal.title", {
-              defaultValue: "Electronics Unplugged",
+              defaultValue: "Electronics Removed",
             })}
           </AppText>
           <AppText style={styles.message}>
             {t("dashboard.unpluggedModal.message", {
-              defaultValue: "{{name}} has been unplugged.",
+              defaultValue:
+                "{{name}} was removed from Currently Plugged In and can be re-added from Recent. Nothing was permanently deleted or physically disconnected.",
               name: electronicsName,
             })}
           </AppText>

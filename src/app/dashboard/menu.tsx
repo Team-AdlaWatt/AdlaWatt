@@ -31,7 +31,12 @@ import {
   type AppColors,
 } from "@/hooks/useAppColors";
 import { Radius } from "@/constants/theme";
-import { Control, useScreenPadding } from "@/constants/sizing";
+import {
+  Control,
+  Type,
+  useScreenPadding,
+} from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import { Routes } from "@/constants/routes";
 
 import {
@@ -47,6 +52,9 @@ import { useTranslation } from "react-i18next";
 import { performSignOut } from "@/services/signOut";
 
 import { Ionicons } from "@expo/vector-icons";
+
+const dashboardDimensions =
+  DashboardMedium.dashboard;
 
 export default function SettingsScreen() {
   // ============================================
@@ -604,7 +612,7 @@ export default function SettingsScreen() {
           >
             <Ionicons
               name="person"
-              size={60}
+              size={dashboardDimensions.iconSize}
               color={colors.accentContent}
             />
 
@@ -629,7 +637,7 @@ export default function SettingsScreen() {
           >
             <Ionicons
               name="bluetooth"
-              size={60}
+              size={dashboardDimensions.iconSize}
               color={colors.accentContent}
             />
 
@@ -654,7 +662,7 @@ export default function SettingsScreen() {
           >
             <Ionicons
               name="settings"
-              size={60}
+              size={dashboardDimensions.iconSize}
               color={colors.accentContent}
             />
 
@@ -681,7 +689,7 @@ export default function SettingsScreen() {
           >
             <Ionicons
               name="book-outline"
-              size={60}
+              size={dashboardDimensions.iconSize}
               color={colors.accentContent}
             />
 
@@ -708,7 +716,7 @@ export default function SettingsScreen() {
           >
             <Ionicons
               name="hardware-chip"
-              size={60}
+              size={dashboardDimensions.iconSize}
               color={colors.accentContent}
             />
 
@@ -735,7 +743,7 @@ export default function SettingsScreen() {
           >
             <Ionicons
               name="list"
-              size={60}
+              size={dashboardDimensions.iconSize}
               color={colors.accentContent}
             />
 
@@ -762,7 +770,7 @@ export default function SettingsScreen() {
           >
             <Ionicons
               name="information-circle"
-              size={60}
+              size={dashboardDimensions.iconSize}
               color={colors.accentContent}
             />
 
@@ -1211,11 +1219,10 @@ export default function SettingsScreen() {
 }
 
 const settingsDimensions = {
-  horizontalPadding: 16,
-  sectionSpacing: 16,
-  borderWidth: 3,
-  borderRadius: 16,
-  innerRadius: 12,
+  sectionSpacing:
+    dashboardDimensions.sectionSpacing,
+  borderWidth: dashboardDimensions.borderWidth,
+  borderRadius: dashboardDimensions.cardRadius,
 };
 
 const getStyles = (colors: AppColors) =>
@@ -1226,21 +1233,8 @@ const getStyles = (colors: AppColors) =>
     },
 
   content: {
-    paddingHorizontal:
-      settingsDimensions.horizontalPadding,
-    paddingTop: settingsDimensions.sectionSpacing,
-    paddingBottom: 30,
-  },
-
-  /* ================= HEADER ================= */
-
-  headerCard: {
-    backgroundColor: colors.glass.white,
-    borderWidth: settingsDimensions.borderWidth,
-    borderColor: colors.cardBorder,
-    borderRadius: settingsDimensions.borderRadius,
-    padding: 18,
-    marginBottom: settingsDimensions.sectionSpacing,
+    paddingTop: 20,
+    paddingBottom: 24,
   },
 
   /* ================= MENU BOXES ================= */
@@ -1250,23 +1244,21 @@ const getStyles = (colors: AppColors) =>
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "center",
-    gap: 12,
-    marginBottom:
-      settingsDimensions.sectionSpacing,
+    gap: dashboardDimensions.monitorGap,
+    marginBottom: settingsDimensions.sectionSpacing,
   },
 
   menuBox: {
-    width: "46%",
-    maxWidth: 150,
-    minHeight: 150,
+    flexBasis: "48%",
+    minHeight: DashboardMedium.touch.target,
     backgroundColor: colors.surface,
-    borderWidth: 2,
+    borderWidth: settingsDimensions.borderWidth,
     borderColor: colors.cardBorder,
-    borderRadius: Radius.md,
-    padding: 12,
+    borderRadius: dashboardDimensions.cardRadius,
+    padding: dashboardDimensions.cardPadding,
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: dashboardDimensions.gap,
   },
 
   menuBoxActive: {
@@ -1277,7 +1269,7 @@ const getStyles = (colors: AppColors) =>
   menuBoxText: {
     color: colors.text,
     fontWeight: "600",
-    fontSize: 16,
+    fontSize: Type.body,
     textAlign: "center",
   },
 
@@ -1429,7 +1421,7 @@ const getStyles = (colors: AppColors) =>
   /* ================= VERSION ================= */
 
   versionSection: {
-    marginBottom: 18,
+    marginBottom: settingsDimensions.sectionSpacing,
   },
 
   versionCard: {
@@ -1437,7 +1429,7 @@ const getStyles = (colors: AppColors) =>
     borderWidth: settingsDimensions.borderWidth,
     borderColor: colors.cardBorder,
     borderRadius: settingsDimensions.borderRadius,
-    padding: 18,
+    padding: dashboardDimensions.cardPadding,
   },
 
   versionTitle: {
@@ -1454,19 +1446,19 @@ const getStyles = (colors: AppColors) =>
 
   authActionRow: {
     flexDirection: "row",
-    gap: 10,
-    marginBottom: 18,
+    gap: dashboardDimensions.gap,
+    marginBottom: settingsDimensions.sectionSpacing,
   },
 
   authActionButton: {
     flex: 1,
-    minHeight: 48,
+    minHeight: DashboardMedium.touch.target,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    borderWidth: 2,
-    borderRadius: Radius.md,
+    gap: dashboardDimensions.gap,
+    borderWidth: settingsDimensions.borderWidth,
+    borderRadius: settingsDimensions.borderRadius,
     backgroundColor: colors.surface,
   },
 

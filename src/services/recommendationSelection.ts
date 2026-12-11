@@ -29,6 +29,7 @@ import {
   MISSING_ETR,
   formatDuration,
 } from "@/utils/estimatedTimeRemaining";
+import { applySocTableToBatteryState } from "@/services/socTable";
 
 export type SelectionStatus =
   | "waiting"
@@ -198,7 +199,7 @@ export const normalizeBatteryForSelection = (
   return {
     status: "ready",
     reasonKey: "recommended",
-    battery,
+    battery: applySocTableToBatteryState(battery),
   };
 };
 

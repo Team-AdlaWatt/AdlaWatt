@@ -58,7 +58,7 @@ function Stat({
 
 /* ============================================================
    BATTERY ACTIVITY DONUT
-   Charging = green, Discharging = yellow, Cycle = orange,
+   Charging = green, Discharging = yellow, Pass-Through = orange,
    Idle = red (error). No blue anywhere: every slice sets an
    explicit color. Stats carry labels and %, no center
    samples/count; color is never the only indicator.
@@ -69,7 +69,7 @@ const SLICE_ORDER: BatteryActivityKey[] =
   [
     "charging",
     "discharging",
-    "cycle",
+    "pass-through",
     "idle",
   ];
 
@@ -106,8 +106,8 @@ export default function BatteryActivityChart({
                 ? "Charging"
                 : key === "discharging"
                   ? "Discharging"
-                  : key === "cycle"
-                    ? "Cycle"
+                  : key === "pass-through"
+                    ? "Pass-Through"
                     : "Idle",
             value: 0,
             percent: 0,
@@ -137,7 +137,7 @@ export default function BatteryActivityChart({
     () => ({
       charging: chartColors.green,
       discharging: chartColors.yellow,
-      cycle: chartColors.orange,
+      "pass-through": chartColors.orange,
       idle: chartColors.red,
     }),
     [chartColors],
@@ -170,7 +170,7 @@ export default function BatteryActivityChart({
 
   const charging = ordered[0];
   const discharging = ordered[1];
-  const cycle = ordered[2];
+  const passThrough = ordered[2];
   const idle = ordered[3];
 
   return (
@@ -198,11 +198,11 @@ export default function BatteryActivityChart({
         />
 
         <Stat
-          label="Cycle"
+          label="Pass-Through"
           value={
             isEmpty
               ? "-"
-              : `${cycle.percent}%`
+              : `${passThrough.percent}%`
           }
           color={colors.text}
         />

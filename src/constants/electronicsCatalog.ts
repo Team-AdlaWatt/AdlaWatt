@@ -164,7 +164,7 @@ export function resolveRow(
     source: "custom",
     watts,
     display: catalogDisplay(watts),
-    area: CUSTOM_AREA,
+    area: row.area?.trim() || CUSTOM_AREA,
     level: levelFromWatts(watts),
     selected: row.selection ?? false,
     appId: row.app_id ?? null,

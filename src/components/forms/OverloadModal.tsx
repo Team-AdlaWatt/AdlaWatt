@@ -23,15 +23,15 @@ import AppText from "@/components/ui/AppText";
 // panel (#overloadModal in adlawatt_prototype.html):
 //   Physical Outlet Overload Detected + "Please Unplug Immediately!",
 //   +N W badge, reason, "What happens if left plugged in" consequences,
-//   "I Unplugged It (Verify Load Dropped)" + "Trigger Smart Relay
-//   Auto-Cutoff" actions. Styling/sizing matches the dashboard.
+//   "I Unplugged It (Verify Load Dropped)" + "Verify Cutoff"
+//   actions. Physical AC cutoff is hardware responsibility.
 // ============================================================
 
 type OverloadModalProps = {
   visible: boolean;
   onClose: () => void;
-  onUnplug: () => void;
-  onCutoff: () => void;
+  onUnplug: () => void | Promise<void>;
+  onCutoff: () => void | Promise<void>;
   /** Offending electronics name. */
   electronicsName?: string;
   /** Watts contributed by the offending load (shown as +N W). */
@@ -44,6 +44,8 @@ type OverloadModalProps = {
   consequence1?: string;
   /** Consequence line 2 (current draw / heat). */
   consequence2?: string;
+  /** Cutoff / recovery verification error. */
+  errorMessage?: string | null;
 };
 
 
@@ -58,17 +60,18 @@ export default function OverloadModal({
   reason,
   consequence1,
   consequence2,
+  errorMessage,
 }: OverloadModalProps) {
   const { t } = useTranslation();
   const colors = useAppColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const handleUnplug = useCallback(() => {
-    onUnplug();
+  const handleUnplug = useCallback(async () => {
+    await onUnplug();
   }, [onUnplug]);
 
-  const handleCutoff = useCallback(() => {
-    onCutoff();
+  const handleCutoff = useCallback(async () => {
+    await onCutoff();
   }, [onCutoff]);
 
   const wattsLabel = typeof watts === "number" ? `+${Math.round(watts)} W` : "+W";
@@ -136,10 +139,16 @@ export default function OverloadModal({
               </AppText>
             </View>
 
+            {errorMessage ? (
+              <AppText style={styles.errorMessage} accessibilityRole="alert">
+                {errorMessage}
+              </AppText>
+            ) : null}
+
             {/* ACTIONS */}
             <View style={styles.actions}>
               <Pressable
-                onPress={handleUnplug}
+                onPress={() => void handleUnplug()}
                 style={styles.unplugButton}
                 accessibilityRole="button"
                 accessibilityLabel={t("dashboard.overloadModal.unplug", {
@@ -151,15 +160,15 @@ export default function OverloadModal({
                 </AppText>
               </Pressable>
               <Pressable
-                onPress={handleCutoff}
+                onPress={() => void handleCutoff()}
                 style={styles.cutoffButton}
                 accessibilityRole="button"
                 accessibilityLabel={t("dashboard.overloadModal.cutoff", {
-                  defaultValue: "Trigger Smart Relay Auto-Cutoff",
+                  defaultValue: "Verify Cutoff",
                 })}
               >
                 <AppText style={styles.cutoffText}>
-                  <Ionicons name="flash-outline" size={14} color={colors.error} /> {t("dashboard.overloadModal.cutoff", { defaultValue: "Trigger Smart Relay Auto-Cutoff" })}
+                  <Ionicons name="flash-outline" size={14} color={colors.error} /> {t("dashboard.overloadModal.cutoff", { defaultValue: "Verify Cutoff" })}
                 </AppText>
               </Pressable>
             </View>
@@ -214,6 +223,7 @@ const createStyles = (colors: AppColors) =>
     body: { padding: 16, gap: 12 },
 
     reason: { color: colors.error, fontSize: 12, fontWeight: "800", lineHeight: 18 },
+    errorMessage: { color: colors.error, fontSize: 12, fontWeight: "800", lineHeight: 17 },
 
     consequences: {
       backgroundColor: colors.error + '22',

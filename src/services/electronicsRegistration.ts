@@ -34,42 +34,15 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
   // (CATALOG_IMAGES[catalog_key]) on screen; never inject a
   // default `adlawatt-icon` into `image_url` (it would shadow
   // the catalog image). `image_url` = user-chosen photo ?? NULL.
-  let imageUrl: string | null = null;
-
-  if (payload.imageUri) {
-    const upload = await uploadElectronicsPhoto(
-      user.id,
-      payload.imageUri,
-      payload.imageMimeType ?? undefined,
-    );
-    if (upload.success && upload.url) imageUrl = upload.url;
-  }
-
   let error: { message: string } | null = null;
 
-  const isGivenSource =
-    payload.source === "catalog" ||
-    (payload.source === "recent" && payload.recentType === "given");
+  const isRecentSource =
+    payload.source === "recent" && !!payload.recentId;
+  const isGivenSource = payload.source === "catalog";
 
-  if (isGivenSource && payload.catalogKey) {
-    // `type='given'`, read-only catalog info -> `electronics`.
-    const result = await supabase.from("electronics").upsert(
-      {
-        user_id: user.id,
-        electronics_name: name,
-        type: "given",
-        catalog_key: payload.catalogKey,
-        watts,
-        area,
-        image_url: imageUrl,
-        selection: true,
-      },
-      { onConflict: "user_id,catalog_key" },
-    );
-    error = result.error;
-  } else if (payload.source === "recent" && payload.recentId) {
-    // RECENT custom: re-select existing row; do NOT duplicate.
-    const recentId = payload.recentId;
+  if (isRecentSource) {
+    // RECENT re-add (custom + catalog): re-select; never null `image_url`.
+    const recentId = payload.recentId!;
     const result = await supabase
       .from("electronics")
       .update({
@@ -79,17 +52,58 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
       .eq("user_id", user.id)
       .eq("app_id", recentId);
     error = result.error;
+  } else if (isGivenSource && payload.catalogKey) {
+    // `type='given'`, read-only catalog info -> `electronics`.
+    const result = await supabase.from("electronics").upsert(
+      {
+        user_id: user.id,
+        electronics_name: name,
+        type: "given",
+        catalog_key: payload.catalogKey,
+        watts,
+        area,
+        image_url: null,
+        selection: true,
+      },
+      { onConflict: "user_id,catalog_key" },
+    );
+    error = result.error;
   } else {
     // `type='custom'` detected / typed electronics.
-    const result = await supabase.from("electronics").insert({
-      user_id: user.id,
-      electronics_name: name,
-      type: "custom",
-      watts,
-      area,
-      image_url: imageUrl,
-      selection: true,
-    });
+    let imageUrl: string | null = null;
+
+    if (payload.imageUri) {
+      const upload = await uploadElectronicsPhoto(
+        user.id,
+        payload.imageUri,
+        payload.imageMimeType ?? undefined,
+      );
+
+      if (!upload.success || !upload.url) {
+        throw new Error(
+          upload.error ??
+            "Custom electronics image update failed",
+        );
+      }
+
+      imageUrl = upload.url;
+    }
+
+    const result = await supabase
+      .from("electronics")
+      .insert({
+        user_id: user.id,
+        electronics_name: name,
+        type: "custom",
+        watts,
+        area,
+        image_url: imageUrl,
+        selection: true,
+        archive: false,
+        catalog_key: null,
+      })
+      .select("app_id")
+      .single();
     error = result.error;
   }
 

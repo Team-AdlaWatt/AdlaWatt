@@ -147,7 +147,7 @@ export const RESERVE_WH = BATTERY_RESERVE_WH;
 
 export const CAUTION_SOC = 20;
 
-export const CAUTION_VOLTAGE = 10.65;
+export const CAUTION_VOLTAGE = 10.8;
 
 export const UNSAFE_VOLTAGE = 10.6;
 
@@ -182,7 +182,7 @@ export const RUNTIME_CARE_MIN_HOURS =
 // DEFAULT_RECOMMENDATION_CONFIG). Thresholds are NOT admin
 // published — this object is the single place to tune them.
 // Shared with the TFT firmware to avoid drift: unsafe
-// 10.6V, caution 10.75V, 151.2Wh reserve, 480W warn, 600W
+// 10.6V, caution 10.8V, 151.2Wh reserve, 480W warn, 600W
 // cap (see the firmware notes in zenova_battery.md).
 // ============================================================
 
@@ -193,8 +193,8 @@ export interface RecommendationConfig {
   // above the unsafe cutoff -> light loads only.
   cautionSocMin: number;
   cautionSocMax: number;
-  // Caution voltage boundary (widened from the old exact
-  // 10.65V sliver): at or below -> light loads only.
+  // Caution voltage boundary. At or below -> light loads only.
+  // Follows user-provided table: 10.80V / 20% SoC / 80% DoD.
   cautionVoltage: number;
   // Hard-cut voltage. Clears only above recoveryVoltage
   // (hysteresis: load sag must not flicker verdicts).
@@ -229,7 +229,7 @@ export const DEFAULT_RECOMMENDATION_CONFIG: RecommendationConfig =
     reserveWh: RESERVE_WH,
     cautionSocMin: CAUTION_SOC,
     cautionSocMax: 25,
-    cautionVoltage: 10.75,
+    cautionVoltage: CAUTION_VOLTAGE,
     unsafeVoltage: UNSAFE_VOLTAGE,
     recoveryVoltage: 10.85,
     warnLoadW: 480,

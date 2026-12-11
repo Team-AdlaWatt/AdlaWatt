@@ -3,6 +3,7 @@ import {
   BATTERY_RESERVE_WH,
   BATTERY_USABLE_WH,
 } from "@/constants/battery";
+import { remainingWhFromSoc } from "@/services/socTable";
 import {
   DEFAULT_RECOMMENDATION_CONFIG,
 } from "@/services/recommendation";
@@ -118,8 +119,8 @@ export const computeBatteryEnergy = (
 
   const totalWh = clamp(
     wattHours ??
-      (clamp(batteryLevel ?? 0, 0, 100) / 100) *
-        BATTERY_CAPACITY_WH,
+      remainingWhFromSoc(batteryLevel) ??
+      0,
     0,
     BATTERY_CAPACITY_WH,
   );

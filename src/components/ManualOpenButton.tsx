@@ -12,7 +12,8 @@ import { router, type Href } from "expo-router";
 
 import AppText from "@/components/ui/AppText";
 import { Colors } from "@/constants/colors";
-import { Touch } from "@/constants/sizing";
+import { Touch, Type } from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 
 // ============================================================
 // MANUAL OPEN BUTTON
@@ -62,7 +63,7 @@ export default function ManualOpenButton({
       <View style={styles.row}>
         <Ionicons
           name={icon}
-          size={22}
+          size={DashboardMedium.dashboard.iconSize}
           color={MANUAL_FIGURE_COLORS.onSurface}
         />
 
@@ -75,7 +76,7 @@ export default function ManualOpenButton({
 
         <Ionicons
           name="arrow-forward"
-          size={18}
+          size={DashboardMedium.dashboard.iconSize}
           color={MANUAL_FIGURE_COLORS.onSurfaceMuted}
         />
       </View>
@@ -89,9 +90,9 @@ const styles = StyleSheet.create({
   card: {
     width: "100%",
     minHeight: Touch.target,
-    borderWidth: 1,
+    borderWidth: DashboardMedium.dashboard.borderWidth,
     borderColor: MANUAL_FIGURE_COLORS.surface,
-    borderRadius: 12,
+    borderRadius: DashboardMedium.radius.md,
     marginTop: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -115,6 +116,6 @@ const styles = StyleSheet.create({
     flex: 1,
     color: MANUAL_FIGURE_COLORS.onSurface,
     fontWeight: "700",
-    fontSize: 15,
+    fontSize: Type.caption,
   },
 });

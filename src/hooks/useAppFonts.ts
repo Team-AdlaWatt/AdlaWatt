@@ -25,7 +25,7 @@ import {
 // fallback after a short grace period and report once.
 // ============================================================
 
-const FONT_FALLBACK_MS = 5000;
+const FONT_FALLBACK_MS = 2000;
 
 export function useAppFonts(): boolean {
   const [loaded, error] = useFonts({

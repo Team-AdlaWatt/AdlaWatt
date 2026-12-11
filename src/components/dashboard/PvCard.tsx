@@ -16,7 +16,10 @@ import {
   type AppColors,
 } from "@/hooks/useAppColors";
 import type { MonitoringData } from "@/services/monitoringSchema";
-import { formatMetric } from "@/utils/monitoringDisplay";
+import {
+  formatMetric,
+  formatTemperatureStatusLabel,
+} from "@/utils/monitoringDisplay";
 
 type PvCardProps = {
   monitoring: MonitoringData | null;
@@ -90,10 +93,19 @@ export default function PvCard({
   const pillBg = online ? d.pvPillBg : d.batPillBgOffline;
   const pillText = online ? d.pvPillText : d.batPillTextOffline;
   const panelTemp = monitoring?.solar_temperature;
-  const tempLabel =
+  const panelTempStatus =
+    monitoring?.solar_temperature_status;
+  const panelTempStatusLabel = panelTempStatus
+    ? formatTemperatureStatusLabel(panelTempStatus)
+    : "—";
+  const panelTempValue =
     panelTemp == null || !Number.isFinite(panelTemp)
       ? "—"
-      : `${panelTemp.toFixed(1)} °C ${panelTemp >= 50 ? "(Warm)" : "(Optimal)"}`;
+      : `${panelTemp.toFixed(1)} °C`;
+  const tempLabel =
+    panelTempValue === "—" && !panelTempStatus
+      ? "—"
+      : `${panelTempValue} • ${panelTempStatusLabel}`;
 
   const borderColor = highlighted ? d.cardBorderPv : d.cardBorder;
   const hlStyle = highlighted
@@ -116,7 +128,7 @@ export default function PvCard({
         hlStyle,
         style,
       ]}
-      accessibilityLabel={`PV Input. ${online ? m(monitoring?.solar_input, "", { decimals: 1 }) + " watts" : "Offline"}`}
+      accessibilityLabel={`PV Input. ${m(monitoring?.solar_input, "", { decimals: 1 })} watts${online ? "" : ". Last known; offline"}`}
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -140,7 +152,7 @@ export default function PvCard({
             </View>
             <View style={styles.valueRow}>
               <AppText style={styles.value}>
-                {online ? m(monitoring?.solar_input, "", { decimals: 1 }) : "—"}
+                {m(monitoring?.solar_input, "", { decimals: 1 })}
               </AppText>
               <AppText style={[styles.unit, { color: d.metricLabel }]}> W </AppText>
               <AppText style={[styles.rate, { color: d.metricLabel }]}>live rate</AppText>
@@ -156,20 +168,22 @@ export default function PvCard({
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>PV Voltage</AppText>
           <AppText style={styles.gridValue}>
-            {online ? m(monitoring?.solar_voltage, " V", { decimals: 1 }) : "—"}
+            {m(monitoring?.solar_voltage, " V", { decimals: 1 })}
           </AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>PV Current</AppText>
           <AppText style={styles.gridValue}>
-            {online ? m(monitoring?.solar_current, " A", { decimals: 2 }) : "—"}
+            {m(monitoring?.solar_current, " A", { decimals: 2 })}
           </AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>
-            {online ? "Solar Yield" : "Last Yield"}
+            Solar Timer
           </AppText>
-          <AppText style={[styles.gridValue, { color: d.cardBorder }]}>—</AppText>
+          <AppText style={[styles.gridValue, { color: d.cardBorder }]}>
+            {monitoring?.solar_timer ?? "—"}
+          </AppText>
         </View>
       </View>
 
@@ -180,10 +194,10 @@ export default function PvCard({
         ]}
       >
         <AppText style={[styles.tempLabel, { color: d.pvPillText }]}>
-          🌡️ Panel Temp (DS18B20)
+          🌡️ Panel Temp (DHT11)
         </AppText>
         <AppText style={[styles.tempValue, { color: d.pvTempText }]}>
-          {online ? tempLabel : "—"}
+          {tempLabel}
         </AppText>
       </View>
     </View>

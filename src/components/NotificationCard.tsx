@@ -30,10 +30,12 @@ export interface NotificationCardData {
 
 interface NotificationCardProps {
   notification?: NotificationCardData | null;
+  compact?: boolean;
 }
 
 export default function NotificationCard({
   notification,
+  compact = false,
 }: NotificationCardProps) {
   const { t } = useTranslation();
   const colors = useAppColors();
@@ -107,6 +109,7 @@ export default function NotificationCard({
       <View
         style={[
           styles.notificationCard,
+          compact && styles.notificationCardCompact,
           {
             borderColor: isAlert
               ? colors.error
@@ -135,7 +138,7 @@ export default function NotificationCard({
             now that the pill badge is gone. */}
         <Ionicons
           name={iconName}
-          size={24}
+          size={compact ? 22 : 24}
           color={iconColor}
           accessibilityRole="text"
           accessibilityLabel={
@@ -151,7 +154,10 @@ export default function NotificationCard({
         <View style={styles.notificationContent}>
           <AppText
             variant="body"
-            style={styles.notificationTitle}
+            style={[
+              styles.notificationTitle,
+              compact && styles.notificationTitleCompact,
+            ]}
             numberOfLines={2}
           >
             {safeNotification.title}
@@ -159,7 +165,10 @@ export default function NotificationCard({
 
           <AppText
             variant="caption"
-            style={styles.notificationMessage}
+            style={[
+              styles.notificationMessage,
+              compact && styles.notificationMessageCompact,
+            ]}
             numberOfLines={3}
           >
             {safeNotification.message}
@@ -170,6 +179,7 @@ export default function NotificationCard({
                 <View
                   style={[
                     styles.divider,
+                    compact && styles.notificationDividerCompact,
                     stampWidth
                       ? { width: stampWidth }
                       : null,
@@ -179,9 +189,10 @@ export default function NotificationCard({
 
                 <AppText
                   variant="caption"
-                  style={
-                    styles.notificationTimestamp
-                  }
+                  style={[
+                    styles.notificationTimestamp,
+                    compact && styles.notificationTimestampCompact,
+                  ]}
                   numberOfLines={1}
                   onLayout={(event) => {
                     const measured = Math.round(
@@ -239,6 +250,10 @@ const getStyles = (colors: AppColors) =>
     overflow: "hidden",
   },
 
+  notificationCardCompact: {
+    padding: 12,
+  },
+
   newDot: {
     width: 8,
     height: 8,
@@ -255,6 +270,7 @@ const getStyles = (colors: AppColors) =>
 
   notificationContent: {
     flex: 1,
+    minWidth: 0,
   },
 
   notificationTitle: {
@@ -262,10 +278,21 @@ const getStyles = (colors: AppColors) =>
     fontWeight: "700",
   },
 
+  notificationTitleCompact: {
+    fontSize: 13,
+    lineHeight: 17,
+  },
+
   notificationMessage: {
     color: colors.textSecondary,
     marginTop: 3,
     lineHeight: 18,
+  },
+
+  notificationMessageCompact: {
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 16,
   },
 
   divider: {
@@ -275,6 +302,10 @@ const getStyles = (colors: AppColors) =>
     marginVertical: 8,
   },
 
+  notificationDividerCompact: {
+    marginVertical: 6,
+  },
+
   footer: {
     alignItems: "flex-start",
   },
@@ -282,5 +313,9 @@ const getStyles = (colors: AppColors) =>
   notificationTimestamp: {
     color: colors.textSecondary,
     fontSize: 12,
+  },
+
+  notificationTimestampCompact: {
+    fontSize: 11,
   },
 });

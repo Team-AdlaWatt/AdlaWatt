@@ -1,4 +1,6 @@
+import React from "react";
 import {
+  ActivityIndicator,
   Image,
   StyleSheet,
   View,
@@ -13,6 +15,14 @@ export default function NeutralShell() {
         source={require("@/assets/images/adlawatt-logo.png")}
         style={styles.logo}
         resizeMode="contain"
+        accessibilityLabel="AdlaWatt"
+      />
+
+      <ActivityIndicator
+        size="large"
+        color={Colors.light.primary}
+        style={styles.loading}
+        accessibilityLabel="Loading"
       />
     </View>
   );
@@ -24,9 +34,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: Colors.light.background,
+    paddingHorizontal: 30,
   },
   logo: {
     width: 180,
     height: 72,
+  },
+  loading: {
+    marginTop: 20,
+    transform: [{ scale: 0.85 }],
   },
 });

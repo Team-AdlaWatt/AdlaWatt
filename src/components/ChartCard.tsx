@@ -43,7 +43,7 @@ import type {
   TemperatureStatus,
 } from "@/services/monitoringSchema";
 import {
-  BATTERY_STATUS_CYCLE,
+  BATTERY_STATUS_PASS_THROUGH,
   isBatteryReadingError,
 } from "@/services/monitoringSchema";
 import {
@@ -170,7 +170,7 @@ const WATT_HOURS_MAX = BATTERY_CAPACITY_WH;
 
 const LOW_WATT_HOURS_THRESHOLD = BATTERY_RESERVE_WH;
 
-const LOW_VOLTAGE_THRESHOLD = 10.65;
+const LOW_VOLTAGE_THRESHOLD = 10.8;
 
 const VOLTAGE_MIN = 9;
 
@@ -716,8 +716,8 @@ export default function ChartCard({
     const isIdle =
       batteryStatus === "Idle";
 
-    const isCycle =
-      batteryStatus === BATTERY_STATUS_CYCLE;
+    const isPassThrough =
+      batteryStatus === BATTERY_STATUS_PASS_THROUGH;
 
     const isBatteryError =
       isBatteryReadingError(batteryStatus);
@@ -982,15 +982,15 @@ export default function ChartCard({
 
               {/* Battery Status: icon + label so state never
                    relies on color alone (Idle/Reading Error
-                   vs Charging/Discharging/Cycle). */}
+                   vs Charging/Discharging/Pass-Through). */}
 
               <View
                 style={[
                    styles.batteryStatus,
                    isIdle || isBatteryError
                      ? styles.batteryStatusIdle
-                     : isCycle
-                       ? styles.batteryStatusCycle
+                     : isPassThrough
+                       ? styles.batteryStatusPassThrough
                        : null,
                 ]}
               >
@@ -999,8 +999,8 @@ export default function ChartCard({
                    variant="caption"
                    style={[
                      styles.batteryStatusText,
-                     isCycle
-                       ? styles.batteryStatusCycleText
+                     isPassThrough
+                       ? styles.batteryStatusPassThroughText
                        : null,
                    ]}
                 >
@@ -3268,12 +3268,12 @@ const getStyles = (colors: AppColors) =>
       colors.error,
   },
 
-  batteryStatusCycle: {
+  batteryStatusPassThrough: {
     backgroundColor:
       colors.chart.orange,
   },
 
-  batteryStatusCycleText: {
+  batteryStatusPassThroughText: {
     color: "#121212",
   },
 

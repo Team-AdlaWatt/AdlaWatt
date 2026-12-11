@@ -38,29 +38,29 @@ const makeRow = (
 ): MonitoringRow => ({
   monitor_id: 1,
   user_id: USER_ID,
-  "INA228 Voltage Percentage": batteryLevel,
-  "INA228 Load Battery status": "Discharging",
-  "INA228 Load battery time remaining": "4h 30m",
-  "INA228 Solar Side input": 80,
-  "INA228 Solar Side timer": "00:00:00",
-  "INA228 Solar Side voltage": 17,
-  "INA228 Solar Side current": 4,
-  "INA228 Load Side total energy": 1100,
-  "INA228 Solar Side solar status": "Moderate",
-  "INA228 Load Side battery load": 60,
-  "ESP32S3 Status": "Online",
-  "ESP32S3 Last seen": lastSeen,
-  "INA228 Load Side dod_status": "Safe",
-  "DS18B20 2 Solar Temp": 36,
-  "DS18B20 2 Solar Temp Status": "Nominal",
-  "DHT11 Interior Temp": 29,
-  "DHT11 Interior Temp Status": "Nominal",
-  "INA228 Voltage": 12.4,
-  "INA228 Load Side battery watt_hour": 480,
+  "INA226 Voltage Percentage": batteryLevel,
+  "INA226 Load Battery status": "Discharging",
+  "INA226 Load battery time remaining": "4h 30m",
+  "INA226 Solar Side input": 80,
+  "INA226 Solar Side timer": "00:00:00",
+  "INA226 Solar Side voltage": 17,
+  "INA226 Solar Side current": 4,
+  "INA226 Load Side total energy": 1100,
+  "INA226 Solar Side solar status": "Moderate",
+  "INA226 Load Side battery load": 60,
+  "ESP32 Status": "Online",
+  "ESP32 Last seen": lastSeen,
+  "INA226 Load Side dod_status": "Safe",
+  "DHT11 2 Solar Temp": 36,
+  "DHT11 2 Solar Temp Status": "Nominal",
+  "DHT22 Interior Temp": 29,
+  "DHT22 Interior Temp Status": "Nominal",
+  "INA226 Voltage": 12.4,
+  "INA226 Load Side battery watt_hour": 480,
   cumulative_energy_input_wh: 1000,
   cumulative_energy_output_wh: 900,
   heartbeat_expires_at: "2026-11-12T10:00:12.000Z",
-  "ESP32S3 Sampled at": lastSeen,
+  "ESP32 Sampled at": lastSeen,
 });
 
 const chain: Record<string, jest.Mock> = {
@@ -178,8 +178,8 @@ describe("monitoring realtime synchronization", () => {
       emitRealtime({
         eventType: "UPDATE",
         new: {
-          "ESP32S3 Last seen": NEWER,
-          "INA228 Voltage Percentage": 50,
+          "ESP32 Last seen": NEWER,
+          "INA226 Voltage Percentage": 50,
         },
       });
     });
@@ -210,11 +210,11 @@ describe("monitoring realtime synchronization", () => {
     await act(async () => {
       emitRealtime({
         eventType: "UPDATE",
-        new: { "ESP32S3 Last seen": NEWER },
+        new: { "ESP32 Last seen": NEWER },
       });
       emitRealtime({
         eventType: "UPDATE",
-        new: { "ESP32S3 Last seen": NEWEST },
+        new: { "ESP32 Last seen": NEWEST },
       });
     });
 
@@ -250,7 +250,7 @@ describe("monitoring realtime synchronization", () => {
     await act(async () => {
       emitDeviceStatus({
         eventType: "UPDATE",
-        new: { "ESP32S3 Status": "Offline" },
+        new: { "ESP32 Status": "Offline" },
       });
     });
     expect(onChange).toHaveBeenCalledWith("Offline");
@@ -258,7 +258,7 @@ describe("monitoring realtime synchronization", () => {
     await act(async () => {
       emitDeviceStatus({
         eventType: "UPDATE",
-        new: { "ESP32S3 Status": "Online" },
+        new: { "ESP32 Status": "Online" },
       });
     });
     expect(onChange).toHaveBeenCalledWith("Online");

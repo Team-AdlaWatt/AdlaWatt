@@ -256,7 +256,7 @@ export default function AdminAnalyticsTab({
                 value={`${activity[1].percent}%`}
               />
               <AdminMetricTile
-                label="Cycle"
+                label="Pass-Through"
                 value={`${activity[2].percent}%`}
               />
               <AdminMetricTile

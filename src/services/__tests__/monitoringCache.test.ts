@@ -51,30 +51,30 @@ const DATA: MonitoringData = {
 const ROW: MonitoringRow = {
   monitor_id: 1,
   user_id: USER_ID,
-  "INA228 Voltage Percentage": 77,
-  "INA228 Load Battery status": "Discharging",
-  "INA228 Load battery time remaining": "4h 30m",
-  "INA228 Solar Side input": 80,
-  "INA228 Solar Side timer": "00:00:00",
-  "INA228 Solar Side voltage": 17,
-  "INA228 Solar Side current": 4,
-  "INA228 Load Side total energy": 1100,
-  "INA228 Solar Side solar status": "Moderate",
-  "INA228 Load Side battery load": 60,
-  "ESP32S3 Status": "Online",
-  "ESP32S3 Last seen": "2026-11-12T10:00:00.000Z",
-  "INA228 Load Side dod_status": "Safe",
-  "DS18B20 2 Solar Temp": 36,
-  "DS18B20 2 Solar Temp Status": "Nominal",
-  "DHT11 Interior Temp": 29,
-  "DHT11 Interior Temp Status": "Nominal",
-  "INA228 Voltage": 12.4,
-  "INA228 Load Side battery watt_hour": 480,
+  "INA226 Voltage Percentage": 77,
+  "INA226 Load Battery status": "Discharging",
+  "INA226 Load battery time remaining": "4h 30m",
+  "INA226 Solar Side input": 80,
+  "INA226 Solar Side timer": "00:00:00",
+  "INA226 Solar Side voltage": 17,
+  "INA226 Solar Side current": 4,
+  "INA226 Load Side total energy": 1100,
+  "INA226 Solar Side solar status": "Moderate",
+  "INA226 Load Side battery load": 60,
+  "ESP32 Status": "Online",
+  "ESP32 Last seen": "2026-11-12T10:00:00.000Z",
+  "INA226 Load Side dod_status": "Safe",
+  "DHT11 2 Solar Temp": 36,
+  "DHT11 2 Solar Temp Status": "Nominal",
+  "DHT22 Interior Temp": 29,
+  "DHT22 Interior Temp Status": "Nominal",
+  "INA226 Voltage": 12.4,
+  "INA226 Load Side battery watt_hour": 480,
   cumulative_energy_input_wh: 1000,
   cumulative_energy_output_wh: 900,
   heartbeat_expires_at:
     "2026-11-12T10:00:10.000Z",
-  "ESP32S3 Sampled at":
+  "ESP32 Sampled at":
     "2026-11-12T10:00:00.000Z",
 };
 
@@ -139,14 +139,14 @@ describe("monitoring cache round-trip", () => {
     ).toBe("number");
     expect(
       cached?.schemaVersion,
-    ).toBe(9);
+    ).toBe(10);
   });
 
   test("load re-normalizes untrusted shapes", async () => {
     await AsyncStorage.setItem(
       CACHE_KEY,
       JSON.stringify({
-        schemaVersion: 9,
+        schemaVersion: 10,
         data: {
           battery_level: "high",
           battery_status: "bogus",
@@ -266,7 +266,7 @@ describe("getMonitoringData write-through", () => {
     chain.maybeSingle.mockResolvedValue({
       data: {
         ...ROW,
-        "INA228 Voltage Percentage": 55,
+        "INA226 Voltage Percentage": 55,
       },
       error: null,
     });

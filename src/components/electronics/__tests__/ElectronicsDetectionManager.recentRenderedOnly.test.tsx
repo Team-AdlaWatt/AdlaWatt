@@ -1,0 +1,158 @@
+import React from "react";
+import renderer, { act } from "react-test-renderer";
+import { DeviceEventEmitter } from "react-native";
+
+import ElectronicsDetectionManager from "@/components/electronics/ElectronicsDetectionManager";
+import type { MandatoryRegisterPayload } from "@/components/forms/MandatoryRegisterPanel";
+import { ELECTRONICS_REGISTRATION_COMPLETED_EVENT } from "@/services/electronicsEvents";
+import { registerElectronics } from "@/services/electronicsRegistration";
+
+let mockOnSubmit: ((payload: MandatoryRegisterPayload) => Promise<void>) | null = null;
+
+jest.mock("@/components/forms/MandatoryRegisterPanel", () => ({
+  __esModule: true,
+  default: (props: { onSubmit: (payload: MandatoryRegisterPayload) => Promise<void> }) => {
+    mockOnSubmit = props.onSubmit;
+    return null;
+  },
+}));
+jest.mock("@/components/forms/OverloadModal", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/components/forms/UnpluggedPopupModal", () => ({ __esModule: true, default: () => null }));
+jest.mock("expo-router", () => ({
+  useNavigation: () => ({ addListener: jest.fn(() => jest.fn()) }),
+}));
+jest.mock("@/hooks/useLoadDetection", () => ({ useLoadDetection: jest.fn() }));
+jest.mock("@/services/electronicsRegistration", () => ({ registerElectronics: jest.fn() }));
+
+const mockRefreshMonitoring = jest.fn().mockResolvedValue(undefined);
+jest.mock("@/context/MonitoringContext", () => ({
+  useMonitoringContext: () => ({
+    monitoring: null,
+    stale: false,
+    deviceOnline: true,
+    dbReadingFresh: true,
+    refresh: mockRefreshMonitoring,
+  }),
+}));
+jest.mock("@/services/systemFlow", () => ({
+  getSystemFlowMetrics: () => ({ online: true, cutoff: false, safeMaxW: 100 }),
+}));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const detection = {
+  id: "detection1",
+  deltaWatts: 65,
+  prevTotal: 6,
+  newTotal: 71,
+  suggestedName: "",
+  currentLoadW: 71,
+};
+
+function recentPayload(
+  overrides: Partial<MandatoryRegisterPayload> = {},
+): MandatoryRegisterPayload {
+  return {
+    name: "Laptop",
+    watts: 65,
+    area: "Work",
+    imageUri: null,
+    imageMimeType: null,
+    useDefaultImage: true,
+    detection,
+    source: "recent",
+    catalogKey: null,
+    appId: "app1",
+    recentId: "app1",
+    recentType: "custom",
+    ...overrides,
+  };
+}
+
+async function renderManager(): Promise<renderer.ReactTestRenderer> {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(React.createElement(ElectronicsDetectionManager));
+    await Promise.resolve();
+  });
+  return tree;
+}
+
+describe("MandatoryRegisterPanel Recent rendered + persisted restoration", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockOnSubmit = null;
+  });
+
+  test("custom Recent re-add re-selects app_id through registerElectronics; no rendered-only event", async () => {
+    const tree = await renderManager();
+    const payload = recentPayload();
+    const renderedRestore = jest.fn();
+    const registrationCompleted = jest.fn();
+    const renderedSubscription = DeviceEventEmitter.addListener(
+      "electronics:rendered-restore",
+      renderedRestore,
+    );
+    const registrationSubscription = DeviceEventEmitter.addListener(
+      ELECTRONICS_REGISTRATION_COMPLETED_EVENT,
+      registrationCompleted,
+    );
+
+    await act(async () => { await mockOnSubmit!(payload); });
+
+    expect(registerElectronics).toHaveBeenCalledWith(payload);
+    expect(registrationCompleted).toHaveBeenCalledTimes(1);
+    expect(mockRefreshMonitoring).toHaveBeenCalledTimes(1);
+    expect(renderedRestore).not.toHaveBeenCalled();
+
+    renderedSubscription.remove();
+    registrationSubscription.remove();
+    await act(async () => { tree.unmount(); });
+  });
+
+  test("catalog Recent re-add preserves app_id + catalog_key + type=given; no insert/upsert duplicate in manager", async () => {
+    const tree = await renderManager();
+    const payload = recentPayload({
+      name: "LED Light Bulb",
+      watts: 10,
+      area: "Kitchen",
+      recentType: "given",
+      recentId: "app_catalog1",
+      appId: "app_catalog1",
+      catalogKey: "catalog:general:led-light-bulb",
+    });
+
+    await act(async () => { await mockOnSubmit!(payload); });
+
+    expect(registerElectronics).toHaveBeenCalledWith(expect.objectContaining({
+      source: "recent",
+      recentId: "app_catalog1",
+      appId: "app_catalog1",
+      recentType: "given",
+      catalogKey: "catalog:general:led-light-bulb",
+      name: "LED Light Bulb",
+      watts: 10,
+      area: "Kitchen",
+    }));
+    expect(registerElectronics).toHaveBeenCalledTimes(1);
+
+    await act(async () => { tree.unmount(); });
+  });
+
+  test("registration failure leaves pending Recent event unprocessed and does not reload", async () => {
+    const tree = await renderManager();
+    const registrationCompleted = jest.fn();
+    const registrationSubscription = DeviceEventEmitter.addListener(
+      ELECTRONICS_REGISTRATION_COMPLETED_EVENT,
+      registrationCompleted,
+    );
+    jest.mocked(registerElectronics).mockRejectedValueOnce(new Error("selection update denied"));
+
+    await expect(mockOnSubmit!(recentPayload())).rejects.toThrow("selection update denied");
+    expect(registrationCompleted).not.toHaveBeenCalled();
+    expect(mockRefreshMonitoring).not.toHaveBeenCalled();
+
+    registrationSubscription.remove();
+    await act(async () => { tree.unmount(); });
+  });
+});

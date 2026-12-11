@@ -46,8 +46,20 @@ export const LOAD_BASELINE_W = INVERTER_IDLE_W;
 /** Sustained increase above the baseline that implies another load. */
 export const LOAD_DETECTION_DELTA_W = 7;
 
-/** Time a load/recovery condition must persist before it is accepted. */
+/** Sustained increase after the first load that implies another appliance. */
+export const ADDITIONAL_LOAD_DELTA_W = 1;
+
+/** Time a recovery condition must persist before detection can rearm. */
 export const LOAD_VERIFICATION_MS = 30_000;
+
+/** Short dwell before a first `current_load > 7W` reading opens registration. */
+export const MANDATORY_INITIAL_LOAD_DWELL_MS = 1_000;
+
+/** Short dwell for a sustained `ADDITIONAL_LOAD_DELTA_W` increase. */
+export const MANDATORY_ADDITIONAL_LOAD_DWELL_MS = 1_000;
+
+/** Poll rendered-ready `current_load` readings without adding app-side delay. */
+export const LOAD_DETECTION_POLL_MS = 250;
 
 /** Tolerance around Load Now baseline for recovery verification. */
 export const LOAD_BASELINE_TOLERANCE_W = 2;

@@ -16,7 +16,10 @@ import {
   type AppColors,
 } from "@/hooks/useAppColors";
 import type { MonitoringData } from "@/services/monitoringSchema";
-import { formatMetric } from "@/utils/monitoringDisplay";
+import {
+  formatMetric,
+  formatTemperatureStatusLabel,
+} from "@/utils/monitoringDisplay";
 
 type BatteryStatusCardProps = {
   monitoring: MonitoringData | null;
@@ -47,7 +50,7 @@ function resolveBatLabel(
   // Priority 2: If at cutoff, always show "Charge Needed" regardless of status
   if (cutoff) return "Charge Needed";
   // Priority 3: Show charging status
-  if (status === "Charging" || status === "Cycle") return "Charging";
+  if (status === "Charging" || status === "Pass-Through") return "Charging";
   // Priority 4: Show discharging status
   if (status === "Discharging") return "Discharging";
   // Priority 5: Show idle status
@@ -88,8 +91,10 @@ export default function BatteryStatusCard({
   }, []);
 
   const level = monitoring?.battery_level;
-  const pct = typeof level === "number" && Number.isFinite(level) ? level : 0;
-  const cutoff = cutoffProp ?? (online && pct <= 20);
+  const hasLevel =
+    typeof level === "number" && Number.isFinite(level);
+  const pct = hasLevel ? level : 0;
+  const cutoff = cutoffProp ?? (online && hasLevel && pct <= 20);
   const warn = warningProp ?? (online && !cutoff && pct <= 40);
 
   const batColor = !online
@@ -101,7 +106,7 @@ export default function BatteryStatusCard({
         : d.batGood;
 
   const status = monitoring?.battery_status;
-  const isCharging = status === "Charging" || status === "Cycle";
+  const isCharging = status === "Charging" || status === "Pass-Through";
   const isDischarging = status === "Discharging";
   const shouldPulse = online && !reduceMotion && (isCharging || isDischarging || cutoff);
 
@@ -124,10 +129,16 @@ export default function BatteryStatusCard({
   const pillBg = !online ? d.batPillBgOffline : cutoff ? d.batPillBgCutoff : d.batPillBg;
   const pillText = !online ? d.batPillTextOffline : cutoff ? d.batPillTextCutoff : d.batPillText;
 
+  const hasWattHours =
+    typeof monitoring?.watt_hours === "number" &&
+    Number.isFinite(monitoring.watt_hours);
+  const hasUsableSource = hasLevel || hasWattHours;
   const usableText =
-    usableWh != null && Number.isFinite(usableWh)
+    hasUsableSource &&
+    usableWh != null &&
+    Number.isFinite(usableWh)
       ? `${usableWh.toFixed(0)} Wh usable`
-      : "— Wh usable";
+      : "—";
 
   const borderColor = cutoff ? d.cardBorderCutoff : highlighted ? d.cardBorder : d.cardBorder;
   const hlStyle = highlighted
@@ -142,12 +153,23 @@ export default function BatteryStatusCard({
     : null;
 
   const boxTemp = monitoring?.interior_temp;
-  const tempLabel =
+  const boxTempStatus = monitoring?.interior_temp_status;
+  const boxTempStatusLabel = boxTempStatus
+    ? formatTemperatureStatusLabel(boxTempStatus)
+    : "—";
+  const boxTempValue =
     boxTemp == null || !Number.isFinite(boxTemp)
       ? "—"
-      : `${boxTemp.toFixed(1)} °C • —% RH`;
+      : `${boxTemp.toFixed(1)} °C`;
+  const tempLabel =
+    boxTempValue === "—" && !boxTempStatus
+      ? "—"
+      : `${boxTempValue} • ${boxTempStatusLabel}`;
 
-  const fillPct = online ? Math.max(0, Math.min(100, pct)) : 0;
+  const fillPct =
+    hasLevel
+      ? Math.max(0, Math.min(100, pct))
+      : 0;
 
   return (
     <View
@@ -157,7 +179,13 @@ export default function BatteryStatusCard({
         hlStyle,
         style,
       ]}
-      accessibilityLabel={`Battery Bank. ${online ? Math.round(pct) + " percent" : "Offline"}. ${batLabel}`}
+      accessibilityLabel={`Battery Bank. ${
+        hasLevel
+          ? Math.round(pct) + " percent" + (online ? "" : ". Last known; offline")
+          : online
+            ? "unknown percent"
+            : "Offline"
+      }. ${batLabel}`}
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -188,9 +216,11 @@ export default function BatteryStatusCard({
               ) : null}
             </View>
             <View style={styles.valueRow}>
-              <AppText style={styles.value}>{online ? `${Math.round(pct)}%` : "—"}</AppText>
+              <AppText style={styles.value}>
+                {hasLevel ? `${Math.round(pct)}%` : "—"}
+              </AppText>
               <AppText style={[styles.subValue, { color: d.metricLabel }]}>
-                {online ? ` • ${usableText}` : " • Offline"}
+                {` • ${usableText}`}
               </AppText>
             </View>
           </View>
@@ -207,11 +237,11 @@ export default function BatteryStatusCard({
       <View style={styles.grid}>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Voltage</AppText>
-          <AppText style={styles.gridValue}>{online ? m(monitoring?.voltage, " V", { decimals: 1 }) : "—"}</AppText>
+          <AppText style={styles.gridValue}>{m(monitoring?.voltage, " V", { decimals: 1 })}</AppText>
         </View>
         <View style={styles.gridCell}>
-          <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Current</AppText>
-          <AppText style={styles.gridValue}>—</AppText>
+          <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Time Remaining</AppText>
+          <AppText style={styles.gridValue}>{monitoring?.time_remaining ?? "—"}</AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>20% Cutoff</AppText>
@@ -220,8 +250,8 @@ export default function BatteryStatusCard({
       </View>
 
       <View style={[styles.tempRow, { backgroundColor: d.batTempBg, borderColor: d.batTempBorder }]}>
-        <AppText style={[styles.tempLabel, { color: d.batTempLabel }]}>🌡️ Inside Box (DHT11)</AppText>
-        <AppText style={[styles.tempValue, { color: d.batTempText }]}>{online ? tempLabel : "—"}</AppText>
+        <AppText style={[styles.tempLabel, { color: d.batTempLabel }]}>🌡️ Inside Box (DHT22)</AppText>
+        <AppText style={[styles.tempValue, { color: d.batTempText }]}>{tempLabel}</AppText>
       </View>
     </View>
   );

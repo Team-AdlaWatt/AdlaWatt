@@ -18,6 +18,7 @@ import {
   type AppColors,
 } from "@/hooks/useAppColors";
 import type { MonitoringData } from "@/services/monitoringSchema";
+import { formatHours } from "@/utils/formatHours";
 import { formatMetric } from "@/utils/monitoringDisplay";
 
 type AcLoadCardProps = {
@@ -39,16 +40,6 @@ const m = (
   const s = formatMetric(value, unit, options);
   return s === "--" ? "—" : s;
 };
-
-function formatHours(hours: number): string {
-  if (!Number.isFinite(hours) || hours <= 0) return "0m";
-  if (hours >= 99) return "99h+";
-  const h = Math.floor(hours);
-  const min = Math.round((hours - h) * 60);
-  if (h === 0) return `${min}m`;
-  if (min === 0) return `${h}h`;
-  return `${h}h ${min}m`;
-}
 
 export default function AcLoadCard({
   monitoring,
@@ -81,10 +72,28 @@ export default function AcLoadCard({
     };
   }, []);
 
-  const loadW = Math.max(0, monitoring?.current_load ?? 0);
-  const solarW = Math.max(0, monitoring?.solar_input ?? 0);
-  const pct = monitoring?.battery_level ?? 0;
-  const cutoff = cutoffProp ?? (online && pct <= 20);
+  const hasCurrentLoad =
+    typeof monitoring?.current_load === "number" &&
+    Number.isFinite(monitoring.current_load);
+  const hasSolarInput =
+    typeof monitoring?.solar_input === "number" &&
+    Number.isFinite(monitoring.solar_input);
+  const hasBatteryLevel =
+    typeof monitoring?.battery_level === "number" &&
+    Number.isFinite(monitoring.battery_level);
+
+  const loadW = hasCurrentLoad
+    ? Math.max(0, monitoring.current_load ?? 0)
+    : 0;
+  const solarW = hasSolarInput
+    ? Math.max(0, monitoring.solar_input ?? 0)
+    : 0;
+  const pct = hasBatteryLevel
+    ? monitoring.battery_level ?? 0
+    : 0;
+  const cutoff =
+    cutoffProp ??
+    (online && hasBatteryLevel && pct <= 20);
 
   const shouldAnimate = online && loadW > 0 && !reduceMotion;
   useEffect(() => {
@@ -104,18 +113,24 @@ export default function AcLoadCard({
 
   const netDrain = Math.max(0, loadW - solarW);
   const estHoursLeft = !online
-    ? "—"
+    ? hasCurrentLoad
+      ? "Last known"
+      : "—"
     : cutoff
       ? "Locked (Charge)"
-      : loadW === 0
-        ? "No load"
-        : netDrain === 0
-          ? "Charging!"
-          : `${formatHours(usableWh / netDrain)} left`;
+      : !hasCurrentLoad
+        ? "—"
+        : loadW === 0
+          ? "No load"
+          : !hasSolarInput
+            ? "—"
+            : netDrain === 0
+              ? "Charging!"
+              : `${formatHours(usableWh / netDrain)} left`;
 
-  const loadV = online ? (cutoff ? 0 : 220) : 0;
+  const loadV = cutoff ? 0 : 220;
   const loadA = loadV > 0 ? loadW / loadV : 0;
-  const inverterW = online && !cutoff ? INVERTER_IDLE_W : 0;
+  const inverterW = !cutoff ? INVERTER_IDLE_W : 0;
   const electronicsW = Math.max(0, Math.round(loadW - inverterW));
 
   const borderColor = highlighted ? d.cardBorderLoad : d.cardBorder;
@@ -133,7 +148,13 @@ export default function AcLoadCard({
   return (
     <View
       style={[styles.card, { borderColor }, hlStyle, style]}
-      accessibilityLabel={`AC Load Output. ${online ? Math.round(loadW) + " watts" : "Offline"}`}
+      accessibilityLabel={`AC Load Output. ${
+        hasCurrentLoad
+          ? Math.round(loadW) + " watts" + (online ? "" : ". Last known; offline")
+          : online
+            ? "unknown watts"
+            : "Offline"
+      }`}
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -154,7 +175,11 @@ export default function AcLoadCard({
               ) : null}
             </View>
             <View style={styles.valueRow}>
-              <AppText style={styles.value}>{online ? `${Math.round(loadW)}` : "—"}</AppText>
+              <AppText style={styles.value}>
+                {hasCurrentLoad
+                  ? `${Math.round(loadW)}`
+                  : "—"}
+              </AppText>
               <AppText style={[styles.unit, { color: d.metricLabel }]}> W </AppText>
               <AppText style={[styles.rate, { color: d.metricLabel }]}>• {estHoursLeft}</AppText>
             </View>
@@ -168,11 +193,15 @@ export default function AcLoadCard({
       <View style={[styles.grid, { borderTopColor: d.gridBorder }]}>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>AC Voltage</AppText>
-          <AppText style={styles.gridValue}>{online ? `${loadV} V` : "—"}</AppText>
+          <AppText style={styles.gridValue}>{hasCurrentLoad ? `${loadV} V` : "—"}</AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Load Current</AppText>
-          <AppText style={styles.gridValue}>{online ? `${loadA.toFixed(2)} A` : "—"}</AppText>
+          <AppText style={styles.gridValue}>
+                  {hasCurrentLoad
+                    ? `${loadA.toFixed(2)} A`
+                    : "—"}
+                </AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>{online ? "Consumed" : "Last Used"}</AppText>
@@ -182,8 +211,10 @@ export default function AcLoadCard({
 
       <View style={[styles.footer, { backgroundColor: d.loadFooterBg, borderColor: d.loadFooterBorder }]}>
         <AppText style={[styles.footerText, { color: colors.text }]}>
-          Inverter: <AppText style={styles.footerBold}>{online ? `${inverterW}W` : "—"}</AppText> (Exempt idle) • Devices:{" "}
-          <AppText style={styles.footerBold}>{online ? `${electronicsW}W` : "—"}</AppText>
+          Inverter: <AppText style={styles.footerBold}>{hasCurrentLoad ? `${inverterW}W` : "—"}</AppText> (Exempt idle) • Devices:{" "}
+          <AppText style={styles.footerBold}>
+            {hasCurrentLoad ? `${electronicsW}W` : "—"}
+          </AppText>
         </AppText>
         {onView ? (
           <Pressable onPress={onView} hitSlop={8} style={styles.viewBtn} accessibilityRole="button" accessibilityLabel={`View ${electronicsCount} electronics`}>

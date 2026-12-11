@@ -4,9 +4,11 @@
 
 Smartphones do not calculate battery percentage from instantaneous voltage alone. They combine charge-flow measurement, voltage checks, filtering, and user-interface rules so the percentage does not jump whenever a load starts, stops, or charging begins.
 
-For the **ZENOVA 12 V 30 Ah parallel battery bank**, retain the calibrated voltage sensor as a live-voltage reference and safety backup. Once INA228 monitoring is integrated, use INA228 current, power, and energy measurements as the **primary source** for stable SoC estimation.
+For the **ZENOVA 12 V 30 Ah parallel battery bank**, retain the calibrated voltage sensor as a live-voltage reference and safety backup. Once INA226 monitoring is integrated, use INA226 current, power, and energy measurements as the **primary source** for stable SoC estimation.
 
 Voltage-only SoC remains approximate because terminal voltage changes with load, charging, temperature, age, and internal resistance.
+
+**Canonical table:** app-side `src/services/socTable.ts` `SOC_TABLE` saves the user-provided **101-row 3S Li-ion rested-voltage table** (`voltage`, `soc`, `dod`, `remainingWh`, `note`; `12.60V→100%→756.0Wh`, `12.20V→80%→604.8Wh`, `11.40V→50%→378.0Wh`, `10.80V→20%→151.2Wh` recommended **80% DoD** cutoff, `9.00V→0%→0.0Wh`, `DoD=100−SoC`, `remainingWh=756×soc/100`). **756 Wh total / 151.2 Wh reserve / 604.8 Wh usable**; **`CAUTION_VOLTAGE=10.8`**, **`CAUTION_SOC=20`**, **`UNSAFE_VOLTAGE=10.6`**, **`Unsafe`**; table `0%=9.00V`, hardware **BMS ~8.4V separate**; **not factory-verified**. `applySocTableToBatteryState` applies conservative minimums (`soc=min(existing,table)`, `remainingWh=min(existing,table)`, `Unsafe` not cleared); raw `watt_hours`/`battery_level`/`dod_status` preserved upstream.
 
 ---
 
@@ -37,8 +39,8 @@ Therefore, directly mapping every live voltage sample to a percentage creates **
 
 | Priority | Source                    | Main purpose                                                        |
 |----------|---------------------------|---------------------------------------------------------------------|
-| 1        | INA228 output monitor     | Measure current/power/energy leaving the battery                    |
-| 2        | INA228 input monitor      | Measure current/power/energy entering the battery                   |
+| 1        | INA226 output monitor     | Measure current/power/energy leaving the battery                    |
+| 2        | INA226 input monitor      | Measure current/power/energy entering the battery                   |
 | 3        | Voltage sensor GPIO 34    | Live terminal voltage, low-voltage checks, connection detection, backup/reference |
 | 4        | DS18B20 battery sensor    | Temperature safety and SoC confidence context                       |
 | 5        | Rested voltage            | Occasional correction of SoC after stable low-current conditions    |
@@ -161,15 +163,15 @@ Keep the actual hardware resistor/module values truthful. Apply calibration thro
 
 ### 1. Initial SoC (at startup)
 
-- Start ADC, INA228, and temperature sensors.
+- Start ADC, INA226, and temperature sensors.
 - If the battery was continuously connected and a reliable saved energy state exists → restore it.
 - If it was physically disconnected or replaced → use a stable rested-voltage estimate.
-- Label voltage-only SoC as an estimate until INA228 energy tracking becomes valid.
+- Label voltage-only SoC as an estimate until INA226 energy tracking becomes valid.
 - Do **not** initialize from a generic 3S table when a project-specific ZENOVA lookup table exists.
 
 ### 2. Coulomb / Energy Counting
 
-Once INA228 data is available, update SoC from measured charge/discharge flow:
+Once INA226 data is available, update SoC from measured charge/discharge flow:
 
 ```
 ΔAh = I × Δt_hours
@@ -209,13 +211,13 @@ Maintain **three distinct values**:
 | Variable      | Meaning                                   | Update rule                                     |
 |---------------|-------------------------------------------|-------------------------------------------------|
 | liveVoltage   | Actual calibrated battery terminal voltage | Updates continuously from ADC average           |
-| estimatedSoC  | Internal energy-based SoC estimate        | Updated by INA228 current/energy flow           |
+| estimatedSoC  | Internal energy-based SoC estimate        | Updated by INA226 current/energy flow           |
 | displayedSoC  | User-facing percentage                    | Changes slowly and predictably                  |
 
 Rules:
 
 - During discharge, displayed SoC may remain unchanged or decrease gradually.
-- During charging, displayed SoC may increase **only** when INA228 confirms charging current.
+- During charging, displayed SoC may increase **only** when INA226 confirms charging current.
 - Voltage rebound after a load stops must **not** make displayed SoC jump upward.
 - Voltage sag during a heavy load must **not** create a large immediate SoC drop.
 - Limit displayed percentage movement to about **1% every 30 – 60 seconds**.
@@ -241,10 +243,10 @@ Rules:
 2. Fill the averaging buffer with fresh ADC readings.
 3. Wait about **2 – 5 seconds** for voltage stabilization.
 4. Reinitialize voltage filters using the fresh voltage.
-5. Confirm INA228/device communication.
+5. Confirm INA226/device communication.
 6. Restore saved SoC **only** when the same battery stayed continuously connected.
 7. Otherwise initialize a provisional voltage-based estimate after rest.
-8. Resume energy tracking once valid INA228 readings are available.
+8. Resume energy tracking once valid INA226 readings are available.
 
 Do **not** apply a universal 30-second SoC lock. Keep live voltage visible, label SoC as estimated while resolving state, and resume current/energy tracking as soon as valid measurements are available.
 
@@ -385,7 +387,7 @@ Provides 1% display steps from 100% to 0% for the 756 Wh bank.
 
 - Use this table only after the battery is resting with little/no load or charging.
 - Call the result **"Voltage-Based SoC Estimate"** — do not call the voltage values factory verified or exact.
-- Use the **INA228 energy count** as the primary long-term SoC source.
+- Use the **INA226 energy count** as the primary long-term SoC source.
 - Use live voltage mainly for monitoring, voltage safety, and connection detection.
 - Use **20% SoC / 151.2 Wh / 80% DoD** as the preferred normal-use cutoff.
 - Treat the **8.4 V** label boundary as an absolute low limit, not a daily operating target.
@@ -398,7 +400,7 @@ Provides 1% display steps from 100% to 0% for the 756 Wh bank.
 - Do not use a generic 3S voltage table as a confirmed ZENOVA curve.
 - Do not use only a Kalman voltage filter and claim exact SoC.
 - Do not freeze SoC permanently at the boot-time value.
-- Do not allow SoC to rise merely because voltage rebounds; INA228 must confirm charging.
+- Do not allow SoC to rise merely because voltage rebounds; INA226 must confirm charging.
 - Do not calculate ADC voltage from raw counts and a fixed 3.3 V assumption when calibration is available.
 - Do not use 14.6 V LiFePO4 thresholds for a battery labeled with a 12.6 V charge limit.
 - Do not rely on cloud/software alarms as the only safety layer.

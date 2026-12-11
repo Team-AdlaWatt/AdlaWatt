@@ -17,7 +17,7 @@ declare const __DEV__: boolean | undefined;
 // removing, or renaming a column fails typecheck or tests.
 // ============================================================
 
-export const MONITORING_SCHEMA_VERSION = 9;
+export const MONITORING_SCHEMA_VERSION = 10;
 
 export type SolarTemperatureStatus =
   | "Nominal"
@@ -40,12 +40,13 @@ export type DeviceStatus =
 export const BATTERY_STATUS_READING_ERROR =
   "Reading Error" as const;
 
-export const BATTERY_STATUS_CYCLE = "Cycle" as const;
+export const BATTERY_STATUS_PASS_THROUGH =
+  "Pass-Through" as const;
 
 export type BatteryStatus =
   | "Charging"
   | "Discharging"
-  | typeof BATTERY_STATUS_CYCLE
+  | typeof BATTERY_STATUS_PASS_THROUGH
   | "Idle"
   | typeof BATTERY_STATUS_READING_ERROR;
 
@@ -89,7 +90,7 @@ export const DEVICE_STATUS_VALUES = [
 export const BATTERY_STATUS_VALUES = [
   "Charging",
   "Discharging",
-  BATTERY_STATUS_CYCLE,
+  BATTERY_STATUS_PASS_THROUGH,
   "Idle",
   BATTERY_STATUS_READING_ERROR,
 ] as const satisfies readonly BatteryStatus[];
@@ -101,12 +102,14 @@ export const isBatteryReadingError = (
 export const isBatteryCharging = (
   status: string | null | undefined,
 ): boolean =>
-  status === "Charging" || status === BATTERY_STATUS_CYCLE;
+  status === "Charging" ||
+  status === BATTERY_STATUS_PASS_THROUGH;
 
 export const isBatteryDischarging = (
   status: string | null | undefined,
 ): boolean =>
-  status === "Discharging" || status === BATTERY_STATUS_CYCLE;
+  status === "Discharging" ||
+  status === BATTERY_STATUS_PASS_THROUGH;
 
 export const SOLAR_STATUS_VALUES = [
   "Low",
@@ -120,35 +123,35 @@ export const DOD_STATUS_VALUES = [
 ] as const satisfies readonly DoDStatus[];
 
 // ============================================================
-// RAW ROW (all 27 live columns)
+// RAW ROW (all 25 live columns)
 // ============================================================
 
 export interface MonitoringRow {
   monitor_id: number;
   user_id: string;
-  "INA228 Voltage Percentage": number | null;
-  "INA228 Load Battery status": string | null;
-  "INA228 Load battery time remaining": string | null;
-  "INA228 Solar Side input": number | null;
-  "INA228 Solar Side timer": string | null;
-  "INA228 Solar Side voltage": number | null;
-  "INA228 Solar Side current": number | null;
-  "INA228 Load Side total energy": number | null;
-  "INA228 Solar Side solar status": string | null;
-  "INA228 Load Side battery load": number | null;
-  "ESP32S3 Status": string | null;
-  "ESP32S3 Last seen": string | null;
-  "INA228 Load Side dod_status": string | null;
-  "DS18B20 2 Solar Temp": number | null;
-  "DS18B20 2 Solar Temp Status": string | null;
-  "DHT11 Interior Temp": number | null;
-  "DHT11 Interior Temp Status": string | null;
-  "INA228 Voltage": number | null;
-  "INA228 Load Side battery watt_hour": number | null;
+  "INA226 Voltage Percentage": number | null;
+  "INA226 Load Battery status": string | null;
+  "INA226 Load battery time remaining": string | null;
+  "INA226 Solar Side input": number | null;
+  "INA226 Solar Side timer": string | null;
+  "INA226 Solar Side voltage": number | null;
+  "INA226 Solar Side current": number | null;
+  "INA226 Load Side total energy": number | null;
+  "INA226 Solar Side solar status": string | null;
+  "INA226 Load Side battery load": number | null;
+  "ESP32 Status": string | null;
+  "ESP32 Last seen": string | null;
+  "INA226 Load Side dod_status": string | null;
+  "DHT11 2 Solar Temp": number | null;
+  "DHT11 2 Solar Temp Status": string | null;
+  "DHT22 Interior Temp": number | null;
+  "DHT22 Interior Temp Status": string | null;
+  "INA226 Voltage": number | null;
+  "INA226 Load Side battery watt_hour": number | null;
   cumulative_energy_input_wh: number | null;
   cumulative_energy_output_wh: number | null;
   heartbeat_expires_at: string | null;
-  "ESP32S3 Sampled at": string | null;
+  "ESP32 Sampled at": string | null;
 }
 
 export type MonitoringColumn = keyof MonitoringRow;
@@ -209,7 +212,7 @@ export const INTERNAL_MONITORING_COLUMNS = [
 export const NON_UI_MONITORING_COLUMNS = [
   "cumulative_energy_input_wh",
   "cumulative_energy_output_wh",
-  "ESP32S3 Sampled at",
+  "ESP32 Sampled at",
 ] as const satisfies readonly MonitoringColumn[];
 
 type InternalMonitoringColumn =
@@ -227,26 +230,26 @@ type RenamedMonitoringColumn = Exclude<
 >;
 
 export const MONITORING_RAW_TO_UI = {
-  "INA228 Voltage Percentage": "battery_level",
-  "INA228 Load Battery status": "battery_status",
-  "INA228 Load battery time remaining": "time_remaining",
-  "INA228 Solar Side input": "solar_input",
-  "INA228 Solar Side timer": "solar_timer",
-  "INA228 Solar Side voltage": "solar_voltage",
-  "INA228 Solar Side current": "solar_current",
-  "INA228 Load Side total energy": "total_energy",
-  "INA228 Solar Side solar status": "solar_status",
-  "INA228 Load Side battery load": "current_load",
-  "ESP32S3 Status": "device_status",
-  "ESP32S3 Last seen": "last_seen",
+  "INA226 Voltage Percentage": "battery_level",
+  "INA226 Load Battery status": "battery_status",
+  "INA226 Load battery time remaining": "time_remaining",
+  "INA226 Solar Side input": "solar_input",
+  "INA226 Solar Side timer": "solar_timer",
+  "INA226 Solar Side voltage": "solar_voltage",
+  "INA226 Solar Side current": "solar_current",
+  "INA226 Load Side total energy": "total_energy",
+  "INA226 Solar Side solar status": "solar_status",
+  "INA226 Load Side battery load": "current_load",
+  "ESP32 Status": "device_status",
+  "ESP32 Last seen": "last_seen",
   heartbeat_expires_at: "heartbeat_expires_at",
-  "INA228 Load Side dod_status": "dod_status",
-  "DS18B20 2 Solar Temp": "solar_temperature",
-  "DS18B20 2 Solar Temp Status": "solar_temperature_status",
-  "DHT11 Interior Temp": "interior_temp",
-  "DHT11 Interior Temp Status": "interior_temp_status",
-  "INA228 Voltage": "voltage",
-  "INA228 Load Side battery watt_hour": "watt_hours",
+  "INA226 Load Side dod_status": "dod_status",
+  "DHT11 2 Solar Temp": "solar_temperature",
+  "DHT11 2 Solar Temp Status": "solar_temperature_status",
+  "DHT22 Interior Temp": "interior_temp",
+  "DHT22 Interior Temp Status": "interior_temp_status",
+  "INA226 Voltage": "voltage",
+  "INA226 Load Side battery watt_hour": "watt_hours",
 } as const satisfies Record<
   RenamedMonitoringColumn,
   keyof MonitoringData

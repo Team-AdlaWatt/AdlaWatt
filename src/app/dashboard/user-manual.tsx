@@ -15,7 +15,11 @@ import {
 import Copyright from "@/components/ui/Copyright";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
-import { useScreenPadding } from "@/constants/sizing";
+import {
+  Type,
+  useScreenPadding,
+} from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import AppLogo from "@/components/ui/AppLogo";
 import AppText from "@/components/ui/AppText";
 import ManualCallout from "@/components/ManualCallout";
@@ -503,9 +507,9 @@ export default function UserManualScreen() {
             >
               <Para>
                 When the outlet detects a new
-                load above 8 W, the
+                load above 7 W, the
                 Electronics Detected (&gt;
-                8W) panel opens, marked
+                7W) panel opens, marked
                 Mandatory • Cannot Skip.
                 Registration keeps the
                 plugged-in list and advice
@@ -833,7 +837,7 @@ export default function UserManualScreen() {
           >
             <Para>
               The eight installed parts —
-              ESP32-S3, INA228 Solar, INA228
+              ESP32-S3, INA226 Solar, INA226
               Load, DS18B20, DHT11, Relay
               Module 5V 1 Channel, SPI TFT
               Display, and 5V DC Fan — show
@@ -850,6 +854,22 @@ export default function UserManualScreen() {
               the app.
             </Para>
 
+            <GroupLabel text="SPI TFT Display" />
+            <Bullet>
+              Shows minimal live data from
+              real-time monitoring on the
+              Dashboard.
+            </Bullet>
+            <Bullet>
+              Includes a QR code screen for
+              downloading the app.
+            </Bullet>
+            <Bullet>
+              Includes a Wi-Fi connection
+              screen for connecting to
+              Wi-Fi.
+            </Bullet>
+
             <ManualOpenButton
               label="Components"
               route="/dashboard/components"
@@ -858,15 +878,15 @@ export default function UserManualScreen() {
           </ManualSectionCard>
         </View>
 
-        {/* 12 · Menu */}
+        {/* 12 · Menu, Add Device, Preferences */}
         <View
           onLayout={rememberTop("s12")}
         >
           <ManualSectionCard
             number="12"
-            title="Menu: Profile and Preferences"
+            title="Menu: Account, Add Device, and Preferences"
             icon="settings"
-            subtitle="Account and app behavior."
+            subtitle="Your profile, device setup, and app preferences."
           >
             <GroupLabel text="Account Profile" />
             <Bullet>
@@ -882,34 +902,67 @@ export default function UserManualScreen() {
               shared phones.
             </Bullet>
 
+            <GroupLabel text="Add Device" />
+            <Para>
+              Menu → Add Device connects
+              and sets up your AdlaWatt
+              monitoring device.
+            </Para>
+            <Step n="1" text="Turn on Bluetooth and allow permission; keep your AdlaWatt device powered on and nearby." />
+            <Step n="2" text="Tap Scan for Devices, then select your AdlaWatt device. Tap Scan Again if it is not listed." />
+            <Step n="3" text="Under Wi-Fi Configuration, enter Network Name (SSID) and Wi-Fi Password." />
+            <Step n="4" text="Under Account, confirm Monitoring assignment verified." />
+            <Step n="5" text="Tap Send Configuration and wait for Configuration saved successfully." />
+            <ManualCallout kind="note">
+              If setup fails, check your
+              Wi-Fi details and Bluetooth,
+              then tap Retry or Send
+              Configuration again. See
+              Troubleshooting below.
+            </ManualCallout>
+
             <GroupLabel text="Preferences" />
             <Bullet>
+              Menu → Preferences opens a
+              separate Preferences screen.
               Theme System / Light / Dark;
               Font Size Small / Medium /
-              Big; Font Family incl.
-              Inter, Roboto, Monospace.
+              Big; Font Family Inter,
+              Times New Roman, Roboto,
+              Monospace, or System Default.
             </Bullet>
             <Bullet>
-              Color Blind Mode (resets
-              each session), Language
-              (English / Filipino /
-              Cebuano), Vibration and
-              Email Notifications toggles
-              (both saved, both default
+              Language English / Tagalog /
+              Cebuano (Bisaya); Vibration;
+              Guidance Messages; Reminders;
+              and Email Notifications
+              (alert-type events; default
               ON).
             </Bullet>
 
             <ManualCallout kind="note">
-              Menu edits are drafts: Save
-              applies, Cancel discards.
-              Theme, fonts, language,
-              vibration, and email survive
-              restarts and hold offline.
+              Save applies theme, fonts,
+              and email changes; Cancel
+              discards those drafts.
+              Vibration, Guidance Messages,
+              and Reminders change
+              immediately; language applies
+              when chosen.
             </ManualCallout>
 
             <ManualOpenButton
               label="Menu"
               route="/dashboard/menu"
+              icon="settings"
+            />
+            <ManualOpenButton
+              label="Add Device"
+              route="/dashboard/add-device"
+              icon="bluetooth"
+            />
+            <ManualOpenButton
+              label="Preferences"
+              route="/dashboard/preferences"
               icon="settings"
             />
           </ManualSectionCard>
@@ -963,7 +1016,7 @@ export default function UserManualScreen() {
             <Faq
               id="q8"
               q="Why must I register what I plugged in?"
-              a="The outlet saw a new load above 8 W. Enter the name, exact watts, and area, then Save & Track Electronics. Minimize hides the panel for only 10 seconds; it returns until the entry is saved."
+              a="The outlet saw a new load above 7 W. Enter the name, exact watts, and area, then Save & Track Electronics. Minimize hides the panel for only 10 seconds; it returns until the entry is saved."
               openRow={openRow}
               onToggle={toggleRow}
             />
@@ -971,6 +1024,20 @@ export default function UserManualScreen() {
               id="q6"
               q="Login keeps failing?"
               a="Finish email verification, check caps lock, and pause after rapid attempts (brief lockout). Use Forgot Password? instead of guessing."
+              openRow={openRow}
+              onToggle={toggleRow}
+            />
+            <Faq
+              id="q9"
+              q="Can't find or connect the AdlaWatt device in Add Device?"
+              a="Check Bluetooth is on and permission is allowed, keep the AdlaWatt device powered on and nearby, then tap Scan for Devices or Scan Again. If it still does not appear, check the unit's power, then retry."
+              openRow={openRow}
+              onToggle={toggleRow}
+            />
+            <Faq
+              id="q10"
+              q="Wi-Fi setup or provisioning failed?"
+              a="Confirm the Network Name (SSID) and Wi-Fi Password, Bluetooth is ready, the device is powered and nearby, and Monitoring assignment verified. Check your Wi-Fi connection, then tap Retry or Send Configuration again."
               openRow={openRow}
               onToggle={toggleRow}
             />
@@ -1024,14 +1091,14 @@ export default function UserManualScreen() {
             />
             <Term
               term="Plug-in detection"
-              def="The outlet notices a new load above 8 W and asks you to register it."
+              def="The outlet notices a new load above 7 W and asks you to register it."
             />
             <Term
               term="ESP32"
               def="Unit microcontroller reading sensors over Wi-Fi."
             />
             <Term
-              term="INA228"
+              term="INA226"
               def="Current/voltage sensor — one for solar input, one for load."
             />
             <Term
@@ -1121,7 +1188,7 @@ function Para({
       variant="body"
       style={{
         color: colors.text,
-        fontSize: 14,
+        fontSize: Type.caption,
         lineHeight: 21,
         marginTop: 8,
       }}
@@ -1144,7 +1211,7 @@ function GroupLabel({
       style={{
         color: colors.text,
         fontWeight: "700",
-        fontSize: 14,
+        fontSize: Type.caption,
         marginTop: 12,
       }}
     >
@@ -1172,7 +1239,7 @@ function Bullet({
         variant="body"
         style={{
           color: colors.textSecondary,
-          fontSize: 14,
+          fontSize: Type.caption,
           marginRight: 6,
         }}
       >
@@ -1183,7 +1250,7 @@ function Bullet({
         variant="body"
         style={{
           color: colors.text,
-          fontSize: 14,
+          fontSize: Type.caption,
           lineHeight: 21,
           flex: 1,
         }}
@@ -1216,7 +1283,7 @@ function Step({
         style={{
           color: colors.primaryText,
           fontWeight: "700",
-          fontSize: 14,
+          fontSize: Type.caption,
           marginRight: 6,
         }}
       >
@@ -1227,7 +1294,7 @@ function Step({
         variant="body"
         style={{
           color: colors.text,
-          fontSize: 14,
+          fontSize: Type.caption,
           lineHeight: 21,
           flex: 1,
         }}
@@ -1254,7 +1321,7 @@ function Term({
         style={{
           color: colors.text,
           fontWeight: "700",
-          fontSize: 14,
+          fontSize: Type.caption,
         }}
       >
         {term}
@@ -1264,7 +1331,7 @@ function Term({
         variant="body"
         style={{
           color: colors.textSecondary,
-          fontSize: 14,
+          fontSize: Type.caption,
           lineHeight: 21,
           marginTop: 1,
         }}
@@ -1296,7 +1363,7 @@ function Faq({
     >
       <AppText
         variant="body"
-        style={{ fontSize: 14, lineHeight: 21 }}
+        style={{ fontSize: Type.caption, lineHeight: 21 }}
       >
         {a}
       </AppText>
@@ -1305,8 +1372,13 @@ function Faq({
 }
 
 const manualDimensions = {
-  borderWidth: 3,
-  cardRadius: 16,
+  borderWidth:
+    DashboardMedium.dashboard.borderWidth,
+  cardRadius:
+    DashboardMedium.dashboard.cardRadius,
+  padding: DashboardMedium.dashboard.cardPadding,
+  marginBottom:
+    DashboardMedium.dashboard.sectionSpacing,
 };
 
 const getStyles = (colors: AppColors) =>
@@ -1317,7 +1389,7 @@ const getStyles = (colors: AppColors) =>
     },
 
     content: {
-      padding: 16,
+      paddingTop: 20,
       paddingBottom: 24,
     },
 
@@ -1334,14 +1406,15 @@ const getStyles = (colors: AppColors) =>
       borderRadius:
         manualDimensions.cardRadius,
 
-      padding: 18,
+      padding: manualDimensions.padding,
 
-      marginBottom: 10,
+      marginBottom: 14,
     },
 
     title: {
       color: colors.text,
       fontWeight: "700",
+      fontSize: Type.body,
     },
 
     subtitle: {
@@ -1350,6 +1423,7 @@ const getStyles = (colors: AppColors) =>
       marginTop: 6,
 
       fontWeight: "400",
+      fontSize: Type.caption,
 
       lineHeight: 19,
     },
@@ -1360,6 +1434,7 @@ const getStyles = (colors: AppColors) =>
       marginTop: 8,
 
       fontWeight: "600",
+      fontSize: Type.caption,
 
       lineHeight: 19,
     },
@@ -1374,7 +1449,7 @@ const getStyles = (colors: AppColors) =>
     chipHeading: {
       color: colors.textSecondary,
       fontWeight: "700",
-      fontSize: 12,
+      fontSize: Type.caption,
       paddingHorizontal: 4,
       marginBottom: 6,
     },
@@ -1386,11 +1461,13 @@ const getStyles = (colors: AppColors) =>
 
     chip: {
       backgroundColor: colors.surface,
-      borderWidth: 1,
+      borderWidth: manualDimensions.borderWidth,
       borderColor: colors.border,
       borderRadius: 999,
+      minHeight: DashboardMedium.touch.target,
       paddingHorizontal: 12,
       paddingVertical: 8,
+      justifyContent: "center",
     },
 
     chipPressed: {

@@ -47,7 +47,8 @@ import {
 } from "@/hooks/useAppColors";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useScrollToTopController } from "@/hooks/useScrollToTopController";
-import { OptionRow, useScreenPadding } from "@/constants/sizing";
+import { useScreenPadding } from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 
 import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
 import { stopAlertVibration } from "@/services/alertVibration";
@@ -665,23 +666,30 @@ export default function NotificationsScreen() {
 
                 setTypeModalVisible(false);
               }}
+              accessibilityRole="button"
+              accessibilityLabel={t("dashboard.notifications.timeRange")}
+              accessibilityState={{
+                expanded: timeModalVisible,
+              }}
             >
               <Ionicons
                 name="time-outline"
-                size={18}
+                size={19}
                 color={colors.accentContent}
               />
 
               <AppText
                 variant="caption"
                 style={styles.dropdownButtonText}
+                numberOfLines={1}
+                ellipsizeMode="tail"
               >
                 {timeLabel(timeFilter)}
               </AppText>
 
               <Ionicons
                 name="chevron-down-outline"
-                size={17}
+                size={18}
                 color={colors.accentContent}
               />
             </Pressable>
@@ -696,10 +704,15 @@ export default function NotificationsScreen() {
 
                 setTimeModalVisible(false);
               }}
+              accessibilityRole="button"
+              accessibilityLabel={t("dashboard.notifications.notificationType")}
+              accessibilityState={{
+                expanded: typeModalVisible,
+              }}
             >
               <Ionicons
                 name={getTypeIcon()}
-                size={18}
+                size={19}
                 color={
                   typeFilter === "alert"
                     ? colors.error
@@ -710,48 +723,19 @@ export default function NotificationsScreen() {
               <AppText
                 variant="caption"
                 style={styles.dropdownButtonText}
+                numberOfLines={1}
+                ellipsizeMode="tail"
               >
                 {getTypeLabel()}
               </AppText>
 
               <Ionicons
                 name="chevron-down-outline"
-                size={17}
+                size={18}
                 color={colors.accentContent}
               />
             </Pressable>
           </View>
-
-          {/* Mark as Read */}
-          <Pressable
-            style={[
-              styles.markReadButton,
-              isMarkingRead &&
-                styles.markReadButtonDisabled,
-            ]}
-            onPress={handleMarkAsRead}
-            disabled={isMarkingRead}
-            accessibilityRole="button"
-            accessibilityLabel={t("dashboard.notifications.markAllAsRead")}
-            accessibilityState={{
-              disabled: isMarkingRead,
-            }}
-          >
-            <Ionicons
-              name="checkmark-done-outline"
-              size={17}
-              color={colors.onPrimary}
-            />
-
-            <AppText
-              variant="caption"
-              style={styles.markReadText}
-            >
-              {isMarkingRead
-                ? t("dashboard.notifications.marking")
-                : t("dashboard.notifications.markAsRead")}
-            </AppText>
-          </Pressable>
         </View>
 
         {markError ? (
@@ -781,7 +765,7 @@ export default function NotificationsScreen() {
             <View style={styles.sectionHeaderRow}>
               <Ionicons
                 name="notifications-outline"
-                size={18}
+                size={dashboardDimensions.iconSize}
                 color={colors.accentContent}
               />
 
@@ -800,6 +784,39 @@ export default function NotificationsScreen() {
                   {recentNotifications.length}
                 </AppText>
               </View>
+
+              {/* Mark as Read: pill beside Recent; recent notifications only */}
+              <Pressable
+                style={[
+                  styles.markReadButton,
+                  isMarkingRead &&
+                    styles.markReadButtonDisabled,
+                ]}
+                onPress={handleMarkAsRead}
+                disabled={isMarkingRead}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t("dashboard.notifications.markAllAsRead")}
+                accessibilityState={{
+                  disabled: isMarkingRead,
+                }}
+              >
+                <Ionicons
+                  name="checkmark-done-outline"
+                  size={17}
+                  color={colors.onPrimary}
+                />
+
+                <AppText
+                  variant="caption"
+                  style={styles.markReadText}
+                  numberOfLines={1}
+                >
+                  {isMarkingRead
+                    ? t("dashboard.notifications.marking")
+                    : t("dashboard.notifications.markAsRead")}
+                </AppText>
+              </Pressable>
             </View>
 
             <View
@@ -810,6 +827,7 @@ export default function NotificationsScreen() {
                   <NotificationCard
                     key={notification.id}
                     notification={notification}
+                    compact
                   />
                 ),
               )}
@@ -824,7 +842,7 @@ export default function NotificationsScreen() {
             <View style={styles.sectionHeaderRow}>
               <Ionicons
                 name="time-outline"
-                size={18}
+                size={dashboardDimensions.iconSize}
                 color={colors.textSecondary}
               />
 
@@ -858,6 +876,7 @@ export default function NotificationsScreen() {
                   <NotificationCard
                     key={notification.id}
                     notification={notification}
+                    compact
                   />
                 ),
               )}
@@ -972,15 +991,8 @@ export default function NotificationsScreen() {
   );
 }
 
-const notificationDimensions = {
-  borderWidth: 3,
-  cardRadius: 16,
-
-  filterHeight: OptionRow.minHeight,
-  filterRadius: 12,
-
-  buttonRadius: 12,
-};
+const dashboardDimensions =
+  DashboardMedium.dashboard;
 
 const getStyles = (colors: AppColors) =>
   StyleSheet.create({
@@ -990,7 +1002,7 @@ const getStyles = (colors: AppColors) =>
   },
 
   content: {
-    padding: 16,
+    paddingTop: 20,
     paddingBottom: 24,
   },
 
@@ -1022,11 +1034,13 @@ const getStyles = (colors: AppColors) =>
 
     alignItems: "center",
 
-    gap: 8,
+    flexWrap: "wrap",
 
-    marginBottom: 20,
+    gap: dashboardDimensions.gap,
 
-    zIndex: 100,
+    marginBottom: 14,
+
+    zIndex: 10,
   },
 
   dropdownWrapper: {
@@ -1034,12 +1048,52 @@ const getStyles = (colors: AppColors) =>
 
     flex: 1,
 
+    flexBasis: 0,
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+
     zIndex: 100,
   },
 
   dropdownButton: {
-    minHeight:
-      notificationDimensions.filterHeight,
+    width: "100%",
+    minWidth: 0,
+    height: DashboardMedium.touch.target,
+
+    flexDirection: "row",
+
+    alignItems: "center",
+
+    flexShrink: 1,
+
+    gap: 8,
+
+    paddingHorizontal: 13,
+
+    backgroundColor: colors.glass.white,
+
+    borderWidth: 3,
+
+    borderColor: colors.primary,
+
+    borderRadius: 14,
+  },
+
+  dropdownButtonText: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
+
+    color: colors.text,
+
+    fontWeight: "600",
+  },
+
+  /* Mark as Read */
+
+  markReadButton: {
+    minHeight: DashboardMedium.touch.target,
 
     flexDirection: "row",
 
@@ -1049,52 +1103,22 @@ const getStyles = (colors: AppColors) =>
 
     gap: 6,
 
-    paddingHorizontal: 10,
-
-    backgroundColor: colors.glass.white,
-
-    borderWidth: 2,
-
-    borderColor: colors.primary,
-
-    borderRadius:
-      notificationDimensions.filterRadius,
-  },
-
-  dropdownButtonText: {
-    color: colors.text,
-
-    fontWeight: "600",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
 
     flexShrink: 1,
-  },
-
-  /* Mark as Read */
-
-  markReadButton: {
-    minHeight:
-      notificationDimensions.filterHeight,
-
-    flexDirection: "row",
-
-    alignItems: "center",
-
-    justifyContent: "center",
-
-    gap: 5,
-
-    paddingHorizontal: 12,
+    maxWidth: "100%",
 
     backgroundColor: colors.primary,
 
-    borderRadius:
-      notificationDimensions.buttonRadius,
+    borderRadius: 999,
   },
 
   markReadText: {
     color: colors.onPrimary,
 
     fontWeight: "700",
+    flexShrink: 1,
   },
 
   markReadButtonDisabled: {
@@ -1111,13 +1135,14 @@ const getStyles = (colors: AppColors) =>
 
   section: {
     width: "100%",
-    marginBottom: 18,
+    marginBottom: dashboardDimensions.sectionSpacing,
   },
 
   sectionHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    flexWrap: "wrap",
+    gap: dashboardDimensions.gap,
     marginBottom: 10,
   },
 
@@ -1127,10 +1152,13 @@ const getStyles = (colors: AppColors) =>
     fontWeight: "700",
 
     flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
 
   countPill: {
     minWidth: 28,
+    flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 999,
@@ -1162,7 +1190,9 @@ const getStyles = (colors: AppColors) =>
   notificationList: {
     width: "100%",
 
-    gap: 12,
+    gap: dashboardDimensions.gap,
+
+    zIndex: 1,
   },
 
   statusBlock: {

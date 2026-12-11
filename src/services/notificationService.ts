@@ -21,6 +21,7 @@ import {
 import {
   type BatteryStateInput,
 } from "@/services/recommendation";
+import { applySocTableToBatteryState } from "@/services/socTable";
 import {
   evaluateSelection,
   type SelectionElectronics,
@@ -1716,17 +1717,23 @@ const checkDepthOfDischarge =
 
 const toSelectionBattery = (
   row: MonitoringRuleData,
-): BatteryStateInput => ({
-  soc: row.battery_level,
-  voltage: row.voltage,
-  remainingWh: row.watt_hours,
-  dod:
-    row.dod_status === "Safe" ||
-    row.dod_status === "Unsafe"
-      ? row.dod_status
-      : undefined,
-  currentLoadW: row.current_load,
-});
+): BatteryStateInput => {
+  const battery = applySocTableToBatteryState({
+    soc: row.battery_level,
+    voltage: row.voltage,
+    remainingWh: row.watt_hours,
+    dod:
+      row.dod_status === "Safe" ||
+      row.dod_status === "Unsafe"
+        ? row.dod_status
+        : undefined,
+  });
+
+  return {
+    ...battery,
+    currentLoadW: row.current_load,
+  };
+};
 
 
 const loadSelectionForRules = async (
@@ -3475,9 +3482,9 @@ export const startMonitoringNotificationWatcher =
 
     // Stop any previous generation first (user change /
     // restart): the helper removes its channel and cancels
-    // pending retries, so generations never overlap. Channel
-    // adoption for the same user happens inside the helper via
-    // getChannels, so StrictMode remounts still reuse.
+    // pending retries, so generations never overlap. Matching
+    // leftovers inside the helper are removed and rebuilt, so
+    // StrictMode remounts still avoid stacking duplicates.
 
     if (monitoringSubscription) {
       monitoringSubscription.stop();
@@ -3492,7 +3499,7 @@ export const startMonitoringNotificationWatcher =
       user.id;
 
     // Stable per-user topic (no Date.now) so login bursts and
-    // StrictMode remounts reuse instead of stacking duplicates.
+    // StrictMode remounts rebuild instead of stacking duplicates.
     const stableTopic = `notification-monitoring-${user.id}`;
 
     // ----------------------------------------------------------

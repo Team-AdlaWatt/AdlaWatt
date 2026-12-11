@@ -24,7 +24,7 @@ const NON_NEGATIVE_COLUMNS = [
   "INA226 Solar Side current",
   "INA226 Load Side total energy",
   "INA226 Load Side battery load",
-  "DHT11 Interior Temp",
+  "DHT22 Interior Temp",
   "INA226 Voltage",
   "INA226 Load Side battery watt_hour",
   "cumulative_energy_input_wh",
@@ -35,6 +35,7 @@ const STATUS_COLUMNS = {
   "INA226 Load Battery status": [
     "Charging",
     "Discharging",
+    "Pass-Through",
     "Idle",
     "Reading Error",
   ],
@@ -43,9 +44,9 @@ const STATUS_COLUMNS = {
     "Moderate",
     "High",
   ],
-  "ESP32S3 Status": ["Online", "Offline"],
+  "ESP32 Status": ["Online", "Offline"],
   "INA226 Load Side dod_status": ["Safe", "Unsafe"],
-  "DS18B20 2 Solar Temp Status": [
+  "DHT11 2 Solar Temp Status": [
     "Nominal",
     "Elevated",
     "High",
@@ -53,7 +54,7 @@ const STATUS_COLUMNS = {
     "Critical (rapid rise)",
     "Critical (sensor fault)",
   ],
-  "DHT11 Interior Temp Status": [
+  "DHT22 Interior Temp Status": [
     "Nominal",
     "Elevated",
     "High",
@@ -303,12 +304,12 @@ for (const [index, row] of rows.entries()) {
   }
 
   if (
-    row["ESP32S3 Last seen"] != null &&
-    (typeof row["ESP32S3 Last seen"] !== "string" ||
-      !Number.isFinite(Date.parse(row["ESP32S3 Last seen"])))
+    row["ESP32 Last seen"] != null &&
+    (typeof row["ESP32 Last seen"] !== "string" ||
+      !Number.isFinite(Date.parse(row["ESP32 Last seen"])))
   ) {
     fail(
-      `${label}: ESP32S3 Last seen is not a parseable timestamp (${row["ESP32S3 Last seen"]}).`,
+      `${label}: ESP32 Last seen is not a parseable timestamp (${row["ESP32 Last seen"]}).`,
     );
   }
 

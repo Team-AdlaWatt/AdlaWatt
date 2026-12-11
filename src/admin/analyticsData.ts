@@ -216,7 +216,7 @@ const ACTIVITY_LABELS: Record<
 > = {
   charging: "Charging",
   discharging: "Discharging",
-  cycle: "Cycle",
+  "pass-through": "Pass-Through",
   idle: "Idle",
 };
 
@@ -231,8 +231,8 @@ function pctOf(value: number, total: number): number {
 /**
  * Estimated battery activity over the range from fleet
  * `avg_battery` bucket deltas. Charging = rose, Discharging =
- * fell, Idle = flat, Cycle = a charge<->discharge direction
- * flip. Always returns 4 slices (BatteryActivityDonut shape).
+ * fell, Idle = flat, Pass-Through = existing charge<->discharge
+ * direction-flip slice. Always returns 4 slices (BatteryActivityDonut shape).
  */
 export function fleetBatteryActivity(
   points: AdminFleetHistoryPoint[] | null,
@@ -248,7 +248,7 @@ export function fleetBatteryActivity(
   let charging = 0;
   let discharging = 0;
   let idle = 0;
-  let cycle = 0;
+  let passThrough = 0;
 
   let prevDir: 1 | -1 | null = null;
 
@@ -271,14 +271,14 @@ export function fleetBatteryActivity(
 
     if (dir !== 0) {
       if (prevDir !== null && dir !== prevDir) {
-        cycle += 1;
+        passThrough += 1;
       }
 
       prevDir = dir;
     }
   }
 
-  const total = charging + discharging + idle + cycle;
+  const total = charging + discharging + idle + passThrough;
 
   const make = (
     key: BatteryActivityKey,
@@ -293,7 +293,7 @@ export function fleetBatteryActivity(
   return [
     make("charging", charging),
     make("discharging", discharging),
-    make("cycle", cycle),
+    make("pass-through", passThrough),
     make("idle", idle),
   ];
 }

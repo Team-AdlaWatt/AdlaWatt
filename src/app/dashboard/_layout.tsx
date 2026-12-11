@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { Platform } from "react-native";
 import { useEffect, useRef } from "react";
 
+import ElectronicsDetectionManager from "@/components/electronics/ElectronicsDetectionManager";
 import { CriticalWarningProvider } from "@/context/CriticalWarningContext";
 import { MonitoringProvider } from "@/context/MonitoringContext";
 import {
@@ -115,9 +116,11 @@ function ThemedDashboard() {
         />
       )}
       <RouteErrorBoundary>
-        <MonitoringProvider>
+        <MonitoringProvider key={userId ?? "signed-out"}>
           <CriticalWarningProvider>
-            <Slot />
+            <ElectronicsDetectionManager>
+              <Slot />
+            </ElectronicsDetectionManager>
           </CriticalWarningProvider>
         </MonitoringProvider>
       </RouteErrorBoundary>

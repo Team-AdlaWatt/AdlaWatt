@@ -5,6 +5,7 @@ import {
   LOAD_DETECTION_DELTA_W,
   LOAD_RECOVERY_ABSOLUTE_W,
   LOAD_VERIFICATION_MS,
+  MANDATORY_INITIAL_LOAD_DWELL_MS,
 } from "@/constants/battery";
 
 export interface DwellEvaluation {
@@ -105,22 +106,26 @@ export const evaluateAbsoluteLoadDwell = (
   loadW: number | null | undefined,
   startedAt: number | null,
   now: number,
+  dwellMs: number = MANDATORY_INITIAL_LOAD_DWELL_MS,
 ): DwellEvaluation =>
   evaluateDwell(
     isAbsoluteLoadDetected(loadW),
     startedAt,
     now,
+    dwellMs,
   );
 
 export const evaluateAbsoluteRecoveryDwell = (
   loadW: number | null | undefined,
   startedAt: number | null,
   now: number,
+  dwellMs: number = LOAD_VERIFICATION_MS,
 ): DwellEvaluation =>
   evaluateDwell(
     isAbsoluteLoadRecovered(loadW),
     startedAt,
     now,
+    dwellMs,
   );
 
 export const evaluateBaselineRecoveryDwell = (

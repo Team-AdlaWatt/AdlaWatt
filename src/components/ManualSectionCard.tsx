@@ -8,6 +8,8 @@ import {
 
 import AnalyticsChartCard from "@/components/AnalyticsChartCard";
 import AppText from "@/components/ui/AppText";
+import { Touch, Type } from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import {
   useAppColors,
   type AppColors,
@@ -102,7 +104,7 @@ export function ManualSubRow({
               ? "chevron-down"
               : "chevron-forward"
           }
-          size={18}
+          size={DashboardMedium.dashboard.iconSize}
           color={colors.textSecondary}
         />
       </Pressable>
@@ -134,7 +136,8 @@ const getSubRowStyles = (
       justifyContent:
         "space-between",
       paddingVertical: 10,
-      gap: 8,
+      gap: DashboardMedium.dashboard.gap,
+      minHeight: Touch.target,
     },
 
     pressed: {
@@ -145,7 +148,7 @@ const getSubRowStyles = (
       flex: 1,
       color: colors.text,
       fontWeight: "600",
-      fontSize: 14,
+      fontSize: Type.caption,
     },
 
     body: {

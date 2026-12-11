@@ -111,9 +111,9 @@ describe("fleetBatteryActivity", () => {
       point({ bucket_start: "2026-01-01T00:00:00Z", avg_battery: 50 }),
       point({ bucket_start: "2026-01-01T01:00:00Z", avg_battery: 60 }), // up
       point({ bucket_start: "2026-01-01T02:00:00Z", avg_battery: 70 }), // up
-      point({ bucket_start: "2026-01-01T03:00:00Z", avg_battery: 55 }), // down -> cycle
+      point({ bucket_start: "2026-01-01T03:00:00Z", avg_battery: 55 }), // down -> pass-through
       point({ bucket_start: "2026-01-01T04:00:00Z", avg_battery: 55 }), // flat
-      point({ bucket_start: "2026-01-01T05:00:00Z", avg_battery: 57 }), // up -> cycle
+      point({ bucket_start: "2026-01-01T05:00:00Z", avg_battery: 57 }), // up -> pass-through
     ];
 
     const a = fleetBatteryActivity(pts);
@@ -122,13 +122,13 @@ describe("fleetBatteryActivity", () => {
     expect(a.map((s) => s.key)).toEqual([
       "charging",
       "discharging",
-      "cycle",
+      "pass-through",
       "idle",
     ]);
     expect(find("charging").value).toBe(3);
     expect(find("discharging").value).toBe(1);
     expect(find("idle").value).toBe(1);
-    expect(find("cycle").value).toBe(2);
+    expect(find("pass-through").value).toBe(2);
   });
 
   test("ignores empty buckets and returns four zero slices when sparse", () => {

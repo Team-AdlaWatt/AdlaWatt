@@ -2496,7 +2496,7 @@ export interface UnsafeBarPoint {
 export type BatteryActivityKey =
   | "charging"
   | "discharging"
-  | "cycle"
+  | "pass-through"
   | "idle";
 
 export interface BatteryActivitySlice {
@@ -2511,7 +2511,7 @@ export function getBatteryActivityData(
 ): BatteryActivitySlice[] {
   let charging = 0;
   let discharging = 0;
-  let cycle = 0;
+  let passThrough = 0;
   let idle = 0;
 
   groupedMonitoring.forEach(
@@ -2536,9 +2536,9 @@ export function getBatteryActivityData(
           ) {
             discharging += 1;
           } else if (
-            status === "cycle"
+            status === "pass-through"
           ) {
-            cycle += 1;
+            passThrough += 1;
           } else if (
             status === "idle"
           ) {
@@ -2552,7 +2552,7 @@ export function getBatteryActivityData(
   const total =
     charging +
     discharging +
-    cycle +
+    passThrough +
     idle;
 
   const toPercent = (
@@ -2582,10 +2582,10 @@ export function getBatteryActivityData(
       ),
     },
     {
-      key: "cycle",
-      label: "Cycle",
-      value: cycle,
-      percent: toPercent(cycle),
+      key: "pass-through",
+      label: "Pass-Through",
+      value: passThrough,
+      percent: toPercent(passThrough),
     },
     {
       key: "idle",

@@ -12,8 +12,8 @@ import { supabase } from "@/lib/supabase";
    helper recreates the channel on capped exponential backoff
    with jitter, forever while the owner is alive.
    Safety rules, applied uniformly:
-   - Stable per-owner topic, deduped via getChannels (adopt,
-     never stack duplicates on StrictMode remounts).
+   - Stable per-owner topic; matching leftovers are removed
+     and rebuilt, never stacked on StrictMode remounts.
    - removeChannel before every recreate; guaranteed removal
      on stop (unmount / logout / user change).
    - Backoff is capped (30s) and jittered: no hot loops, no
@@ -171,7 +171,7 @@ export function subscribeResilientChannel(
     // Unexpected closes surface via CHANNEL_ERROR/TIMED_OUT.
   };
 
-  const connect = () => {
+  const connect = (rebuildAttempted = false) => {
     if (!isActive()) {
       return;
     }
@@ -188,9 +188,16 @@ export function subscribeResilientChannel(
       ) as ResilientChannel | undefined;
 
     if (reused) {
-      current = reused;
-      options.onChannel?.(reused);
+      // An existing topic is not proof that this owner has a
+      // registered listener. Reusing it as-is leaves `postgres_changes`
+      // unsubscribed for this owner (and can retain a stale callback
+      // from a previous mount). Rebuild the matching topic so the
+      // current `options.build` / `options.onSubscribed` always run.
+      if (rebuildAttempted) {
+        return;
+      }
 
+      void rebuildReusedChannel(reused);
       return;
     }
 
@@ -202,6 +209,23 @@ export function subscribeResilientChannel(
     options.onChannel?.(built);
 
     built.subscribe(handleStatus);
+  };
+
+  const rebuildReusedChannel = async (
+    reused: ResilientChannel,
+  ): Promise<void> => {
+    current = null;
+    options.onChannel?.(null);
+
+    await supabase
+      .removeChannel(reused)
+      .catch(() => {});
+
+    if (!isActive()) {
+      return;
+    }
+
+    connect(true);
   };
 
   const reconnectNow = () => {

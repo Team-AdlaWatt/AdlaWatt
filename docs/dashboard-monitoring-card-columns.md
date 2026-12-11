@@ -30,33 +30,33 @@
 
 | # | UI field | Live raw column | Notes |
 |---|----------|-----------------|-------|
-| 1 | `battery_level` | `INA228 Voltage Percentage` | `%`, integer |
-| 2 | `battery_status` | `INA228 Load Battery status` | `Charging` / `Discharging` / `Cycle` / `Idle` / `Reading Error` |
-| 3 | `time_remaining` | `INA228 Load battery time remaining` | `text`, e.g. `0h 00m` |
-| 4 | `solar_input` | `INA228 Solar Side input` | PV power **W** |
-| 5 | `solar_timer` | `INA228 Solar Side timer` | `interval` |
-| 6 | `solar_voltage` | `INA228 Solar Side voltage` | PV **V** |
-| 7 | `solar_current` | `INA228 Solar Side current` | PV **A** |
-| 8 | `total_energy` | `INA228 Load Side total energy` | **Wh** |
-| 9 | `solar_status` | `INA228 Solar Side solar status` | `Low` / `Moderate` / `High` |
-| 10 | `current_load` | `INA228 Load Side battery load` | **AC Load Output, W** |
-| 11 | `device_status` | `ESP32S3 Status` | `Online` / `Offline` |
-| 12 | `last_seen` | `ESP32S3 Last seen` | `timestamptz` |
-| 13 | `dod_status` | `INA228 Load Side dod_status` | `Safe` / `Unsafe` |
-| 14 | `solar_temperature` | `DS18B20 2 Solar Temp` | °C **Panel Temp** |
-| 15 | `solar_temperature_status` | `DS18B20 2 Solar Temp Status` | `Nominal/Elevated/High/Critical/Critical (rapid rise)/Critical (sensor fault)` |
-| 16 | `interior_temp` | `DHT11 Interior Temp` | °C **Inside Box** |
-| 17 | `interior_temp_status` | `DHT11 Interior Temp Status` | same enum |
-| 18 | `voltage` | `INA228 Voltage` | battery **V** |
-| 19 | `watt_hours` | `INA228 Load Side battery watt_hour` | **usable Wh** (`watt_hours`) |
+| 1 | `battery_level` | `INA226 Voltage Percentage` | `%`, integer |
+| 2 | `battery_status` | `INA226 Load Battery status` | `Charging` / `Discharging` / `Pass-Through` / `Idle` / `Reading Error` |
+| 3 | `time_remaining` | `INA226 Load battery time remaining` | `text`, e.g. `0h 00m` |
+| 4 | `solar_input` | `INA226 Solar Side input` | PV power **W** |
+| 5 | `solar_timer` | `INA226 Solar Side timer` | `interval` |
+| 6 | `solar_voltage` | `INA226 Solar Side voltage` | PV **V** |
+| 7 | `solar_current` | `INA226 Solar Side current` | PV **A** |
+| 8 | `total_energy` | `INA226 Load Side total energy` | **Wh** |
+| 9 | `solar_status` | `INA226 Solar Side solar status` | `Low` / `Moderate` / `High` |
+| 10 | `current_load` | `INA226 Load Side battery load` | **AC Load Output, W** |
+| 11 | `device_status` | `ESP32 Status` | `Online` / `Offline` |
+| 12 | `last_seen` | `ESP32 Last seen` | `timestamptz` |
+| 13 | `dod_status` | `INA226 Load Side dod_status` | `Safe` / `Unsafe` |
+| 14 | `solar_temperature` | `DHT11 2 Solar Temp` | °C **Panel Temp** |
+| 15 | `solar_temperature_status` | `DHT11 2 Solar Temp Status` | `Nominal/Elevated/High/Critical/Critical (rapid rise)/Critical (sensor fault)` |
+| 16 | `interior_temp` | `DHT22 Interior Temp` | °C **Inside Box** |
+| 17 | `interior_temp_status` | `DHT22 Interior Temp Status` | same enum |
+| 18 | `voltage` | `INA226 Voltage` | battery **V** |
+| 19 | `watt_hours` | `INA226 Load Side battery watt_hour` | **usable Wh** (`watt_hours`) |
 | 20 | `heartbeat_expires_at` | `heartbeat_expires_at` | `timestamptz` |
 | 21 | `cumulative_energy_input_wh` | `cumulative_energy_input_wh` | **non-UI `NON_UI_MONITORING_COLUMNS`** |
 | 22 | `cumulative_energy_output_wh` | `cumulative_energy_output_wh` | **non-UI** |
-| 23 | `ESP32S3 Sampled at` | `ESP32S3 Sampled at` | **non-UI** |
+| 23 | `ESP32 Sampled at` | `ESP32 Sampled at` | **non-UI** |
 | 24 | `monitor_id` | `monitor_id` | **`INTERNAL_MONITORING_COLUMNS`** |
 | 25 | `user_id` | `user_id` | **`INTERNAL_MONITORING_COLUMNS`** |
 
-**Dropped / not present:** `battery_temperature`, `battery_temperature_status`, `DS18B20 1 Battery Temp`, `DS18B20 1 Battery Temp Status`. **No `current_load`/`battery_level` raw. `monitoring_history` uses snake_case.** `last_seen`, `device_status`, `heartbeat_expires_at`, `ESP32S3 Sampled at`.
+**Dropped / not present:** `battery_temperature`, `battery_temperature_status`, `DS18B20 1 Battery Temp`, `DS18B20 1 Battery Temp Status`. **No `current_load`/`battery_level` raw. `monitoring_history` uses snake_case.** `last_seen`, `device_status`, `heartbeat_expires_at`, `ESP32 Sampled at`.
 
 ---
 
@@ -65,26 +65,25 @@
 | Card | UI element | Normalized column / source | Live raw / note |
 |------|-----------|----------------------------|-----------------|
 | **`ScreenHeaderCard`** | title / subtitle (`Dashboard`, subtitle) | **`dashboard.home.*` i18n** | **not DB** |
-| **`DeviceOfflineCard`** | title `Device Offline — Paused` / `You're offline — showing last readings.`, subtitle `Last seen {{time}}`/`Last seen unavailable`, right `last updated`, **SVG dot** | `device_status`, `last_seen`, `stale`, `connected`, `cachedAt`, `deviceOffline`, `phoneOffline`, `showStatusBanner`, `lastSeenLabel`, `lastUpdatedLabel`, `StatusDot` | `ESP32S3 Status`, `ESP32S3 Last seen`; `useConnectivity`, `useMonitoringContext`; **no emoji** |
-| **`PvCard` "PV Input (Solar)"** | header value **PV Input W** + `live rate`, `W` | `monitoring.solar_input` | `INA228 Solar Side input` |
-| | status pill | `monitoring.solar_status` | `INA228 Solar Side solar status` |
-| | **PV Voltage** | `monitoring.solar_voltage`, `V` | `INA228 Solar Side voltage` |
-| | **PV Current** | `monitoring.solar_current`, `A` | `INA228 Solar Side current` |
-| | **Solar Yield / Last Yield** | **`—` (not bound; no column)** | currently hardcoded `—` |
-| | **Panel Temp (DS18B20)** `°C (Warm/Optimal)` | `monitoring.solar_temperature` | `DS18B20 2 Solar Temp`; `solar_temperature_status` exists, not shown here |
-| | `online` + spinning | `deviceOnline`, `stale`, `MonitoringContext`, `solar_input`, `reduceMotion` | `ESP32S3 Status`, `last_seen` |
-| **`BatteryStatusCard` "Battery Bank"** | header **%** + **`X Wh usable • …`** | `monitoring.battery_level`, `usableWh` | `INA228 Voltage Percentage`; `watt_hours` + `BATTERY_USABLE_WH`/`BATTERY_RESERVE_WH` |
-| | status `resolveBatLabel` `Charging/Discharging/Standby/Charge Needed/Offline/Reading Error` | `monitoring.battery_status`, `cutoff`, `online` | `INA228 Load Battery status`; **20% `BATTERY_RESERVE_WH=151.2 Wh`**; 30–40% warn |
-| | **Voltage** | `monitoring.voltage`, `V` | `INA228 Voltage` |
-| | **Current** | **`—` (not bound; no column)** | hardcoded `—` |
+| **`DeviceOfflineCard`** | title `Device Offline — Paused` / `You're offline — showing last readings.`, subtitle `Last seen {{time}}`/`Last seen unavailable`, right `last updated`, **SVG dot** | `device_status`, `last_seen`, `stale`, `connected`, `cachedAt`, `deviceOffline`, `phoneOffline`, `showStatusBanner`, `lastSeenLabel`, `lastUpdatedLabel`, `StatusDot` | `ESP32 Status`, `ESP32 Last seen`; `useConnectivity`, `useMonitoringContext`; **no emoji** |
+| **`PvCard` "PV Input (Solar)"** | header value **PV Input W** + `live rate`, `W` | `monitoring.solar_input` | `INA226 Solar Side input` |
+| | status pill | `monitoring.solar_status` | `INA226 Solar Side solar status` |
+| | **PV Voltage** | `monitoring.solar_voltage`, `V` | `INA226 Solar Side voltage` |
+| | **PV Current** | `monitoring.solar_current`, `A` | `INA226 Solar Side current` |
+| | **Solar Timer** | `monitoring.solar_timer` | `INA226 Solar Side timer` |
+| | **Panel Temp (DHT11)** `°C • status` | `monitoring.solar_temperature`, `monitoring.solar_temperature_status` | `DHT11 2 Solar Temp`, `DHT11 2 Solar Temp Status` |
+| | `online` + spinning | `deviceOnline`, `stale`, `MonitoringContext`, `solar_input`, `reduceMotion` | `ESP32 Status`, `last_seen` |
+| **`BatteryStatusCard` "Battery Bank"** | header **%** + **`X Wh usable • …`** | `monitoring.battery_level`, `usableWh` | `INA226 Voltage Percentage`; `watt_hours` + `BATTERY_USABLE_WH`/`BATTERY_RESERVE_WH` |
+| | status `resolveBatLabel` `Charging/Discharging/Standby/Charge Needed/Offline/Reading Error` | `monitoring.battery_status`, `cutoff`, `online` | `INA226 Load Battery status`; **20% `BATTERY_RESERVE_WH=151.2 Wh`**; 30–40% warn |
+| | **Voltage** | `monitoring.voltage`, `V` | `INA226 Voltage` |
+| | **Time Remaining** | `monitoring.time_remaining` | `INA226 Load battery time remaining` |
 | | **20% Cutoff** | **`BATTERY_RESERVE_WH=151.2 Wh` constant** | not a DB col |
-| | **Inside Box (DHT11)** `°C • —% RH` | `monitoring.interior_temp`; **RH `—`** | `DHT11 Interior Temp`; `interior_temp_status` exists not shown; **no humidity column** |
-| | `dod_status` | `monitoring.dod_status` | `INA228 Load Side dod_status`; **not displayed here** |
-| | `time_remaining` | `monitoring.time_remaining` | `INA228 Load battery time remaining`; **not displayed here** |
-| **`AcLoadCard` "AC Load Output"** | header **AC Load W** + est time + `•` | `monitoring.current_load`, `netDrain`, `usableWh`, `cutoff` | `INA228 Load Side battery load`, `INA228 Solar Side input`, `watt_hours` |
+| | **Inside Box (DHT22)** `°C • status` | `monitoring.interior_temp`, `monitoring.interior_temp_status` | `DHT22 Interior Temp`, `DHT22 Interior Temp Status`; **no humidity column** |
+| | `dod_status` | `monitoring.dod_status` | `INA226 Load Side dod_status`; rendered through protection + advisory output |
+| **`AcLoadCard` "AC Load Output"** | header **AC Load W** + est time + `•` | `monitoring.current_load`, `netDrain`, `usableWh`, `cutoff` | `INA226 Load Side battery load`, `INA226 Solar Side input`, `watt_hours` |
 | | **AC Voltage** | **`220 V` synthetic (online, `!cutoff`, `loadV`); `0`/`—`** | **not a DB column** |
 | | **Load Current** `A` | `loadW / 220`, `loadV` | **derived**, not DB `solar_current` |
-| | **Consumed / Last Used** `Wh` | `monitoring.total_energy`, `Wh` | `INA228 Load Side total energy` |
+| | **Consumed / Last Used** `Wh` | `monitoring.total_energy`, `Wh` | `INA226 Load Side total energy` |
 | | **Inverter X W (Exempt idle)** | **`INVERTER_IDLE_W=6`** | constant; `online`, `cutoff` |
 | | **Devices X W** | `loadW - inverterW` (`applianceW`) | derived `current_load` |
 | | **View (n)** electronics | `electronics` table + `fetchSelectedElectronics` count | **`electronics`, NOT `monitoring`** |
@@ -99,7 +98,7 @@
 ## C. Non-UI / not columns
 
 - `monitoring` **`INTERNAL_MONITORING_COLUMNS`** `monitor_id`, `user_id`.
-- `monitoring` **`NON_UI_MONITORING_COLUMNS`** `cumulative_energy_input_wh`, `cumulative_energy_output_wh`, `ESP32S3 Sampled at`.
+- `monitoring` **`NON_UI_MONITORING_COLUMNS`** `cumulative_energy_input_wh`, `cumulative_energy_output_wh`, `ESP32 Sampled at`.
 - **`AC Voltage=220`, `Load Current`, `usableWh`, `netDrain`, `applianceW`, `inverterW`, `headroom`, `advisory`, `cutoff`, `warning`, `fillPct`, `estHoursLeft`, `Solar Yield`, `Battery Current`, `RH`, `%`, `W`, `Wh`, `A`, `V`, `°C`.** `INVERTER_IDLE_W=6`, `INVERTER_EFFICIENCY=0.9`, `BATTERY_CAPACITY_WH=756`, `BATTERY_USABLE_WH=604.8`, `BATTERY_RESERVE_WH=151.2`, `BATTERY_DOD=0.8`, `MAX_SAFE_LOAD_W=600`, `computeWattCap`, `formatHours`.
 - **`electronics`** separate (`app_id`, `user_id`, `electronics_name`, `type`, `catalog_key`, `watts`, `selection`, `archive`, `image_url`, `created_at`, `date_created`).
 - **`weather`/`forecast`, `activity_logs`, `notifications`, `users`, `components`.**
@@ -114,10 +113,9 @@
 
 ## Honest gaps (current UI, not introduced here)
 
-- `PvCard` **Solar Yield** + `BatteryStatusCard` **Current** + battery **`% RH`** = **`—`, no column.**
+- `PvCard` **Solar Yield** + battery **`% RH`** = **no matching `monitoring` column.**
 - `AcLoadCard` `AC Voltage=220`, `Load Current` derived; **not** DB `solar_current`.
-- `BatteryStatusCard` `interior_temp_status`, `dod_status`, `solar_temperature_status`, `time_remaining` not always displayed.
 - `PowerHeadroomCard`, `BatteryProtectionPanels`, `SystemAdvisoryBanner` **derived**, not direct columns.
-- `formatMetric` → **`—`** for null/offline.
+- `formatMetric` → **`--`** for invalid numeric; `m` → **`—`** for invalid numeric; **offline doesn’t clear last-known readings**.
 
 **No DB changes needed; `monitoring` column names are correct.**

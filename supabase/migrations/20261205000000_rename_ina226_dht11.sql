@@ -1,20 +1,21 @@
 begin;
 
 -- ============================================================
--- Hardware rename: INA219 -> two INA226 sensors, DHT22 -> DHT11.
+-- Hardware rename: INA219 -> two INA226 sensors. DHT22 + DHT11
+-- remain individual public.components (not a typo/alias).
 --
 --   public.components:
 --     'INA219' (+ legacy 'voltage sensor') ->
 --        'INA226 Solar' (+ new 'INA226 Load' row per user)
---     'DHT22'  -> 'DHT11'
+--     'DHT22' kept; not folded/deleted into 'DHT11'
 --   public.monitoring:
 --     rename 13 raw 'INA219 ...' columns -> 'INA226 ...'
 --     rename 'DHT22 Interior Temp'        -> 'DHT11 Interior Temp'
 --     rename 'DHT22 Interior Temp Status' -> 'DHT11 Interior Temp Status'
 --
 -- Safe on the live schema:
---   * unique (user_id, component_name) respected (collision-safe folds
---     BEFORE rename + dedupe; no rename target pre-exists for its user)
+--   * unique (user_id, component_name) respected; no rename target
+--     pre-exists for its user; no same-name component dedupe
 --   * component_name NOT NULL + trim-nonempty check respected
 --   * status NOT NULL DEFAULT false preserved (bool_or for folded rows)
 --   * components_user_name_unique / components_name_check /
@@ -52,26 +53,8 @@ where l.user_id = c.user_id
 delete from public.components l
 where lower(btrim(l.component_name)) in ('ina219', 'voltage sensor');
 
--- 1b) DHT22 -> DHT11
-update public.components c
-set component_name = 'DHT11'
-where lower(btrim(c.component_name)) = 'dht22'
-  and not exists (
-    select 1 from public.components x
-    where x.user_id = c.user_id
-      and x.component_name = 'DHT11'
-  );
-
-update public.components c
-set status = coalesce(c.status, false)
-       or coalesce(l.status, false)
-from public.components l
-where l.user_id = c.user_id
-  and c.component_name = 'DHT11'
-  and lower(btrim(l.component_name)) = 'dht22';
-
-delete from public.components l
-where lower(btrim(l.component_name)) = 'dht22';
+-- 1b) DHT22 is an individual component. Do NOT fold/delete it
+--     into DHT11; they are distinct parts, not typos/aliases.
 
 -- ------------------------------------------------------------
 -- 2) public.components : two individual INA226 sensors
@@ -93,41 +76,10 @@ where c.component_name = 'INA226 Solar'
 on conflict (user_id, component_name) do nothing;
 
 -- ------------------------------------------------------------
--- 3) public.components : dedupe + canonical backfill (8 parts)
+-- 3) public.components : canonical backfill
+--    Do NOT dedupe/remove components just because names match;
+--    keep distinct component_id rows.
 -- ------------------------------------------------------------
-
-with ranked as (
-  select
-    component_id,
-    row_number() over (
-      partition by user_id, component_name
-      order by coalesce(status, false) desc, component_id::text
-    ) as rn,
-    bool_or(coalesce(status, false)) over (
-      partition by user_id, component_name
-    ) as any_active
-  from public.components
-)
-update public.components c
-set status = ranked.any_active
-from ranked
-where c.component_id = ranked.component_id
-  and ranked.rn = 1
-  and coalesce(c.status, false) is distinct from ranked.any_active;
-
-with ranked as (
-  select
-    component_id,
-    row_number() over (
-      partition by user_id, component_name
-      order by coalesce(status, false) desc, component_id::text
-    ) as rn
-  from public.components
-)
-delete from public.components c
-using ranked
-where c.component_id = ranked.component_id
-  and ranked.rn > 1;
 
 insert into public.components (user_id, component_name, status)
 select u.id, expected.component_name, false
@@ -138,6 +90,7 @@ cross join unnest(array[
   'INA226 Load',
   'DS18B20',
   'DHT11',
+  'DHT22',
   'Relay Module 5V 1 Channel',
   'SPI TFT Display',
   '5V DC Fan'

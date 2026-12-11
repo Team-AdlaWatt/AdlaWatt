@@ -20,7 +20,7 @@
 
 ## Abstract
 
-Households in outage-prone areas lack affordable, safe backup power that is easy to run and monitor. **AdlaWatt** combines a transportable off-grid solar harvesting system with an ESP32-S3 sensor stack and a Supabase-backed Expo/React Native app. The system charges a 12 V / 60 Ah battery bank, supplies compatible appliances up to 600 W through a built-in AC outlet, and streams battery, solar, load, and temperature telemetry live. A **safety-aware appliance recommendation** engine labels each appliance **OK to use** or **Not advisable** from remaining energy, battery voltage, and **exact power draw**, and **mandatory plug-in registration** captures new loads above 8 W so tracking stays accurate. **Online-gated notifications**, historical **CSV/PDF** reports, a **read-only admin dashboard**, and a synced **User Manual** support safe everyday use. As an academic capstone (**SDG 7 — Affordable and Clean Energy**), the project is evaluated with a single prototype in selected households in Sto. Niño, Manolo Fortich, Bukidnon, Philippines, with usability measured via the **System Usability Scale (SUS)**. *(Formal outcome metrics and SUS score are reported in the manuscript; not duplicated here.)*
+Households in outage-prone areas lack affordable, safe backup power that is easy to run and monitor. **AdlaWatt** combines a transportable off-grid solar harvesting system with an ESP32-S3 sensor stack and a Supabase-backed Expo/React Native app. The system charges a 12 V / 60 Ah battery bank, supplies compatible appliances up to 600 W through a built-in AC outlet, and streams battery, solar, load, and temperature telemetry live. A **safety-aware appliance recommendation** engine labels each appliance **OK to use** or **Not advisable** from remaining energy, battery voltage, and **exact power draw**, and **mandatory plug-in registration** captures new loads above 7 W so tracking stays accurate. **Online-gated notifications**, historical **CSV/PDF** reports, a **read-only admin dashboard**, and a synced **User Manual** support safe everyday use. As an academic capstone (**SDG 7 — Affordable and Clean Energy**), the project is evaluated with a single prototype in selected households in Sto. Niño, Manolo Fortich, Bukidnon, Philippines, with usability measured via the **System Usability Scale (SUS)**. *(Formal outcome metrics and SUS score are reported in the manuscript; not duplicated here.)*
 
 ---
 
@@ -64,7 +64,7 @@ Electricity interruptions are common for outage-prone households, and commercial
 1. Harvest and store solar energy in a lockable transportable enclosure (12 V / 60 Ah).
 2. Measure battery, solar, load, and temperature with an ESP32-S3 and canonical sensors; report live and historical data to a mobile app.
 3. Recommend safe appliance use (**OK to use** / **Not advisable**) from remaining energy, voltage, and exact appliance wattage.
-4. Capture newly plugged-in loads above 8 W through **mandatory registration** to keep tracking accurate.
+4. Capture newly plugged-in loads above 7 W through **mandatory registration** to keep tracking accurate.
 5. Notify users of critical conditions **only while the unit is online**; offer alert email, offline reminders, and vibration.
 6. Provide a role-gated **read-only admin** dashboard for monitoring.
 7. Evaluate usability with **SUS** on a deployed prototype.
@@ -99,11 +99,11 @@ Electricity interruptions are common for outage-prone households, and commercial
 > **Scope note:** The manuscript defines the core scope. Features marked **(implementation addition)** are present in the app but extend beyond the manuscript's stated scope.
 
 - **Real-Time Monitoring** — Battery status, voltage, energy, current load, depth of discharge, solar input, solar voltage/current, temperature readings, and device status, all updating live.
-- **Appliance Recommendations** — Each appliance is labeled **OK to use** or **Not advisable** based on remaining battery energy, voltage, and power draw. Appliances carry one **exact wattage (1–600 W)**; a new load above 8 W triggers **mandatory plug-in registration** (name, exact watts, area, optional photo, **Detected / Recent / Catalog**; **Recent** re-adds a previously registered item only if its watts match what's now plugged in within tolerance and are still inside current load; re-select, no duplicate) before tracking.
+- **Appliance Recommendations** — Each appliance is labeled **OK to use** or **Not advisable** based on remaining battery energy, voltage, and power draw. Appliances carry one **exact wattage (1–600 W)**; a new load above 7 W triggers **mandatory plug-in registration** (name, exact watts, area, optional photo, **Detected / Recent / Catalog**; **Recent** re-adds a previously registered item only if its watts match what's now plugged in within tolerance and are still inside current load; re-select, no duplicate) before tracking.
 - **Weather Information** — Current temperature, condition, and location. *(The 5-day solar forecast and Bukidnon location snapping are implementation additions.)*
 - **Notifications** — Critical battery, temperature, solar, load, and device-status alerts. *(Online-gated hardware/stale alerts, **Device Offline**, alert-only email, vibration, and offline reminders are implementation additions.)* Hardware and stale alerts run only while the unit is **Online**; email is sent for alerts only.
 - **Historical Data & Reports** — Charts and reports over selected date ranges and frequencies. *(Rolling Daily/Weekly/Monthly/Yearly, scrollable charts with pinned axis and 0–160 W scale, **Generate Overall Report**, CSV/PDF export via share sheet + **Device storage** + **Open file** are implementation additions.)*
-- **Device Status** — Live **Active / Inactive** for the canonical eight parts: **ESP32-S3, INA228 Solar, INA228 Load, DS18B20, DHT11, Relay Module 5V 1 Channel, SPI TFT Display, 5V DC Fan**; all Inactive when the ESP32 is offline.
+- **Device Status** — Live **Active / Inactive** for the canonical eight parts: **ESP32-S3, INA226 Solar, INA226 Load, DS18B20, DHT11, Relay Module 5V 1 Channel, SPI TFT Display, 5V DC Fan**; all Inactive when the ESP32 is offline.
 - **Activity Logs** — A history of system events, separate from notifications.
 - **Admin Dashboard (implementation addition)** — Role-gated, read-only in-app dashboard, exactly two screens (**Analytics** + **Users**); admin RLS SELECT for per-user data; pinned light mode + English-only; no admin content in the household User Manual.
 - **Personalization (implementation addition)** — Dark mode, font size and family, language (English, Filipino, Cebuano), vibration, and email notifications.
@@ -133,10 +133,16 @@ The **power path** and **data path** are separate. Solar energy charges the batt
 
 ### Data collection and processing
 
-- **Sensing** — ESP32-S3 samples solar/load voltage + current (INA228 Solar/Load), solar-panel temperature (DS18B20), interior temperature (DHT11), derives battery state, drives relay + fan, renders SPI TFT.
+- **Sensing** — ESP32-S3 samples solar/load voltage + current (INA226 Solar/Load), solar-panel temperature (DS18B20), interior temperature (DHT11), derives battery state, drives relay + fan, renders SPI TFT.
 - **Transport** — Telemetry sent over Wi-Fi to **Supabase**; live `monitoring`; append-only `monitoring_history`.
 - **Processing** — App computes depth of discharge, runtime, energy Wh, appliance safety; **battery model** = **756 Wh nominal / 151.2 Wh reserve / 604.8 Wh usable** (12.6 V × 60 Ah @ 80% DoD) + **6 W inverter idle @ 90% efficiency**; rolling analytics; online-gated notifications.
-- **Registration** — New loads >8 W require mandatory registration before tracking.
+
+### Canonical 3S Li-ion rested-voltage table
+
+AdlaWatt saves the provided **101-row / 1%-step** table in `src/services/socTable.ts` as `SOC_TABLE`. Each row preserves **Voltage**, **SoC**, **DoD**, **Remaining Energy (Wh)**, and **Notes**. Key points are **`12.60 V → 100% → 756.0 Wh`**, **`12.20 V → 80% → 604.8 Wh`**, **`11.40 V → 50% → 378.0 Wh`**, **`10.80 V → 20% → 151.2 Wh`** (recommended **80% DoD** cutoff; `CAUTION_VOLTAGE=10.8`, `CAUTION_SOC=20`), **`10.50 V → 10% → 75.6 Wh`**, **`9.00 V → 0% → 0.0 Wh`**, and notes `Full Charge`, `Halfway`, `Low Warning`, `Recommended Cutoff (80% DoD)`, `Critical`, `Empty / Safe Cutoff`. Table `0% = 9.00 V`; **hardware BMS ~8.4 V cutoff is separate**.
+
+Battery constants remain **`BATTERY_CAPACITY_WH=756`**, **`BATTERY_RESERVE_WH=151.2`**, **`BATTERY_USABLE_WH=604.8`**, **`BATTERY_CAPACITY_AH=60`**, **`BATTERY_NOMINAL_VOLTAGE=12.6`**, **`BATTERY_DOD=0.8`**. `SOC_TABLE_CAPACITY_WH=756`, `SOC_TABLE_RESERVE_WH=151.2`, `SOC_TABLE_USABLE_WH=604.8`, `SOC_TABLE_RESERVE_SOC=20`. `DoD = 100 − SoC`; `Remaining Wh = 756 × SoC/100` saved per row. Voltage-only SoC is an estimate; prefer energy counting; not factory-verified. Safety remains **`CAUTION_VOLTAGE=10.8`**, **`CAUTION_SOC=20`**, **`UNSAFE_VOLTAGE=10.6`**, **`Unsafe`**, never clear `Unsafe`, no app-only reliance on firmware cutoff. `applySocTableToBatteryState` is applied in recommendation selection and notification selection; table `soc` + `remainingWh` are **conservative minimums** (`soc=min(existing,table)`, `remainingWh=min(existing,table)`), `dod=Unsafe` if already `Unsafe` or `soc<=20`. `remainingWhFromSoc` returns saved printed Wh for integer SoC; fractional SoC is linear on `756` Wh. Raw upstream `monitoring` `battery_level` / `watt_hours` / `dod_status` are preserved; app `watt_hours` can still override table-derived totals; no Supabase schema rewrite is applied. This repo does not include firmware changes; the ESP32 sketch is maintained separately.
+- **Registration** — New loads >7 W require mandatory registration before tracking.
 - **Storage** — Supabase PostgreSQL + Realtime + Storage; no secrets in repo; `.env.local` not committed.
 
 ### Evaluation design
@@ -163,8 +169,8 @@ The **power path** and **data path** are separate. Solar energy charges the batt
 | Component | Purpose |
 |---|---|
 | ESP32-S3 | Main controller and Wi-Fi communication |
-| INA228 Solar | Solar voltage / current monitor |
-| INA228 Load | Load voltage / current monitor |
+| INA226 Solar | Solar voltage / current monitor |
+| INA226 Load | Load voltage / current monitor |
 | DS18B20 | Solar panel temperature |
 | DHT11 | Interior temperature |
 | Relay Module 5V 1 Channel | Load control |
@@ -190,7 +196,7 @@ The manuscript limits compatible appliances to **600 W total** and excludes high
 | Charts | react-native-gifted-charts |
 | Reports | jsPDF (web) and expo-print (native), plus CSV |
 | Alerts | In-app + AgentMail email via a Supabase Edge Function |
-| Firmware | ESP32-S3 (`integrated_firmware.ino`, `firmware/`, `AdlaWattDisplay.h`) |
+| Firmware | ESP32-S3 — maintained outside this repository |
 | App version | 1.0.0 |
 
 ### Requirements
@@ -292,7 +298,7 @@ Using AdlaWatt requires an AdlaWatt account. Download the Android app, then sign
 
 - **Auth** — username/email + password, or **Continue with Google**; email confirmation; password reset. *(implementation addition)*
 - **Dashboard** — live monitoring; offline banner; last cached readings.
-- **Electronics** — exact 1–600 W; **OK to use / Not advisable**; **mandatory registration** for loads >8 W; catalog + custom + archive.
+- **Electronics** — exact 1–600 W; **OK to use / Not advisable**; **mandatory registration** for loads >7 W; catalog + custom + archive.
 - **Analytics** — rolling Daily/Weekly/Monthly/Yearly; **Generate Overall Report**; CSV/PDF.
 - **Notifications** — online-gated; alert email; reminders; vibration.
 - **Components** — canonical 8 parts; inactive when offline.
@@ -364,7 +370,7 @@ The admin area is pinned to light mode and English-only, so household theme and 
 ## Data Availability
 
 - **Generated telemetry** — app reads `monitoring` + `monitoring_history`; analytics/reports derive from `monitoring_history`; no re-collection needed for reproduction of **app behavior**, but **formal results** need the evaluation data from the manuscript.
-- **Sensor sources** — on-unit ESP32-S3 + INA228 + DS18B20 + DHT11; sent to **Supabase**.
+- **Sensor sources** — on-unit ESP32-S3 + INA226 + DS18B20 + DHT11; sent to **Supabase**.
 - **External source** — **OpenWeatherMap** (weather); needs your key; location snapping uses local `src/data/weather.json` (467 Bukidnon places); no PII in weather.
 - **App data sources** — Supabase tables; local cached readings; `electronics`; `notifications`; `activity_logs`; `components`.
 
@@ -387,7 +393,7 @@ The admin area is pinned to light mode and English-only, so household theme and 
 ## Reproducing the Results
 
 1. **Code** — clone `revision`; `npm install`; configure `.env.local`; apply `supabase/migrations/` (not `--include-all`); `npm start`.
-2. **App behavior** — verify `npm run typecheck`, `npx eslint .`, `npx jest --ci` (**63 suites / 1033 tests**); run on Android; confirm canonical 8 parts, exact 1–600 W, mandatory >8 W registration, online-gated notifications, CSV/PDF, admin read-only.
+2. **App behavior** — verify `npm run typecheck`, `npx eslint .`, `npx jest --ci` (**63 suites / 1033 tests**); run on Android; confirm canonical 8 parts, exact 1–600 W, mandatory >7 W registration, online-gated notifications, CSV/PDF, admin read-only.
 3. **Manual parity** — `docs/USER-MANUAL.md` v1.1 + in-app mirror; no admin guide.
 4. **Formal research results** — SUS + field outcomes require the **manuscript/evaluation data**; **not fully reproducible from this repo alone**; no invented numbers. **Expected runtime:** `jest` ~1 min; Android bundle ~2 min; not benchmarked clean-machine here. **Honest status:** not visually verified on device from this environment.
 
@@ -430,9 +436,6 @@ AdlaWatt/
 ├── skills/                  # agent skills (DESIGNER.md, DEVELOPER.md)
 ├── scripts/                 # utility scripts
 ├── android/                 # native Android project
-├── firmware/                # ESP32 firmware sources
-├── integrated_firmware.ino
-├── AdlaWattDisplay.h
 ├── app.json                 # Expo config
 ├── eas.json                 # EAS build/config
 ├── package.json
@@ -447,7 +450,7 @@ AdlaWatt/
 **Current, verifiable results (this repo, app v1.0.0):**
 
 - Live monitoring + canonical 8-part system health.
-- Exact 1–600 W appliance recommendation; safe **OK to use / Not advisable**; mandatory >8 W registration.
+- Exact 1–600 W appliance recommendation; safe **OK to use / Not advisable**; mandatory >7 W registration.
 - Online-gated notifications; **Device Offline**; alert email; offline reminders; vibration.
 - Rolling analytics + **CSV/PDF**; scrollable charts; pinned axis; **0–160 W**; default 7-day report.
 - Read-only **2-screen admin**; admin RLS + SECURITY DEFINER fleet RPCs; pinned light + English.
@@ -482,7 +485,7 @@ An ESP32-S3 reads voltage, current, and temperature sensors, sends readings to S
 
 ### What appliances can AdlaWatt power?
 
-Compatible household appliances up to **600 W total** through the built-in AC outlet. High-power appliances such as air-conditioners, washing machines, and electric stoves are excluded. The app compares remaining energy, battery voltage, and appliance **exact** power draw to label items **OK to use** / **Not advisable**; new loads above 8 W require mandatory registration.
+Compatible household appliances up to **600 W total** through the built-in AC outlet. High-power appliances such as air-conditioners, washing machines, and electric stoves are excluded. The app compares remaining energy, battery voltage, and appliance **exact** power draw to label items **OK to use** / **Not advisable**; new loads above 7 W require mandatory registration.
 
 ### Is AdlaWatt available for purchase?
 
@@ -507,7 +510,7 @@ Developed by the **AdlaWatt Research and Development Team** at **Northern Bukidn
 - **README restructure** — academic front-door order; added Abstract, Background & Objectives, Methodology, Data Availability, Reproducing the Results, Results, Team & Acknowledgments, Citation, Contact.
 - **User Manual v1.1** — in-app + `docs/USER-MANUAL.md` synced; OTA-published.
 - **Notifications** — hardware + *Monitoring Data Stale* gated to **Online**; **Device Offline**; **alert-only email**; offline reminders; vibration.
-- **Electronics** — **single exact wattage (1–600 W)**; **mandatory plug-in registration** >8 W; canonical **8-component** naming; catalog + custom + archive.
+- **Electronics** — **single exact wattage (1–600 W)**; **mandatory plug-in registration** >7 W; canonical **8-component** naming; catalog + custom + archive.
 - **Analytics** — rolling **Daily/Weekly/Monthly/Yearly**; **Generate Overall Report**; manual From/To; CSV/PDF; **share sheet + Device storage + Open file**; scrollable charts; **0–160 W**.
 - **Admin Dashboard** — **2 read-only screens** (Analytics + Users); admin RLS + SECURITY DEFINER fleet RPCs; pinned light + English; no bell/export/editing.
 - **Bukidnon weather snapping**, **4-day** + **5-day** forecasts, **appliance catalog**, **battery model**, **self-hosted auth**, **EN/FIL/CEB**, **17-chart CSV/PDF analytics**.

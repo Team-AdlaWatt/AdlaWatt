@@ -21,6 +21,8 @@ import {
   SOLAR_TEMPERATURE_STATUS_VALUES,
   TEMPERATURE_STATUS_VALUES,
   getMissingMonitoringColumns,
+  isBatteryCharging,
+  isBatteryDischarging,
   isBatteryReadingError,
   isMonitoringRow,
   normalizeMonitoringRow,
@@ -30,30 +32,30 @@ import {
 const row: MonitoringRow = {
   monitor_id: 1,
   user_id: "user-1",
-  "INA228 Voltage Percentage": 80,
-  "INA228 Load Battery status": "Charging",
-  "INA228 Load battery time remaining": "5h 00m",
-  "INA228 Solar Side input": 100,
-  "INA228 Solar Side timer": "00:00:00",
-  "INA228 Solar Side voltage": 18,
-  "INA228 Solar Side current": 5,
-  "INA228 Load Side total energy": 1200,
-  "INA228 Solar Side solar status": "Moderate",
-  "INA228 Load Side battery load": 50,
-  "ESP32S3 Status": "Online",
-  "ESP32S3 Last seen": "2026-11-12T10:00:00.000Z",
-  "INA228 Load Side dod_status": "Safe",
-  "DS18B20 2 Solar Temp": 35,
-  "DS18B20 2 Solar Temp Status": "Nominal",
-  "DHT11 Interior Temp": 28,
-  "DHT11 Interior Temp Status": "Nominal",
-  "INA228 Voltage": 12.6,
-  "INA228 Load Side battery watt_hour": 500,
+  "INA226 Voltage Percentage": 80,
+  "INA226 Load Battery status": "Charging",
+  "INA226 Load battery time remaining": "5h 00m",
+  "INA226 Solar Side input": 100,
+  "INA226 Solar Side timer": "00:00:00",
+  "INA226 Solar Side voltage": 18,
+  "INA226 Solar Side current": 5,
+  "INA226 Load Side total energy": 1200,
+  "INA226 Solar Side solar status": "Moderate",
+  "INA226 Load Side battery load": 50,
+  "ESP32 Status": "Online",
+  "ESP32 Last seen": "2026-11-12T10:00:00.000Z",
+  "INA226 Load Side dod_status": "Safe",
+  "DHT11 2 Solar Temp": 35,
+  "DHT11 2 Solar Temp Status": "Nominal",
+  "DHT22 Interior Temp": 28,
+  "DHT22 Interior Temp Status": "Nominal",
+  "INA226 Voltage": 12.6,
+  "INA226 Load Side battery watt_hour": 500,
   cumulative_energy_input_wh: 1000,
   cumulative_energy_output_wh: 900,
   heartbeat_expires_at:
     "2026-11-12T10:00:10.000Z",
-  "ESP32S3 Sampled at":
+  "ESP32 Sampled at":
     "2026-11-12T10:00:00.000Z",
 };
 
@@ -96,7 +98,7 @@ describe("monitoring column contract", () => {
     expect(BATTERY_STATUS_VALUES).toEqual([
       "Charging",
       "Discharging",
-      "Cycle",
+      "Pass-Through",
       "Idle",
       "Reading Error",
     ]);
@@ -127,7 +129,7 @@ describe("monitoring column contract", () => {
       "Safe",
       "Unsafe",
     ]);
-    expect(MONITORING_SCHEMA_VERSION).toBe(9);
+    expect(MONITORING_SCHEMA_VERSION).toBe(10);
   });
 
   test("recognizes the Reading Error battery status", () => {
@@ -141,6 +143,19 @@ describe("monitoring column contract", () => {
       isBatteryReadingError(null),
     ).toBe(false);
   });
+
+  test("Pass-Through retains charging and discharging behavior", () => {
+    expect(isBatteryCharging("Pass-Through")).toBe(
+      true,
+    );
+    expect(
+      isBatteryDischarging("Pass-Through"),
+    ).toBe(true);
+    expect(isBatteryCharging("Idle")).toBe(false);
+    expect(isBatteryDischarging("Idle")).toBe(
+      false,
+    );
+  });
 });
 
 describe("row guard", () => {
@@ -153,7 +168,7 @@ describe("row guard", () => {
 
   test("reports missing columns", () => {
     const {
-      "ESP32S3 Last seen": _lastSeen,
+      "ESP32 Last seen": _lastSeen,
       cumulative_energy_input_wh:
         _input,
       ...partial
@@ -165,7 +180,7 @@ describe("row guard", () => {
     expect(
       getMissingMonitoringColumns(partial),
     ).toEqual([
-      "ESP32S3 Last seen",
+      "ESP32 Last seen",
       "cumulative_energy_input_wh",
     ]);
   });
@@ -209,8 +224,8 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA228 Voltage Percentage": "42",
-        "DHT11 Interior Temp": "31.5",
+        "INA226 Voltage Percentage": "42",
+        "DHT22 Interior Temp": "31.5",
       });
 
     expect(normalized.battery_level).toBe(42);
@@ -227,7 +242,7 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA228 Load Battery status":
+        "INA226 Load Battery status":
           "Reading Error",
       });
 
@@ -236,15 +251,16 @@ describe("normalization", () => {
     );
   });
 
-  test("keeps the Cycle battery status", () => {
+  test("keeps the Pass-Through battery status", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA228 Load Battery status": "Cycle",
+        "INA226 Load Battery status":
+          "Pass-Through",
       });
 
     expect(normalized.battery_status).toBe(
-      "Cycle",
+      "Pass-Through",
     );
   });
 
@@ -252,9 +268,9 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "DS18B20 2 Solar Temp Status":
+        "DHT11 2 Solar Temp Status":
           "Critical (rapid rise)",
-        "DHT11 Interior Temp Status":
+        "DHT22 Interior Temp Status":
           "Critical (sensor fault)",
       });
 
@@ -274,10 +290,10 @@ describe("normalization", () => {
     const normalized =
       normalizeMonitoringRow({
         ...row,
-        "INA228 Load Battery status": "Bogus",
-        "ESP32S3 Status": "Unknown",
-        "DS18B20 2 Solar Temp Status": "Hot",
-        "ESP32S3 Last seen": "not-a-date",
+        "INA226 Load Battery status": "Bogus",
+        "ESP32 Status": "Unknown",
+        "DHT11 2 Solar Temp Status": "Hot",
+        "ESP32 Last seen": "not-a-date",
         heartbeat_expires_at: "not-a-date",
       });
 
@@ -296,8 +312,8 @@ describe("normalization", () => {
     expect(
       normalizeMonitoringRow({
         ...row,
-        "INA228 Load Side dod_status": null,
-        "INA228 Voltage Percentage": 10,
+        "INA226 Load Side dod_status": null,
+        "INA226 Voltage Percentage": 10,
       }).dod_status,
     ).toBeNull();
   });

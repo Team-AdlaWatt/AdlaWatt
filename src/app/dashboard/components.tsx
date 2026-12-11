@@ -47,26 +47,30 @@ import {
 // COMPONENT IMAGE MAPPING
 // ============================================
 
-const componentImages: Record<string, any> = {
-  "ESP32-S3": require(
-    "@/assets/images/components/ESP32-S3.png",
+const INA226_IMAGE = require(
+  "@/assets/images/components/INA226.png",
+);
+
+export const componentImages: Record<string, any> = {
+  ESP32: require(
+    "@/assets/images/components/ESP32.png",
   ),
 
-  // Two individual INA228 sensors (solar + load); shared image.
-  "INA228 Solar": require(
-    "@/assets/images/components/INA228.png",
-  ),
+  // Two individual INA226 sensors (solar + load); shared image.
+  "INA226 Solar": INA226_IMAGE,
 
-  "INA228 Load": require(
-    "@/assets/images/components/INA228.png",
-  ),
-
-  DS18B20: require(
-    "@/assets/images/components/DS18B20.png",
-  ),
+  "INA226 Load": INA226_IMAGE,
 
   DHT11: require(
     "@/assets/images/components/DHT11.png",
+  ),
+
+  DHT22: require(
+    "@/assets/images/components/DHT22.png",
+  ),
+
+  "DS3231 RTC": require(
+    "@/assets/images/components/DS3231 RTC.png",
   ),
 
   "Relay Module 5V 1 Channel": require(
@@ -82,7 +86,7 @@ const componentImages: Record<string, any> = {
   ),
 };
 
-const ESP32_NAMES = ["ESP32-S3"];
+const ESP32_NAMES = ["ESP32"];
 
 const isESP32Name = (name: string): boolean =>
   ESP32_NAMES.includes(name);
@@ -98,11 +102,12 @@ type ComponentData = {
 };
 
 const CANONICAL_COMPONENT_NAMES = new Set([
-  "ESP32-S3",
-  "INA228 Solar",
-  "INA228 Load",
-  "DS18B20",
+  "ESP32",
+  "INA226 Solar",
+  "INA226 Load",
   "DHT11",
+  "DHT22",
+  "DS3231 RTC",
   "Relay Module 5V 1 Channel",
   "5V DC Fan",
   "SPI TFT Display",
@@ -119,40 +124,46 @@ const normalizeComponentName = (
   switch (name.toLowerCase()) {
     case "esp32":
     case "esp32-s3":
-      return "ESP32-S3";
+      return "ESP32";
+    case "ina226 solar":
+    case "ina226 solar side":
+    case "ina226 (solar)":
+    case "ina226 solar (input)":
+    case "ina226 (input)":
     case "ina228 solar":
     case "ina228 solar side":
     case "ina228 (solar)":
     case "ina228 solar (input)":
     case "ina228 (input)":
-      return "INA228 Solar";
+      return "INA226 Solar";
+    case "ina226 load":
+    case "ina226 load side":
+    case "ina226 (load)":
+    case "ina226 (output)":
+    case "ina226 load (output)":
     case "ina228 load":
     case "ina228 load side":
     case "ina228 (load)":
     case "ina228 (output)":
     case "ina228 load (output)":
-      return "INA228 Load";
-    // bare 'INA228' (single-name hardware): treat as solar side;
+      return "INA226 Load";
+    // bare 'INA226' (single-name hardware): treat as solar side;
     // the individual solar/load rows above win when present.
+    case "ina226":
     case "ina228":
-      return "INA228 Solar";
+      return "INA226 Solar";
     // Legacy rollout aliases (pre-migration rows / old firmware).
     case "voltage sensor":
     case "ina219":
-      return "INA228 Solar";
+      return "INA226 Solar";
     case "dht11":
       return "DHT11";
     case "dht22":
-      return "DHT11";
-    case "ds18b20":
-    case "ds18b20 (battery)":
-    case "ds18b20(battery)":
-    case "ds18b20 (solar)":
-    case "ds18b20(solar)":
-    case "ds18b20 solar":
-    case "ds18b20 2 solar":
-    case "ds18b20 2 solar temp":
-      return "DS18B20";
+      return "DHT22";
+    case "ds3231":
+    case "ds3231 rtc":
+      return "DS3231 RTC";
+    // DS18B20 retired; do not fold it into DHT11.
     default:
       return name;
   }
@@ -161,7 +172,7 @@ const normalizeComponentName = (
 const normalizeComponents = (
   rows: ComponentData[],
 ): ComponentData[] => {
-  const byName = new Map<string, ComponentData>();
+  const normalizedComponents: ComponentData[] = [];
 
   for (const row of rows) {
     const componentName = normalizeComponentName(
@@ -174,23 +185,45 @@ const normalizeComponents = (
       continue;
     }
 
-    const normalizedRow: ComponentData = {
+    // Keep distinct components; collapse duplicate DHT11 below.
+    normalizedComponents.push({
       ...row,
       component_name: componentName,
       status: Boolean(row.status),
-    };
+    });
+  }
 
-    const existing = byName.get(componentName);
+  const otherComponents: ComponentData[] = [];
+  const dht11Candidates: ComponentData[] = [];
 
-    if (
-      !existing ||
-      (!existing.status && normalizedRow.status)
-    ) {
-      byName.set(componentName, normalizedRow);
+  for (const component of normalizedComponents) {
+    if (component.component_name === "DHT11") {
+      dht11Candidates.push(component);
+    } else {
+      otherComponents.push(component);
     }
   }
 
-  return [...byName.values()];
+  // Exactly one DHT11 card; do not merge DHT22 or other parts.
+  const dht11 = dht11Candidates.reduce<
+    ComponentData | null
+  >((best, current) => {
+    if (!best) return current;
+    if (!best.status && current.status) {
+      return current;
+    }
+    if (
+      best.status === current.status &&
+      current.component_id < best.component_id
+    ) {
+      return current;
+    }
+    return best;
+  }, null);
+
+  return dht11
+    ? [...otherComponents, dht11]
+    : otherComponents;
 };
 
 // ============================================
