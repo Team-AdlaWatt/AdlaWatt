@@ -26,7 +26,10 @@ describe("NeutralShell shared splash", () => {
 
     expect(spinner.props.size).toBe("large");
     expect(spinner.props.color).toBe(Colors.light.primary);
-    expect(spinner.props.style).toEqual({ marginTop: 12 });
+    expect(spinner.props.style).toEqual({
+      marginTop: 20,
+      transform: [{ scale: 0.85 }],
+    });
     expect(spinner.props.accessibilityLabel).toBe("Loading");
 
     expect(output).not.toContain("Continue");

@@ -41,6 +41,7 @@ const styles = StyleSheet.create({
     height: 72,
   },
   loading: {
-    marginTop: 12,
+    marginTop: 20,
+    transform: [{ scale: 0.85 }],
   },
 });
