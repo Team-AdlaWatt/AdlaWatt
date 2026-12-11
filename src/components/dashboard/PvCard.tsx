@@ -34,7 +34,7 @@ const m = (
   options?: { decimals?: number },
 ): string => {
   const s = formatMetric(value, unit, options);
-  return s === "--" ? "—" : s;
+  return s === "--" ? "-" : s;
 };
 
 export default function PvCard({
@@ -64,7 +64,8 @@ export default function PvCard({
     };
   }, []);
 
-  const solarW = monitoring?.solar_input ?? 0;
+  const live = online ? monitoring : null;
+  const solarW = live?.solar_input ?? 0;
   const spinning = online && solarW > 0 && !reduceMotion;
 
   useEffect(() => {
@@ -89,23 +90,39 @@ export default function PvCard({
     outputRange: ["0deg", "360deg"],
   });
 
-  const status = monitoring?.solar_status ?? "—";
+  const status = online ? live?.solar_status ?? "-" : "-";
   const pillBg = online ? d.pvPillBg : d.batPillBgOffline;
   const pillText = online ? d.pvPillText : d.batPillTextOffline;
-  const panelTemp = monitoring?.solar_temperature;
-  const panelTempStatus =
-    monitoring?.solar_temperature_status;
-  const panelTempStatusLabel = panelTempStatus
-    ? formatTemperatureStatusLabel(panelTempStatus)
-    : "—";
+  const panelTemp = live?.solar_temperature;
+  const panelTempStatus = live?.solar_temperature_status;
+  const panelTempValid =
+    panelTemp != null && Number.isFinite(panelTemp);
+  const panelTempStatusLabel =
+    online && panelTempStatus
+      ? formatTemperatureStatusLabel(panelTempStatus)
+      : "-";
   const panelTempValue =
-    panelTemp == null || !Number.isFinite(panelTemp)
-      ? "—"
-      : `${panelTemp.toFixed(1)} °C`;
-  const tempLabel =
-    panelTempValue === "—" && !panelTempStatus
-      ? "—"
-      : `${panelTempValue} • ${panelTempStatusLabel}`;
+    online && panelTempValid
+      ? `${panelTemp.toFixed(1)} °C`
+      : "-";
+  const tempLabel = !online
+    ? "-"
+    : panelTempValid || panelTempStatus
+      ? `${panelTempValue} • ${panelTempStatusLabel}`
+      : "-";
+  const renderedSolarInput = m(live?.solar_input, "", {
+    decimals: 1,
+  });
+  const renderedSolarVoltage = m(live?.solar_voltage, " V", {
+    decimals: 1,
+  });
+  const renderedSolarCurrent = m(live?.solar_current, " A", {
+    decimals: 2,
+  });
+  const renderedSolarTimer =
+    online && live?.solar_timer?.trim()
+      ? live.solar_timer
+      : "-";
 
   const borderColor = highlighted ? d.cardBorderPv : d.cardBorder;
   const hlStyle = highlighted
@@ -128,7 +145,11 @@ export default function PvCard({
         hlStyle,
         style,
       ]}
-      accessibilityLabel={`PV Input. ${m(monitoring?.solar_input, "", { decimals: 1 })} watts${online ? "" : ". Last known; offline"}`}
+      accessibilityLabel={`PV Input. ${
+        renderedSolarInput === "-"
+          ? "-"
+          : `${renderedSolarInput} watts`
+      }${online ? "" : ". Offline."}`}
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -152,9 +173,11 @@ export default function PvCard({
             </View>
             <View style={styles.valueRow}>
               <AppText style={styles.value}>
-                {m(monitoring?.solar_input, "", { decimals: 1 })}
+                {renderedSolarInput}
               </AppText>
-              <AppText style={[styles.unit, { color: d.metricLabel }]}> W </AppText>
+              {renderedSolarInput === "-" ? null : (
+                <AppText style={[styles.unit, { color: d.metricLabel }]}> W </AppText>
+              )}
               <AppText style={[styles.rate, { color: d.metricLabel }]}>live rate</AppText>
             </View>
           </View>
@@ -168,13 +191,13 @@ export default function PvCard({
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>PV Voltage</AppText>
           <AppText style={styles.gridValue}>
-            {m(monitoring?.solar_voltage, " V", { decimals: 1 })}
+            {renderedSolarVoltage}
           </AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>PV Current</AppText>
           <AppText style={styles.gridValue}>
-            {m(monitoring?.solar_current, " A", { decimals: 2 })}
+            {renderedSolarCurrent}
           </AppText>
         </View>
         <View style={styles.gridCell}>
@@ -182,7 +205,7 @@ export default function PvCard({
             Solar Timer
           </AppText>
           <AppText style={[styles.gridValue, { color: d.cardBorder }]}>
-            {monitoring?.solar_timer ?? "—"}
+            {renderedSolarTimer}
           </AppText>
         </View>
       </View>

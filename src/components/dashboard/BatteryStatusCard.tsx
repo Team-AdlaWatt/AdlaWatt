@@ -37,7 +37,7 @@ const m = (
   options?: { decimals?: number },
 ): string => {
   const s = formatMetric(value, unit, options);
-  return s === "--" ? "—" : s;
+  return s === "--" ? "-" : s;
 };
 
 function resolveBatLabel(
@@ -45,8 +45,8 @@ function resolveBatLabel(
   cutoff: boolean,
   status: string | null | undefined,
 ): string {
-  // Priority 1: If not online, show Offline
-  if (!online) return "Offline";
+  // Priority 1: If not online, clear the field.
+  if (!online) return "-";
   // Priority 2: If at cutoff, always show "Charge Needed" regardless of status
   if (cutoff) return "Charge Needed";
   // Priority 3: Show charging status
@@ -57,7 +57,7 @@ function resolveBatLabel(
   if (status === "Idle") return "Standby";
   // Priority 6: Show reading error status
   if (status === "Reading Error") return "Reading Error";
-  return "—";
+  return "-";
 }
 
 export default function BatteryStatusCard({
@@ -90,12 +90,19 @@ export default function BatteryStatusCard({
     };
   }, []);
 
-  const level = monitoring?.battery_level;
+  const live = online ? monitoring : null;
+  const level = live?.battery_level;
   const hasLevel =
-    typeof level === "number" && Number.isFinite(level);
+    online &&
+    typeof level === "number" &&
+    Number.isFinite(level);
   const pct = hasLevel ? level : 0;
-  const cutoff = cutoffProp ?? (online && hasLevel && pct <= 20);
-  const warn = warningProp ?? (online && !cutoff && pct <= 40);
+  const cutoff = !online
+    ? false
+    : cutoffProp ?? (hasLevel && pct <= 20);
+  const warn = !online
+    ? false
+    : warningProp ?? (!cutoff && pct <= 40);
 
   const batColor = !online
     ? d.batOffline
@@ -105,7 +112,7 @@ export default function BatteryStatusCard({
         ? d.batWarn
         : d.batGood;
 
-  const status = monitoring?.battery_status;
+  const status = live?.battery_status;
   const isCharging = status === "Charging" || status === "Pass-Through";
   const isDischarging = status === "Discharging";
   const shouldPulse = online && !reduceMotion && (isCharging || isDischarging || cutoff);
@@ -130,15 +137,17 @@ export default function BatteryStatusCard({
   const pillText = !online ? d.batPillTextOffline : cutoff ? d.batPillTextCutoff : d.batPillText;
 
   const hasWattHours =
-    typeof monitoring?.watt_hours === "number" &&
-    Number.isFinite(monitoring.watt_hours);
+    online &&
+    typeof live?.watt_hours === "number" &&
+    Number.isFinite(live.watt_hours);
   const hasUsableSource = hasLevel || hasWattHours;
   const usableText =
+    online &&
     hasUsableSource &&
     usableWh != null &&
     Number.isFinite(usableWh)
       ? `${usableWh.toFixed(0)} Wh usable`
-      : "—";
+      : "-";
 
   const borderColor = cutoff ? d.cardBorderCutoff : highlighted ? d.cardBorder : d.cardBorder;
   const hlStyle = highlighted
@@ -152,22 +161,26 @@ export default function BatteryStatusCard({
       }
     : null;
 
-  const boxTemp = monitoring?.interior_temp;
-  const boxTempStatus = monitoring?.interior_temp_status;
-  const boxTempStatusLabel = boxTempStatus
-    ? formatTemperatureStatusLabel(boxTempStatus)
-    : "—";
+  const boxTemp = live?.interior_temp;
+  const boxTempStatus = live?.interior_temp_status;
+  const boxTempValid =
+    boxTemp != null && Number.isFinite(boxTemp);
+  const boxTempStatusLabel =
+    online && boxTempStatus
+      ? formatTemperatureStatusLabel(boxTempStatus)
+      : "-";
   const boxTempValue =
-    boxTemp == null || !Number.isFinite(boxTemp)
-      ? "—"
-      : `${boxTemp.toFixed(1)} °C`;
-  const tempLabel =
-    boxTempValue === "—" && !boxTempStatus
-      ? "—"
-      : `${boxTempValue} • ${boxTempStatusLabel}`;
+    online && boxTempValid
+      ? `${boxTemp.toFixed(1)} °C`
+      : "-";
+  const tempLabel = !online
+    ? "-"
+    : boxTempValid || boxTempStatus
+      ? `${boxTempValue} • ${boxTempStatusLabel}`
+      : "-";
 
   const fillPct =
-    hasLevel
+    online && hasLevel
       ? Math.max(0, Math.min(100, pct))
       : 0;
 
@@ -180,12 +193,8 @@ export default function BatteryStatusCard({
         style,
       ]}
       accessibilityLabel={`Battery Bank. ${
-        hasLevel
-          ? Math.round(pct) + " percent" + (online ? "" : ". Last known; offline")
-          : online
-            ? "unknown percent"
-            : "Offline"
-      }. ${batLabel}`}
+        hasLevel ? `${Math.round(pct)} percent` : "-"
+      }. ${batLabel}${online ? "" : ". Offline."}`}
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -196,7 +205,7 @@ export default function BatteryStatusCard({
                   styles.batteryFill,
                   {
                     backgroundColor: batColor,
-                    width: `${Math.max(4, fillPct)}%`,
+                    width: `${fillPct}%`,
                     opacity: pulse,
                   },
                 ]}
@@ -217,10 +226,10 @@ export default function BatteryStatusCard({
             </View>
             <View style={styles.valueRow}>
               <AppText style={styles.value}>
-                {hasLevel ? `${Math.round(pct)}%` : "—"}
+                {hasLevel ? `${Math.round(pct)}%` : "-"}
               </AppText>
               <AppText style={[styles.subValue, { color: d.metricLabel }]}>
-                {` • ${usableText}`}
+                {usableText === "-" ? "-" : ` • ${usableText}`}
               </AppText>
             </View>
           </View>
@@ -237,15 +246,21 @@ export default function BatteryStatusCard({
       <View style={styles.grid}>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Voltage</AppText>
-          <AppText style={styles.gridValue}>{m(monitoring?.voltage, " V", { decimals: 1 })}</AppText>
+          <AppText style={styles.gridValue}>{m(live?.voltage, " V", { decimals: 1 })}</AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Time Remaining</AppText>
-          <AppText style={styles.gridValue}>{monitoring?.time_remaining ?? "—"}</AppText>
+          <AppText style={styles.gridValue}>
+            {online && live?.time_remaining?.trim()
+              ? live.time_remaining
+              : "-"}
+          </AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>20% Cutoff</AppText>
-          <AppText style={styles.gridValue}>{BATTERY_RESERVE_WH} Wh</AppText>
+          <AppText style={styles.gridValue}>
+            {online ? `${BATTERY_RESERVE_WH} Wh` : "-"}
+          </AppText>
         </View>
       </View>
 
@@ -297,7 +312,7 @@ const createStyles = (colors: AppColors) =>
       padding: 1,
       overflow: "visible",
     },
-    batteryFill: { height: "100%", borderRadius: 1, minWidth: 2 },
+    batteryFill: { height: "100%", borderRadius: 1 },
     batteryNub: {
       position: "absolute",
       right: -5,
