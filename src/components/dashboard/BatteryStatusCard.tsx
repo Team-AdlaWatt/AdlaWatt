@@ -16,7 +16,10 @@ import {
   type AppColors,
 } from "@/hooks/useAppColors";
 import type { MonitoringData } from "@/services/monitoringSchema";
-import { formatMetric } from "@/utils/monitoringDisplay";
+import {
+  formatMetric,
+  formatTemperatureStatusLabel,
+} from "@/utils/monitoringDisplay";
 
 type BatteryStatusCardProps = {
   monitoring: MonitoringData | null;
@@ -150,10 +153,18 @@ export default function BatteryStatusCard({
     : null;
 
   const boxTemp = monitoring?.interior_temp;
-  const tempLabel =
+  const boxTempStatus = monitoring?.interior_temp_status;
+  const boxTempStatusLabel = boxTempStatus
+    ? formatTemperatureStatusLabel(boxTempStatus)
+    : "—";
+  const boxTempValue =
     boxTemp == null || !Number.isFinite(boxTemp)
       ? "—"
-      : `${boxTemp.toFixed(1)} °C • —% RH`;
+      : `${boxTemp.toFixed(1)} °C`;
+  const tempLabel =
+    boxTempValue === "—" && !boxTempStatus
+      ? "—"
+      : `${boxTempValue} • ${boxTempStatusLabel}`;
 
   const fillPct =
     hasLevel
@@ -229,8 +240,8 @@ export default function BatteryStatusCard({
           <AppText style={styles.gridValue}>{m(monitoring?.voltage, " V", { decimals: 1 })}</AppText>
         </View>
         <View style={styles.gridCell}>
-          <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Current</AppText>
-          <AppText style={styles.gridValue}>—</AppText>
+          <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Time Remaining</AppText>
+          <AppText style={styles.gridValue}>{monitoring?.time_remaining ?? "—"}</AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>20% Cutoff</AppText>

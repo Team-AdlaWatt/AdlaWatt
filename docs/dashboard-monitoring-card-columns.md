@@ -70,17 +70,16 @@
 | | status pill | `monitoring.solar_status` | `INA226 Solar Side solar status` |
 | | **PV Voltage** | `monitoring.solar_voltage`, `V` | `INA226 Solar Side voltage` |
 | | **PV Current** | `monitoring.solar_current`, `A` | `INA226 Solar Side current` |
-| | **Solar Yield / Last Yield** | **`—` (not bound; no column)** | currently hardcoded `—` |
-| | **Panel Temp (DS18B20)** `°C (Warm/Optimal)` | `monitoring.solar_temperature` | `DHT11 2 Solar Temp`; `solar_temperature_status` exists, not shown here |
+| | **Solar Timer** | `monitoring.solar_timer` | `INA226 Solar Side timer` |
+| | **Panel Temp (DHT11)** `°C • status` | `monitoring.solar_temperature`, `monitoring.solar_temperature_status` | `DHT11 2 Solar Temp`, `DHT11 2 Solar Temp Status` |
 | | `online` + spinning | `deviceOnline`, `stale`, `MonitoringContext`, `solar_input`, `reduceMotion` | `ESP32 Status`, `last_seen` |
 | **`BatteryStatusCard` "Battery Bank"** | header **%** + **`X Wh usable • …`** | `monitoring.battery_level`, `usableWh` | `INA226 Voltage Percentage`; `watt_hours` + `BATTERY_USABLE_WH`/`BATTERY_RESERVE_WH` |
 | | status `resolveBatLabel` `Charging/Discharging/Standby/Charge Needed/Offline/Reading Error` | `monitoring.battery_status`, `cutoff`, `online` | `INA226 Load Battery status`; **20% `BATTERY_RESERVE_WH=151.2 Wh`**; 30–40% warn |
 | | **Voltage** | `monitoring.voltage`, `V` | `INA226 Voltage` |
-| | **Current** | **`—` (not bound; no column)** | hardcoded `—` |
+| | **Time Remaining** | `monitoring.time_remaining` | `INA226 Load battery time remaining` |
 | | **20% Cutoff** | **`BATTERY_RESERVE_WH=151.2 Wh` constant** | not a DB col |
-| | **Inside Box (DHT11)** `°C • —% RH` | `monitoring.interior_temp`; **RH `—`** | `DHT22 Interior Temp`; `interior_temp_status` exists not shown; **no humidity column** |
-| | `dod_status` | `monitoring.dod_status` | `INA226 Load Side dod_status`; **not displayed here** |
-| | `time_remaining` | `monitoring.time_remaining` | `INA226 Load battery time remaining`; **not displayed here** |
+| | **Inside Box (DHT22)** `°C • status` | `monitoring.interior_temp`, `monitoring.interior_temp_status` | `DHT22 Interior Temp`, `DHT22 Interior Temp Status`; **no humidity column** |
+| | `dod_status` | `monitoring.dod_status` | `INA226 Load Side dod_status`; rendered through protection + advisory output |
 | **`AcLoadCard` "AC Load Output"** | header **AC Load W** + est time + `•` | `monitoring.current_load`, `netDrain`, `usableWh`, `cutoff` | `INA226 Load Side battery load`, `INA226 Solar Side input`, `watt_hours` |
 | | **AC Voltage** | **`220 V` synthetic (online, `!cutoff`, `loadV`); `0`/`—`** | **not a DB column** |
 | | **Load Current** `A` | `loadW / 220`, `loadV` | **derived**, not DB `solar_current` |
@@ -114,10 +113,9 @@
 
 ## Honest gaps (current UI, not introduced here)
 
-- `PvCard` **Solar Yield** + `BatteryStatusCard` **Current** + battery **`% RH`** = **`—`, no column.**
+- `PvCard` **Solar Yield** + battery **`% RH`** = **no matching `monitoring` column.**
 - `AcLoadCard` `AC Voltage=220`, `Load Current` derived; **not** DB `solar_current`.
-- `BatteryStatusCard` `interior_temp_status`, `dod_status`, `solar_temperature_status`, `time_remaining` not always displayed.
 - `PowerHeadroomCard`, `BatteryProtectionPanels`, `SystemAdvisoryBanner` **derived**, not direct columns.
-- `formatMetric` → **`—`** for null/offline.
+- `formatMetric` → **`--`** for invalid numeric; `m` → **`—`** for invalid numeric; **offline doesn’t clear last-known readings**.
 
 **No DB changes needed; `monitoring` column names are correct.**
