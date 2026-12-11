@@ -1,4 +1,3 @@
-import { Colors } from "@/constants/colors";
 import { useAppFonts } from "@/hooks/useAppFonts";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -6,16 +5,10 @@ import {
   resolveOnboardingAwareRoute,
 } from "@/services/auth";
 import { Routes } from "@/constants/routes";
-import AppText from "@/components/ui/AppText";
+import NeutralShell from "@/components/ui/NeutralShell";
+import { TWO_SECONDS_MS } from "@/services/refreshCoordinator";
 import { router } from "expo-router";
-import { useCallback } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
+import { useCallback, useEffect } from "react";
 
 export default function SplashScreen() {
   const fontsLoaded = useAppFonts();
@@ -61,76 +54,22 @@ export default function SplashScreen() {
     }
   }, [isSignedIn, ready]);
 
-  return (
-    <View style={styles.container}>
-      <Image
-        source={require("../../../assets/images/adlawatt-logo.png")}
-        style={styles.logo}
-        resizeMode="contain"
-      />
+  useEffect(() => {
+    if (!ready) return;
 
-      <Pressable
-        style={[
-          styles.loadingButton,
-          !ready && styles.loadingButtonDisabled,
-        ]}
-        onPress={() => {
-          void continueToApp();
-        }}
-        disabled={!ready}
-        accessibilityRole="button"
-        accessibilityLabel={ready ? "Continue" : "Loading"}
-        accessibilityState={{
-          busy: !ready,
-          disabled: !ready,
-        }}
-      >
-        {!ready ? (
-          <ActivityIndicator
-            size="small"
-            color={Colors.light.primary}
-          />
-        ) : null}
+    let cancelled = false;
 
-        <AppText style={styles.loadingButtonText}>
-          {ready ? "Continue" : "Loading"}
-        </AppText>
-      </Pressable>
-    </View>
-  );
+    const timer = setTimeout(() => {
+      if (!cancelled) {
+        void continueToApp();
+      }
+    }, TWO_SECONDS_MS);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [continueToApp, ready]);
+
+  return <NeutralShell />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.light.background,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 30,
-  },
-  logo: {
-    width: 300,
-    height: 200,
-    marginBottom: 5,
-  },
-  loadingButton: {
-    minHeight: 48,
-    minWidth: 144,
-    marginTop: 40,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: Colors.light.primary,
-  },
-  loadingButtonDisabled: {
-    opacity: 0.7,
-  },
-  loadingButtonText: {
-    color: Colors.light.onPrimary,
-    fontWeight: "700",
-  },
-});

@@ -1,3 +1,4 @@
+import { ActivityIndicator, Pressable } from "react-native";
 import React from "react";
 import renderer, { act } from "react-test-renderer";
 
@@ -38,26 +39,6 @@ jest.mock("expo-router", () => ({
   },
 }));
 
-jest.mock("@/components/ui/AppText", () => ({
-  __esModule: true,
-  default: ({
-    children,
-  }: {
-    children: React.ReactNode;
-  }) => require("react").createElement("Text", null, children),
-}));
-
-function button(
-  tree: renderer.ReactTestRenderer,
-  label: string,
-) {
-  const match = tree.root.findAll(
-    (node) => node.props.accessibilityLabel === label,
-  )[0];
-  if (!match) throw new Error(`Missing button: ${label}`);
-  return match;
-}
-
 describe("AdlaWatt splash", () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -71,19 +52,32 @@ describe("AdlaWatt splash", () => {
     jest.useRealTimers();
   });
 
-  it("shows Loading + logo, does not auto-advance, and can be opened once ready", async () => {
+  it("renders shared NeutralShell + loading circle only; no Continue button", async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(<SplashScreen />);
     });
 
-    expect(JSON.stringify(tree.toJSON())).toContain(
-      "adlawatt-logo.png",
-    );
-    expect(button(tree, "Loading").props.disabled).toBe(true);
+    const output = JSON.stringify(tree.toJSON());
+    expect(output).toContain("adlawatt-logo.png");
+    expect(output).toContain("Loading");
+    expect(output).not.toContain("Continue");
+    expect(output).not.toContain("Loading + logo");
+
+    expect(
+      tree.root.findAllByType(ActivityIndicator),
+    ).toHaveLength(1);
+    expect(tree.root.findAllByType(Pressable)).toHaveLength(0);
+  });
+
+  it("does not auto-advance before ready; advances automatically after 2 seconds when ready", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<SplashScreen />);
+    });
 
     act(() => {
-      jest.advanceTimersByTime(5000);
+      jest.advanceTimersByTime(3000);
     });
     expect(mockReplace).not.toHaveBeenCalled();
 
@@ -94,13 +88,20 @@ describe("AdlaWatt splash", () => {
       tree.update(<SplashScreen />);
     });
 
-    const continueButton = button(tree, "Continue");
-    expect(continueButton.props.disabled).toBe(false);
+    act(() => {
+      jest.advanceTimersByTime(1999);
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
 
     await act(async () => {
-      await continueButton.props.onPress();
+      jest.advanceTimersByTime(1);
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
     expect(mockReplace).toHaveBeenCalledWith("/dashboard");
+    expect(mockReplace).not.toHaveBeenCalledWith(
+      expect.objectContaining({ disabled: true }),
+    );
   });
 });

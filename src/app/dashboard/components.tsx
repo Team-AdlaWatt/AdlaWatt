@@ -51,7 +51,7 @@ const INA226_IMAGE = require(
   "@/assets/images/components/INA226.png",
 );
 
-const componentImages: Record<string, any> = {
+export const componentImages: Record<string, any> = {
   ESP32: require(
     "@/assets/images/components/ESP32.png",
   ),
