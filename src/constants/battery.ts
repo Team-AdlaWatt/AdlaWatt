@@ -34,36 +34,38 @@ export const BATTERY_CAPACITY_AH = 60;
 /** Maximum permitted depth of discharge. */
 export const BATTERY_DOD = 0.8;
 
-/** Inverter idle draw added to projected electronics load. */
+/**
+ * Inverter idle draw. Used ONLY by capacity / safety math;
+ * load detection and runtime displays do not use it.
+ */
 export const INVERTER_IDLE_W = 6;
 
 /** Inverter conversion efficiency used by the engine. */
 export const INVERTER_EFFICIENCY = 0.9;
 
-/** Baseline Load Now while only the inverter is powered on. */
-export const LOAD_BASELINE_W = INVERTER_IDLE_W;
+/** Raw load at or above this value counts as plugged in. */
+export const LOAD_ACTIVE_MIN_W = 1;
 
-/** Sustained increase above the baseline that implies another load. */
-export const LOAD_DETECTION_DELTA_W = 7;
+/** A jump is suspicious when stable load exceeds the last level by this factor. */
+export const LOAD_JUMP_MULTIPLIER = 2;
 
-/** Sustained increase after the first load that implies another appliance. */
-export const ADDITIONAL_LOAD_DELTA_W = 1;
+/** Sliding window used to prove the reading is stable. */
+export const LOAD_STABLE_WINDOW_MS = 2_000;
 
-/** Time a recovery condition must persist before detection can rearm. */
-export const LOAD_VERIFICATION_MS = 30_000;
+/** Minimum acceptable spread inside the stability window. */
+export const LOAD_STABLE_TOLERANCE_W = 1;
 
-/** Short dwell before a first `current_load > 7W` reading opens registration. */
-export const MANDATORY_INITIAL_LOAD_DWELL_MS = 1_000;
+/** Spread allowance as a fraction of the stable median. */
+export const LOAD_STABLE_TOLERANCE_PCT = 0.05;
 
-/** Short dwell for a sustained `ADDITIONAL_LOAD_DELTA_W` increase. */
-export const MANDATORY_ADDITIONAL_LOAD_DWELL_MS = 1_000;
+/** Sustained sub-threshold time that means "nothing plugged in". */
+export const LOAD_ZERO_HOLD_MS = 2_000;
 
 /** Poll rendered-ready `current_load` readings without adding app-side delay. */
 export const LOAD_DETECTION_POLL_MS = 250;
 
-/** Tolerance around Load Now baseline for recovery verification. */
-export const LOAD_BASELINE_TOLERANCE_W = 2;
-
-export const LOAD_DETECTION_ABSOLUTE_W = 7;
-
-export const LOAD_RECOVERY_ABSOLUTE_W = 7;
+/**
+ * Dwell used only by the cutoff/critical-warning recovery path
+ * (not by plug-in detection).
+ */
+export const LOAD_VERIFICATION_MS = 30_000;

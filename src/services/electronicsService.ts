@@ -164,3 +164,22 @@ export async function fetchSelectedElectronics(): Promise<
       (item): item is ResolvedElectronics => item !== null,
     );
 }
+
+// Zero-load auto-clear: the outlet reads nothing, so every
+// plugged row is unselected. Rows stay in the table
+// (`archive = false`) and remain available in Recent.
+export async function clearSelectedElectronics(): Promise<boolean> {
+  const user = await getAuthenticatedUserSafe();
+
+  if (!user) {
+    return false;
+  }
+
+  const { error } = await supabase
+    .from("electronics")
+    .update({ selection: false })
+    .eq("user_id", user.id)
+    .eq("selection", true);
+
+  return !error;
+}

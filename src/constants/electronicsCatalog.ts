@@ -74,7 +74,8 @@ export const CATALOG_BY_NAME = new Map(
   ]),
 );
 
-export const CUSTOM_AREA = "Custom Electronics";
+/** Custom electronics are no longer room-tagged; they are simply "Custom". */
+export const CUSTOM_AREA = "Custom";
 
 export type ElectronicsLevel = "low" | "moderate" | "high";
 
@@ -164,7 +165,7 @@ export function resolveRow(
     source: "custom",
     watts,
     display: catalogDisplay(watts),
-    area: row.area?.trim() || CUSTOM_AREA,
+    area: CUSTOM_AREA,
     level: levelFromWatts(watts),
     selected: row.selection ?? false,
     appId: row.app_id ?? null,

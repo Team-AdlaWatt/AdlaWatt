@@ -1,168 +1,109 @@
 import {
-  evaluateAbsoluteLoadDwell,
-  evaluateAbsoluteRecoveryDwell,
-  evaluateBaselineRecoveryDwell,
   evaluateDwell,
-  evaluateNewLoadDwell,
-  getLoadExcessW,
-  isAbsoluteLoadDetected,
-  isAbsoluteLoadRecovered,
+  evaluateStableWindow,
+  hasSustainedZero,
+  isLoadActive,
   isLoadNearBaseline,
-  isNewLoadDetected,
+  isSuddenJump,
+  isZeroLoad,
+  medianOf,
 } from "@/services/loadDetection";
 
-describe("load detection helpers", () => {
-  test("measures excess above the 6 W baseline", () => {
-    expect(getLoadExcessW(13)).toBe(7);
-    expect(getLoadExcessW(12)).toBe(6);
-    expect(getLoadExcessW(6)).toBe(0);
-    expect(getLoadExcessW(null)).toBe(0);
+describe("stable load detection", () => {
+  test("a fresh surge is never stable on its first reading", () => {
+    const result = evaluateStableWindow(
+      [{ at: 1_000, loadW: 16 }],
+      1_000,
+    );
+
+    expect(result.stable).toBe(false);
+    expect(result.sampleCount).toBe(1);
+    expect(result.medianW).toBe(16);
   });
 
-  test("detects only a 7 W or greater increase", () => {
-    expect(isNewLoadDetected(12)).toBe(false);
-    expect(isNewLoadDetected(13)).toBe(true);
-    expect(isNewLoadDetected(30)).toBe(true);
-  });
+  test("requires a full 2 s window before it is stable", () => {
+    const samples = [
+      { at: 0, loadW: 16 },
+      { at: 500, loadW: 16 },
+      { at: 1_000, loadW: 16 },
+      { at: 1_500, loadW: 16 },
+      { at: 2_000, loadW: 16 },
+    ];
 
-  test("recognizes baseline recovery within tolerance", () => {
-    expect(isLoadNearBaseline(8)).toBe(true);
-    expect(isLoadNearBaseline(9)).toBe(false);
-    expect(isLoadNearBaseline(null)).toBe(false);
-  });
-
-  test("requires the full verification period", () => {
     expect(
-      evaluateDwell(true, 1_000, 30_999).active,
+      evaluateStableWindow(samples, 1_999).stable,
     ).toBe(false);
+    expect(
+      evaluateStableWindow(samples, 2_000).stable,
+    ).toBe(true);
+  });
+
+  test("uses the median, not the earliest sample, on a settling surge", () => {
+    const samples = [
+      { at: 0, loadW: 16 },
+      { at: 500, loadW: 17 },
+      { at: 1_000, loadW: 17 },
+      { at: 1_500, loadW: 17 },
+      { at: 2_000, loadW: 17 },
+    ];
+    const result = evaluateStableWindow(samples, 2_000);
+
+    expect(result.stable).toBe(true);
+    expect(result.medianW).toBe(17);
+    expect(result.medianW).not.toBe(samples[0].loadW);
+    expect(result.spreadW).toBe(1);
+    expect(result.toleranceW).toBe(1);
+  });
+
+  test("noisy windows never stabilize", () => {
+    const samples = [
+      { at: 0, loadW: 16 },
+      { at: 500, loadW: 22 },
+      { at: 1_000, loadW: 18 },
+      { at: 1_500, loadW: 24 },
+      { at: 2_000, loadW: 17 },
+    ];
+
+    expect(
+      evaluateStableWindow(samples, 2_000).stable,
+    ).toBe(false);
+  });
+
+  test("median handles even and odd counts", () => {
+    expect(medianOf([20, 21])).toBe(20.5);
+    expect(medianOf([20, 21, 22])).toBe(21);
+    expect(medianOf([])).toBe(0);
+  });
+});
+
+describe("load thresholds", () => {
+  test("1 W is the active/zero boundary", () => {
+    expect(isLoadActive(1)).toBe(true);
+    expect(isLoadActive(0.9)).toBe(false);
+    expect(isZeroLoad(0.9)).toBe(true);
+    expect(isZeroLoad(1)).toBe(false);
+    expect(isLoadActive(null)).toBe(false);
+  });
+
+  test("a jump must exceed 2x the registered level", () => {
+    expect(isSuddenJump(32, 16)).toBe(false);
+    expect(isSuddenJump(32.1, 16)).toBe(true);
+    expect(isSuddenJump(34, 16)).toBe(true);
+    expect(isSuddenJump(10, 0)).toBe(false);
+  });
+
+  test("zero load must be sustained before re-arming", () => {
+    expect(hasSustainedZero(null, 10_000)).toBe(false);
+    expect(hasSustainedZero(0, 1_999)).toBe(false);
+    expect(hasSustainedZero(0, 2_000)).toBe(true);
+  });
+
+  test("cutoff recovery treats <1 W as an empty outlet", () => {
+    expect(isLoadNearBaseline(0.4)).toBe(true);
+    expect(isLoadNearBaseline(1)).toBe(false);
+    expect(isLoadNearBaseline(null)).toBe(false);
     expect(
       evaluateDwell(true, 1_000, 31_000).active,
     ).toBe(true);
-    expect(
-      evaluateDwell(false, 1_000, 60_000),
-    ).toEqual({
-      active: false,
-      startedAt: null,
-    });
-  });
-
-  test("resets sustained detection when load drops", () => {
-    const first = evaluateNewLoadDwell(
-      15,
-      null,
-      1_000,
-    );
-
-    expect(first).toEqual({
-      active: false,
-      startedAt: 1_000,
-    });
-
-    const dropped = evaluateNewLoadDwell(
-      12,
-      first.startedAt,
-      2_000,
-    );
-
-    expect(dropped).toEqual({
-      active: false,
-      startedAt: null,
-    });
-  });
-
-  test("verifies sustained baseline recovery", () => {
-    const started = evaluateBaselineRecoveryDwell(
-      7,
-      null,
-      5_000,
-    );
-
-    expect(
-      evaluateBaselineRecoveryDwell(
-        8,
-        started.startedAt,
-        35_000,
-      ).active,
-    ).toBe(true);
-  });
-
-  test("detects live load strictly above 7 W", () => {
-    expect(isAbsoluteLoadDetected(7)).toBe(false);
-    expect(isAbsoluteLoadDetected(7.1)).toBe(true);
-    expect(isAbsoluteLoadDetected(10.2)).toBe(true);
-    expect(isAbsoluteLoadDetected(13)).toBe(true);
-    expect(isAbsoluteLoadDetected(null)).toBe(false);
-  });
-
-  test("recognizes recovery at or below 7 W", () => {
-    expect(isAbsoluteLoadRecovered(7)).toBe(true);
-    expect(isAbsoluteLoadRecovered(7.1)).toBe(
-      false,
-    );
-    expect(isAbsoluteLoadRecovered(null)).toBe(false);
-  });
-
-  test("requires the full dwell for absolute detection", () => {
-    const started = evaluateAbsoluteLoadDwell(
-      8,
-      null,
-      1_000,
-    );
-
-    expect(started).toEqual({
-      active: false,
-      startedAt: 1_000,
-    });
-
-    expect(
-      evaluateAbsoluteLoadDwell(
-        8,
-        started.startedAt,
-        1_999,
-      ).active,
-    ).toBe(false);
-
-    expect(
-      evaluateAbsoluteLoadDwell(
-        8,
-        started.startedAt,
-        2_000,
-      ).active,
-    ).toBe(true);
-  });
-
-  test("requires the full dwell before detection can rearm", () => {
-    const started = evaluateAbsoluteRecoveryDwell(
-      7,
-      null,
-      5_000,
-    );
-
-    expect(
-      evaluateAbsoluteRecoveryDwell(
-        7,
-        started.startedAt,
-        34_999,
-      ).active,
-    ).toBe(false);
-
-    expect(
-      evaluateAbsoluteRecoveryDwell(
-        7,
-        started.startedAt,
-        35_000,
-      ).active,
-    ).toBe(true);
-
-    expect(
-      evaluateAbsoluteRecoveryDwell(
-        8,
-        started.startedAt,
-        60_000,
-      ),
-    ).toEqual({
-      active: false,
-      startedAt: null,
-    });
   });
 });

@@ -46,6 +46,9 @@ jest.mock("@/hooks/useAppColors", () => ({
     headerContent: "#111111",
     error: "#DC2626",
     onPrimary: "#FFFFFF",
+    elevated: "#FFFFFF",
+    cardBorder: "#E5E7EB",
+    warning: "#D97706",
     dashboard: { gridBorder: "#E5E7EB" },
   }),
 }));
@@ -125,6 +128,7 @@ describe("MandatoryRegisterPanel Recent payload", () => {
           capacityViolationFor: () => null,
           adviceFor: safeAdvice,
           currentLoadW: 71,
+          remainingWh: 600,
           onSubmit,
           onMinimize: jest.fn(),
         }),
@@ -159,7 +163,8 @@ describe("MandatoryRegisterPanel Recent payload", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
       name: recentElectronic.name,
       watts: recentElectronic.watts,
-      area: recentElectronic.area,
+      // Custom rows are no longer room-tagged; re-adds save "Custom".
+      area: "Custom",
       detection,
       source: "recent",
       appId: recentElectronic.id,

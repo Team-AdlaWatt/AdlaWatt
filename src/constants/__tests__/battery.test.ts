@@ -12,6 +12,12 @@ import {
   BATTERY_USABLE_WH,
   INVERTER_EFFICIENCY,
   INVERTER_IDLE_W,
+  LOAD_ACTIVE_MIN_W,
+  LOAD_JUMP_MULTIPLIER,
+  LOAD_STABLE_TOLERANCE_PCT,
+  LOAD_STABLE_TOLERANCE_W,
+  LOAD_STABLE_WINDOW_MS,
+  LOAD_ZERO_HOLD_MS,
 } from "@/constants/battery";
 
 describe("battery reference constants", () => {
@@ -44,5 +50,14 @@ describe("battery reference constants", () => {
   test("inverter assumptions are pinned", () => {
     expect(INVERTER_IDLE_W).toBe(6);
     expect(INVERTER_EFFICIENCY).toBe(0.9);
+  });
+
+  test("load detection thresholds are zero-based", () => {
+    expect(LOAD_ACTIVE_MIN_W).toBe(1);
+    expect(LOAD_JUMP_MULTIPLIER).toBe(2);
+    expect(LOAD_STABLE_WINDOW_MS).toBe(2_000);
+    expect(LOAD_STABLE_TOLERANCE_W).toBe(1);
+    expect(LOAD_STABLE_TOLERANCE_PCT).toBe(0.05);
+    expect(LOAD_ZERO_HOLD_MS).toBe(2_000);
   });
 });

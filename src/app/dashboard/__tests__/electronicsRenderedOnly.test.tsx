@@ -1,10 +1,8 @@
 import React from "react";
 import renderer, { act } from "react-test-renderer";
-import { DeviceEventEmitter } from "react-native";
 
 import ElectronicsScreen from "@/app/dashboard/electronics";
 import { fetchSelectedElectronics } from "@/services/electronicsService";
-import { ELECTRONICS_REGISTRATION_COMPLETED_EVENT } from "@/services/electronicsEvents";
 
 jest.mock("@expo/vector-icons", () => ({ Ionicons: "Ionicons" }));
 
@@ -59,6 +57,8 @@ jest.mock("@/hooks/useAppColors", () => ({
     secondary: "#EEEEEE",
     elevated: "#FFFFFF",
     selectedWash: "#F3F4F6",
+    cardBorder: "#E5E7EB",
+    warning: "#D97706",
     dashboard: { gridBorder: "#E5E7EB" },
   }),
 }));
@@ -82,18 +82,6 @@ jest.mock("@/services/systemFlow", () => ({
 
 jest.mock("@/services/electronicsService", () => ({
   fetchSelectedElectronics: jest.fn(),
-}));
-
-const mockSupabaseFrom = jest.fn();
-const mockUpdate = jest.fn();
-const mockEqFirst = jest.fn();
-const mockEqFinal = jest.fn();
-const mockSelect = jest.fn();
-const mockGetAuthenticatedUserSafe = jest.fn();
-
-jest.mock("@/lib/supabase", () => ({
-  supabase: { from: (...args: unknown[]) => mockSupabaseFrom(...args) },
-  getAuthenticatedUserSafe: (...args: unknown[]) => mockGetAuthenticatedUserSafe(...args),
 }));
 
 jest.mock("@/context/MonitoringContext", () => ({
@@ -154,15 +142,6 @@ function renderedText(tree: renderer.ReactTestRenderer): string {
   return chunks.join("");
 }
 
-function findUnplugButton(
-  tree: renderer.ReactTestRenderer,
-  electronicsName = "Laptop",
-) {
-  return tree.root
-    .findAll((node) => node.props.accessibilityLabel === `Unplug ${electronicsName}`)
-    .find((node) => typeof node.props.onPress === "function");
-}
-
 async function renderScreen(): Promise<renderer.ReactTestRenderer> {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
@@ -172,136 +151,95 @@ async function renderScreen(): Promise<renderer.ReactTestRenderer> {
   return tree;
 }
 
-async function press(node: { props: Record<string, unknown> }): Promise<void> {
-  await act(async () => {
-    const onPress = node.props.onPress as (() => void | Promise<void>) | undefined;
-    await onPress?.();
-    await Promise.resolve();
-  });
-}
-
-describe("ElectronicsScreen selection-based Unplug + Recent restore", () => {
+describe("ElectronicsScreen summary + advisory guide (no Unplug)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockFetchSelectedElectronics.mockReset();
-    mockSupabaseFrom.mockReset();
-    mockUpdate.mockReset();
-    mockEqFirst.mockReset();
-    mockEqFinal.mockReset();
-    mockSelect.mockReset();
-
-    mockSupabaseFrom.mockReturnValue({ update: mockUpdate });
-    mockUpdate.mockReturnValue({ eq: mockEqFirst });
-    mockEqFirst.mockReturnValue({ eq: mockEqFinal });
-    mockEqFinal.mockReturnValue({ select: mockSelect });
-    // Mirrors Supabase `.update(...).select(...)`: return the
-    // updated row so the screen can confirm `selection=false`.
-    mockSelect.mockImplementation(async () => {
-      const calls = mockEqFinal.mock.calls;
-      const lastEq = calls[calls.length - 1];
-      const appId = lastEq?.[0] === "app_id" ? lastEq[1] : undefined;
-      return {
-        data: appId ? [{ app_id: appId, selection: false }] : [],
-        error: null,
-      };
-    });
-    mockGetAuthenticatedUserSafe.mockResolvedValue({ id: "user1" });
   });
 
-  test("custom Unplug sets selection=false by app_id + user_id; registration restore renders it; no delete/archive", async () => {
-    const item = fetchedElectronic();
-    mockFetchSelectedElectronics
-      .mockResolvedValueOnce([item])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([item]);
+  test("renders the plugged-in summary and advisory guide without any Unplug control", async () => {
+    mockFetchSelectedElectronics.mockResolvedValueOnce([
+      fetchedElectronic(),
+      fetchedElectronic({
+        id: "catalog:general:led-light-bulb",
+        name: "LED Light Bulb",
+        watts: 10,
+        area: "General",
+        source: "catalog",
+        appId: "given1",
+      }),
+    ]);
 
     const tree = await renderScreen();
-    expect(renderedText(tree)).toContain("Currently Plugged In (1)");
+    const text = renderedText(tree);
 
-    mockSupabaseFrom.mockClear();
-    await press(findUnplugButton(tree)! as unknown as { props: Record<string, unknown> });
+    // Summary card replaces the old "Currently Plugged In" card.
+    expect(text).toContain("Plugged-In Summary");
+    expect(text).toContain("600 Wh");
+    expect(text).toContain("71 W");
+    expect(text).toContain("2 plugged");
+    expect(text).not.toContain("Currently Plugged In");
 
-    expect(mockSupabaseFrom).toHaveBeenCalledWith("electronics");
-    expect(mockUpdate).toHaveBeenCalledTimes(1);
-    expect(mockUpdate).toHaveBeenCalledWith({ selection: false });
-    expect(mockUpdate.mock.calls[0][0]).not.toHaveProperty("archive");
-    expect(mockEqFirst).toHaveBeenCalledWith("user_id", "user1");
-    expect(mockEqFinal).toHaveBeenCalledWith("app_id", "app1");
-    expect(renderedText(tree)).toContain("Currently Plugged In (0)");
+    // Advisory guide: status + detected watts + runtime.
+    expect(text).toContain("Electronics Advisory Guide");
+    expect(text).toContain("Laptop");
+    expect(text).toContain("Detected 65 W");
+    expect(text).toContain("Safe");
+
+    // The plug-in lifecycle is zero-load driven; there is no
+    // manual unplug button anywhere on the screen.
+    const unplugNodes = tree.root.findAll(
+      (node) =>
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith("Unplug"),
+    );
+    expect(unplugNodes).toHaveLength(0);
+
+    await act(async () => { tree.unmount(); });
+  });
+
+  test("What Can I Run Now analyzes typed watts and shows verdict + remaining Wh", async () => {
+    mockFetchSelectedElectronics.mockResolvedValueOnce([]);
+
+    const tree = await renderScreen();
+    const input = tree.root
+      .findAll((node) => node.props.accessibilityLabel === "Watts to check")
+      .find((node) => typeof node.props.onChangeText === "function");
+    expect(input).toBeDefined();
 
     await act(async () => {
-      DeviceEventEmitter.emit(ELECTRONICS_REGISTRATION_COMPLETED_EVENT);
-      await Promise.resolve();
+      input!.props.onChangeText("50");
       await Promise.resolve();
     });
 
-    expect(renderedText(tree)).toContain("Currently Plugged In (1)");
-    expect(findUnplugButton(tree)).toBeDefined();
-    expect(mockUpdate).toHaveBeenCalledTimes(1); // Recent restore is emitted separately; this test only reloads.
+    const check = tree.root
+      .findAll((node) => node.props.accessibilityLabel === "Check watts")
+      .find((node) => typeof node.props.onPress === "function");
+    expect(check).toBeDefined();
+
+    await act(async () => {
+      check!.props.onPress();
+      await Promise.resolve();
+    });
+
+    const text = renderedText(tree);
+    expect(text).toContain("SAFE");
+    expect(text).toContain("50 W");
+    expect(text).toContain("Battery remaining: 600 Wh");
+    expect(text).toContain("If plugged:");
 
     await act(async () => { tree.unmount(); });
   });
 
-  test("catalog Unplug matches app_id, not rendered catalog_key id", async () => {
-    const catalogKey = "catalog:general:led-light-bulb";
-    const item = fetchedElectronic({
-      id: catalogKey,
-      name: "LED Light Bulb",
-      watts: 10,
-      area: "Kitchen",
-      source: "catalog",
-      appId: "app_catalog1",
-    });
-    mockFetchSelectedElectronics
-      .mockResolvedValueOnce([item])
-      .mockResolvedValueOnce([]);
+  test("empty selection shows the no-electronics empty state", async () => {
+    mockFetchSelectedElectronics.mockResolvedValueOnce([]);
 
     const tree = await renderScreen();
-    await press(
-      findUnplugButton(tree, "LED Light Bulb")! as unknown as { props: Record<string, unknown> },
-    );
+    const text = renderedText(tree);
 
-    expect(mockUpdate).toHaveBeenCalledWith({ selection: false });
-    expect(mockEqFinal).toHaveBeenCalledWith("app_id", "app_catalog1");
-    expect(mockEqFinal).not.toHaveBeenCalledWith("app_id", catalogKey);
-    expect(mockEqFinal).not.toHaveBeenCalledWith("app_id", item.id);
-
-    await act(async () => { tree.unmount(); });
-  });
-
-  test("reported repro: leaving and remounting keeps item removed once selection=false", async () => {
-    const item = fetchedElectronic();
-    mockFetchSelectedElectronics
-      .mockResolvedValueOnce([item]) // original rendered list
-      .mockResolvedValueOnce([]) // reload after selection=false
-      .mockResolvedValueOnce([]); // leave + remount reads persistent selection=false
-
-    const firstTree = await renderScreen();
-    await press(findUnplugButton(firstTree)! as unknown as { props: Record<string, unknown> });
-    expect(renderedText(firstTree)).toContain("Currently Plugged In (0)");
-
-    await act(async () => { firstTree.unmount(); });
-    const remountedTree = await renderScreen();
-
-    expect(renderedText(remountedTree)).toContain("Currently Plugged In (0)");
-    expect(findUnplugButton(remountedTree)).toBeUndefined();
-    expect(mockFetchSelectedElectronics).toHaveBeenCalledTimes(3);
-    expect(mockUpdate).toHaveBeenCalledWith({ selection: false });
-
-    await act(async () => { remountedTree.unmount(); });
-  });
-
-  test("Supabase error preserves rendered item and does not claim Unplug", async () => {
-    const item = fetchedElectronic();
-    mockFetchSelectedElectronics.mockResolvedValueOnce([item]);
-    mockSelect.mockResolvedValueOnce({ data: null, error: { message: "denied" } });
-
-    const tree = await renderScreen();
-    await press(findUnplugButton(tree)! as unknown as { props: Record<string, unknown> });
-
-    expect(renderedText(tree)).toContain("Currently Plugged In (1)");
-    expect(findUnplugButton(tree)).toBeDefined();
-    expect(mockFetchSelectedElectronics).toHaveBeenCalledTimes(1);
+    expect(text).toContain("No electronics plugged in");
+    expect(text).toContain("0 plugged");
+    expect(text).toContain("stable load of at least 1 W");
 
     await act(async () => { tree.unmount(); });
   });

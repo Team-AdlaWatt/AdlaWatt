@@ -1,9 +1,15 @@
-import { fetchSelectedElectronics } from "@/services/electronicsService";
+import {
+  clearSelectedElectronics,
+  fetchSelectedElectronics,
+} from "@/services/electronicsService";
 
 const mockGetAuthenticatedUserSafe = jest.fn();
 const mockSelect = jest.fn();
 const mockEq = jest.fn();
 const mockFrom = jest.fn();
+const mockUpdate = jest.fn();
+const mockUpdateEqUser = jest.fn();
+const mockUpdateEqSelection = jest.fn();
 
 jest.mock("@/lib/supabase", () => ({
   getAuthenticatedUserSafe: (...args: unknown[]) =>
@@ -15,7 +21,7 @@ describe("fetchSelectedElectronics", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetAuthenticatedUserSafe.mockResolvedValue({ id: "user1" });
-    mockFrom.mockReturnValue({ select: mockSelect });
+    mockFrom.mockReturnValue({ select: mockSelect, update: mockUpdate });
     mockSelect.mockReturnValue({ eq: mockEq });
   });
 
@@ -84,5 +90,45 @@ describe("fetchSelectedElectronics", () => {
     expect(items.map((i) => i.appId)).toEqual(["app_catalog_on", "app_custom_on"]);
     expect(items.find((i) => i.appId === "app_catalog_off")).toBeUndefined();
     expect(items.find((i) => i.appId === "app_custom_off")).toBeUndefined();
+  });
+});
+
+describe("clearSelectedElectronics (zero-load auto-clear)", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetAuthenticatedUserSafe.mockResolvedValue({ id: "user1" });
+    mockFrom.mockReturnValue({ update: mockUpdate });
+    mockUpdate.mockReturnValue({ eq: mockUpdateEqUser });
+    mockUpdateEqUser.mockReturnValue({ eq: mockUpdateEqSelection });
+  });
+
+  test("unsets selection for every plugged row of the signed-in user", async () => {
+    mockUpdateEqSelection.mockResolvedValue({ error: null });
+
+    const cleared = await clearSelectedElectronics();
+
+    expect(cleared).toBe(true);
+    expect(mockFrom).toHaveBeenCalledWith("electronics");
+    expect(mockUpdate).toHaveBeenCalledWith({ selection: false });
+    expect(mockUpdate.mock.calls[0][0]).not.toHaveProperty("archive");
+    expect(mockUpdateEqUser).toHaveBeenCalledWith("user_id", "user1");
+    expect(mockUpdateEqSelection).toHaveBeenCalledWith("selection", true);
+  });
+
+  test("does nothing when no user is signed in", async () => {
+    mockGetAuthenticatedUserSafe.mockResolvedValue(null);
+
+    const cleared = await clearSelectedElectronics();
+
+    expect(cleared).toBe(false);
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  test("reports failure when Supabase rejects the update", async () => {
+    mockUpdateEqSelection.mockResolvedValue({ error: { message: "denied" } });
+
+    const cleared = await clearSelectedElectronics();
+
+    expect(cleared).toBe(false);
   });
 });

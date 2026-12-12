@@ -6,24 +6,25 @@ import {
 } from "react";
 
 import {
-  ADDITIONAL_LOAD_DELTA_W,
-  LOAD_BASELINE_W,
+  LOAD_ACTIVE_MIN_W,
   LOAD_DETECTION_POLL_MS,
-  MANDATORY_ADDITIONAL_LOAD_DWELL_MS,
-  MANDATORY_INITIAL_LOAD_DWELL_MS,
+  LOAD_STABLE_WINDOW_MS,
+  LOAD_ZERO_HOLD_MS,
 } from "@/constants/battery";
 import {
-  evaluateAbsoluteLoadDwell,
-  evaluateAbsoluteRecoveryDwell,
-  isAbsoluteLoadDetected,
+  evaluateStableWindow,
+  hasSustainedZero,
+  isLoadActive,
+  isSuddenJump,
+  type LoadSample,
 } from "@/services/loadDetection";
 import {
   DEFAULT_RECOMMENDATION_CONFIG,
 } from "@/services/recommendation";
 
 export type LoadDetectionTrigger =
-  | "initial-above-7"
-  | "additional-load";
+  | "initial-load"
+  | "jump";
 
 export type LoadDetectionEvent = {
   id: string;
@@ -32,7 +33,6 @@ export type LoadDetectionEvent = {
   newTotalW: number;
   deltaWatts: number;
   currentLoadW: number;
-  solarW?: number;
   observedAt: number;
 };
 
@@ -41,12 +41,15 @@ type UseLoadDetectionOptions = {
   lastSeenAt?: string | number | null;
   enabled?: boolean;
   maxObservationAgeMs?: number;
-  solarW?: number | null;
   onConfirmed?: (event: LoadDetectionEvent) => void;
+  /** Fired once when the outlet has held < 1W long enough to be unplugged. */
+  onZeroLoad?: () => void;
 };
 
 type LoadDetectionResult = {
   detected: boolean;
+  /** Accept the current stable level after register / "No, keep load". */
+  acknowledgeLoad: (levelW: number | null | undefined) => void;
   reset: () => void;
 };
 
@@ -110,23 +113,17 @@ export function useLoadDetection({
   enabled = true,
   maxObservationAgeMs =
     DEFAULT_RECOMMENDATION_CONFIG.staleReadingMs,
-  solarW,
   onConfirmed,
+  onZeroLoad,
 }: UseLoadDetectionOptions): LoadDetectionResult {
-  const candidateSinceRef = useRef<number | null>(
-    null,
-  );
-  const candidateBaselineWRef = useRef(
-    LOAD_BASELINE_W,
-  );
-  const recoverySinceRef = useRef<number | null>(
-    null,
-  );
-  const reportedRef = useRef(false);
-  const lastAcceptedLoadWRef = useRef(
-    LOAD_BASELINE_W,
-  );
-  const riseSinceRef = useRef<number | null>(null);
+  const samplesRef = useRef<LoadSample[]>([]);
+  /** Last acknowledged stable load; 0 means "nothing plugged in". */
+  const levelWRef = useRef(0);
+  /** One emission per stable event until it is acknowledged. */
+  const pendingEmitRef = useRef(false);
+  const zeroSinceRef = useRef<number | null>(null);
+  const zeroHandledRef = useRef(false);
+  const lastBelowWRef = useRef(0);
   const eventCounterRef = useRef(0);
 
   const [detected, setDetected] = useReducer(
@@ -139,8 +136,8 @@ export function useLoadDetection({
     loadW,
     lastSeenAt,
     maxObservationAgeMs,
-    solarW,
     onConfirmed,
+    onZeroLoad,
   });
 
   const emitConfirmed = useCallback(
@@ -166,14 +163,6 @@ export function useLoadDetection({
           safeNewTotalW - safePrevTotalW,
         ),
         currentLoadW: safeNewTotalW,
-        solarW:
-          typeof latestRef.current.solarW ===
-              "number" &&
-            Number.isFinite(
-              latestRef.current.solarW,
-            )
-            ? Math.max(0, latestRef.current.solarW)
-            : undefined,
         observedAt,
       };
 
@@ -186,132 +175,105 @@ export function useLoadDetection({
     const latest = latestRef.current;
 
     if (!latest.enabled) {
+      samplesRef.current = [];
+      zeroSinceRef.current = null;
       return;
     }
 
     const now = Date.now();
     const reading = toLoadW(latest.loadW);
 
-    if (reading === null) {
-      recoverySinceRef.current = null;
-      if (!reportedRef.current) {
-        candidateSinceRef.current = null;
-      }
-      return;
-    }
-
-    const current = reading;
-
     if (
+      reading === null ||
       !isFreshObservation(
         latest.lastSeenAt,
         now,
         latest.maxObservationAgeMs,
       )
     ) {
-      recoverySinceRef.current = null;
-      if (!reportedRef.current) {
-        candidateSinceRef.current = null;
-      }
-
+      samplesRef.current = [];
+      zeroSinceRef.current = null;
       return;
     }
 
-    if (reportedRef.current) {
-      const recovery = evaluateAbsoluteRecoveryDwell(
-        current,
-        recoverySinceRef.current,
-        now,
-      );
+    const samples = [
+      ...samplesRef.current,
+      { at: now, loadW: reading },
+    ].filter(
+      (sample) =>
+        now - sample.at <= LOAD_STABLE_WINDOW_MS,
+    );
+    samplesRef.current = samples;
 
-      recoverySinceRef.current = recovery.startedAt;
+    // ---- Zero load: re-arm detection and tell the app to auto-unplug. ----
+    // A sub-1 W outlet is an empty outlet: the next plug-in is a
+    // fresh load measured from 0 W (no inverter idle baseline).
+    if (!isLoadActive(reading)) {
+      lastBelowWRef.current = 0;
+      zeroSinceRef.current =
+        zeroSinceRef.current ?? now;
 
-      if (recovery.active) {
-        candidateSinceRef.current = null;
-        recoverySinceRef.current = null;
-        reportedRef.current = false;
-        lastAcceptedLoadWRef.current =
-          LOAD_BASELINE_W;
-        riseSinceRef.current = null;
+      if (
+        hasSustainedZero(
+          zeroSinceRef.current,
+          now,
+          LOAD_ZERO_HOLD_MS,
+        )
+      ) {
+        levelWRef.current = 0;
+        pendingEmitRef.current = false;
         setDetected(false);
-        return;
-      }
 
-      let baselineW =
-        lastAcceptedLoadWRef.current;
-
-      // A sustained drop frees the baseline so removing + re-adding
-      // an electronic can count as another new-load event. Small
-      // fluctuations do not move it.
-      if (
-        current <
-        baselineW - ADDITIONAL_LOAD_DELTA_W
-      ) {
-        baselineW = current;
-        lastAcceptedLoadWRef.current = current;
-        riseSinceRef.current = null;
-      }
-
-      if (
-        current >=
-        baselineW + ADDITIONAL_LOAD_DELTA_W
-      ) {
-        riseSinceRef.current =
-          riseSinceRef.current ?? now;
-
-        if (
-          now - riseSinceRef.current >=
-          MANDATORY_ADDITIONAL_LOAD_DWELL_MS
-        ) {
-          emitConfirmed(
-            "additional-load",
-            baselineW,
-            current,
-            now,
-          );
-          lastAcceptedLoadWRef.current = current;
-          riseSinceRef.current = null;
+        if (!zeroHandledRef.current) {
+          zeroHandledRef.current = true;
+          latest.onZeroLoad?.();
         }
-      } else {
-        riseSinceRef.current = null;
       }
 
       return;
     }
 
-    recoverySinceRef.current = null;
+    zeroSinceRef.current = null;
+    zeroHandledRef.current = false;
 
-    if (!isAbsoluteLoadDetected(current)) {
-      candidateSinceRef.current = null;
-      candidateBaselineWRef.current =
-        LOAD_BASELINE_W;
-      setDetected(false);
+    if (pendingEmitRef.current) {
       return;
     }
 
-    if (candidateSinceRef.current === null) {
-      candidateSinceRef.current = now;
-      candidateBaselineWRef.current = current;
-    }
-
-    const result = evaluateAbsoluteLoadDwell(
-      current,
-      candidateSinceRef.current,
+    const window = evaluateStableWindow(
+      samples,
       now,
-      MANDATORY_INITIAL_LOAD_DWELL_MS,
     );
 
-    candidateSinceRef.current = result.startedAt;
+    if (
+      !window.stable ||
+      !isLoadActive(window.medianW)
+    ) {
+      return;
+    }
 
-    if (result.active) {
-      reportedRef.current = true;
-      lastAcceptedLoadWRef.current = current;
-      riseSinceRef.current = null;
+    const stableW = window.medianW;
+    const level = levelWRef.current;
+
+    if (level <= 0) {
+      pendingEmitRef.current = true;
+      levelWRef.current = stableW;
       setDetected(true);
       emitConfirmed(
-        "initial-above-7",
-        candidateBaselineWRef.current,
-        current,
+        "initial-load",
+        lastBelowWRef.current,
+        stableW,
+        now,
+      );
+      return;
+    }
+
+    if (isSuddenJump(stableW, level)) {
+      pendingEmitRef.current = true;
+      emitConfirmed(
+        "jump",
+        level,
+        stableW,
         now,
       );
     }
@@ -323,8 +285,8 @@ export function useLoadDetection({
       loadW,
       lastSeenAt,
       maxObservationAgeMs,
-      solarW,
       onConfirmed,
+      onZeroLoad,
     };
 
     evaluate();
@@ -334,8 +296,8 @@ export function useLoadDetection({
     lastSeenAt,
     loadW,
     maxObservationAgeMs,
-    solarW,
     onConfirmed,
+    onZeroLoad,
   ]);
 
   useEffect(() => {
@@ -343,22 +305,43 @@ export function useLoadDetection({
       return;
     }
 
-    const timer = setInterval(evaluate, LOAD_DETECTION_POLL_MS);
+    const timer = setInterval(
+      evaluate,
+      LOAD_DETECTION_POLL_MS,
+    );
 
     return () => clearInterval(timer);
   }, [enabled, evaluate]);
 
+  const acknowledgeLoad = useCallback(
+    (levelW: number | null | undefined) => {
+      const value =
+        typeof levelW === "number" &&
+        Number.isFinite(levelW)
+          ? Math.max(0, levelW)
+          : 0;
+
+      levelWRef.current = value;
+      pendingEmitRef.current = false;
+
+      if (value >= LOAD_ACTIVE_MIN_W) {
+        zeroSinceRef.current = null;
+      }
+
+      setDetected(value >= LOAD_ACTIVE_MIN_W);
+    },
+    [],
+  );
+
   const reset = useCallback(() => {
-    candidateSinceRef.current = null;
-    candidateBaselineWRef.current =
-      LOAD_BASELINE_W;
-    recoverySinceRef.current = null;
-    reportedRef.current = false;
-    lastAcceptedLoadWRef.current =
-      LOAD_BASELINE_W;
-    riseSinceRef.current = null;
+    samplesRef.current = [];
+    levelWRef.current = 0;
+    pendingEmitRef.current = false;
+    zeroSinceRef.current = null;
+    zeroHandledRef.current = false;
+    lastBelowWRef.current = 0;
     setDetected(false);
   }, []);
 
-  return { detected, reset };
+  return { detected, acknowledgeLoad, reset };
 }

@@ -81,7 +81,7 @@ jest.mock("@/components/PullRefreshScroll", () => ({
   }) => children,
 }));
 
-describe("Currently Plugged In electronics images", () => {
+describe("Electronics advisory guide images", () => {
   it("renders uploaded custom image_url + bundled catalog image", async () => {
     let tree!: renderer.ReactTestRenderer;
 

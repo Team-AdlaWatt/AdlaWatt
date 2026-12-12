@@ -17,10 +17,6 @@ jest.mock("expo-image-picker", () => ({
 jest.mock("@/components/forms/recentImageSource", () => ({ recentImageSourceFor: () => 1 }));
 jest.mock("@/services/electronicsPhotoService", () => ({ prefetchElectronicsPhotos: jest.fn() }));
 jest.mock("@/services/recentElectronics", () => ({ getRecentElectronics: jest.fn().mockResolvedValue([]) }));
-jest.mock("@/components/ui/DropdownModal", () => ({
-  DropdownModal: () => null,
-  RadioOptionRow: () => null,
-}));
 jest.mock("@/components/ui/AppText", () => {
   const ReactModule = jest.requireActual<typeof import("react")>("react");
   const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
@@ -42,6 +38,9 @@ jest.mock("@/hooks/useAppColors", () => ({
     headerContent: "#111111",
     error: "#DC2626",
     onPrimary: "#FFFFFF",
+    elevated: "#FFFFFF",
+    cardBorder: "#E5E7EB",
+    warning: "#D97706",
     dashboard: { gridBorder: "#E5E7EB" },
   }),
 }));
@@ -83,7 +82,7 @@ function findSave(tree: renderer.ReactTestRenderer) {
 }
 
 describe("MandatoryRegisterPanel custom electronics", () => {
-  test("mandatory custom form submits required name + exact watts + area + source=detected; optional image; no fabricated app_id/type=custom payload conflict", async () => {
+  test("hardware watts are read-only; name + optional image submit area=Custom, source=detected", async () => {
     const onSubmit: jest.MockedFunction<
       (payload: MandatoryRegisterPayload) => Promise<void>
     > = jest.fn();
@@ -98,6 +97,7 @@ describe("MandatoryRegisterPanel custom electronics", () => {
           capacityViolationFor: () => null,
           adviceFor: safeAdvice,
           currentLoadW: 26,
+          remainingWh: 600,
           onSubmit,
           onMinimize: jest.fn(),
         }),
@@ -105,12 +105,24 @@ describe("MandatoryRegisterPanel custom electronics", () => {
       await Promise.resolve();
     });
 
+    // No editable watts or area fields exist anymore.
+    expect(
+      tree.root.findAll((node) => node.props.accessibilityLabel === "Exact Watts"),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAll((node) => node.props.accessibilityLabel === "Area"),
+    ).toHaveLength(0);
+
+    // The detected watts render read-only from the hardware delta.
+    const rendered = JSON.stringify(tree.toJSON());
+    expect(rendered).toContain("20 W");
+    expect(rendered).toContain("read-only");
+    expect(rendered).toContain("Minimize (Auto-returns in 20s)");
+
     expect(findSave(tree).props.disabled).toBe(true);
 
     await act(async () => {
       findInput(tree, "Electronics Name").props.onChangeText("Kitchen Light");
-      findInput(tree, "Exact Watts").props.onChangeText("20");
-      findInput(tree, "Area").props.onChangeText("Kitchen");
       await Promise.resolve();
     });
 
@@ -126,7 +138,7 @@ describe("MandatoryRegisterPanel custom electronics", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
       name: "Kitchen Light",
       watts: 20,
-      area: "Kitchen",
+      area: "Custom",
       source: "detected", // `registerElectronics` maps this to `electronics.type='custom'`
       catalogKey: null,
       appId: null,
@@ -138,8 +150,8 @@ describe("MandatoryRegisterPanel custom electronics", () => {
 
     const payload = onSubmit.mock.calls[0][0];
     expect(payload.name.trim()).toBe("Kitchen Light");
-    expect(payload.watts).toBeGreaterThan(0);
-    expect(payload.area.trim()).toBe("Kitchen");
+    expect(payload.watts).toBe(20);
+    expect(payload.area).toBe("Custom");
     expect(payload.source).not.toBe("recent");
     expect(payload.source).not.toBe("catalog");
     expect(payload.source).not.toBe("custom"); // `source=custom` is rendered output, not panel source
@@ -162,6 +174,7 @@ describe("MandatoryRegisterPanel custom electronics", () => {
           queueCount: 1,
           capacityViolationFor: () => null,
           adviceFor: safeAdvice,
+          remainingWh: 600,
           onSubmit,
           onMinimize: jest.fn(),
         }),
@@ -171,8 +184,6 @@ describe("MandatoryRegisterPanel custom electronics", () => {
 
     await act(async () => {
       findInput(tree, "Electronics Name").props.onChangeText("Desk Lamp");
-      findInput(tree, "Exact Watts").props.onChangeText("20");
-      findInput(tree, "Area").props.onChangeText("Office");
       await Promise.resolve();
     });
     await act(async () => {

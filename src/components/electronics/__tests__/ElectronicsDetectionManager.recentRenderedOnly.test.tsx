@@ -5,14 +5,41 @@ import { DeviceEventEmitter } from "react-native";
 import ElectronicsDetectionManager from "@/components/electronics/ElectronicsDetectionManager";
 import type { MandatoryRegisterPayload } from "@/components/forms/MandatoryRegisterPanel";
 import { ELECTRONICS_REGISTRATION_COMPLETED_EVENT } from "@/services/electronicsEvents";
+import { clearSelectedElectronics } from "@/services/electronicsService";
 import { registerElectronics } from "@/services/electronicsRegistration";
 
 let mockOnSubmit: ((payload: MandatoryRegisterPayload) => Promise<void>) | null = null;
+let mockPanelVisible = false;
+let mockPromptProps: {
+  visible: boolean;
+  onConfirm: () => void;
+  onDismiss: () => void;
+} | null = null;
+let mockCapturedOptions: {
+  onZeroLoad?: () => void;
+  onConfirmed?: (event: unknown) => void;
+} | null = null;
+const mockAcknowledgeLoad = jest.fn();
 
 jest.mock("@/components/forms/MandatoryRegisterPanel", () => ({
   __esModule: true,
-  default: (props: { onSubmit: (payload: MandatoryRegisterPayload) => Promise<void> }) => {
+  default: (props: {
+    visible: boolean;
+    onSubmit: (payload: MandatoryRegisterPayload) => Promise<void>;
+  }) => {
+    mockPanelVisible = props.visible;
     mockOnSubmit = props.onSubmit;
+    return null;
+  },
+}));
+jest.mock("@/components/forms/AnotherElectronicsPrompt", () => ({
+  __esModule: true,
+  default: (props: {
+    visible: boolean;
+    onConfirm: () => void;
+    onDismiss: () => void;
+  }) => {
+    mockPromptProps = props;
     return null;
   },
 }));
@@ -21,8 +48,20 @@ jest.mock("@/components/forms/UnpluggedPopupModal", () => ({ __esModule: true, d
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ addListener: jest.fn(() => jest.fn()) }),
 }));
-jest.mock("@/hooks/useLoadDetection", () => ({ useLoadDetection: jest.fn() }));
+jest.mock("@/hooks/useLoadDetection", () => ({
+  useLoadDetection: jest.fn((options: unknown) => {
+    mockCapturedOptions = options as typeof mockCapturedOptions;
+    return {
+      detected: false,
+      acknowledgeLoad: mockAcknowledgeLoad,
+      reset: jest.fn(),
+    };
+  }),
+}));
 jest.mock("@/services/electronicsRegistration", () => ({ registerElectronics: jest.fn() }));
+jest.mock("@/services/electronicsService", () => ({
+  clearSelectedElectronics: jest.fn().mockResolvedValue(true),
+}));
 
 const mockRefreshMonitoring = jest.fn().mockResolvedValue(undefined);
 jest.mock("@/context/MonitoringContext", () => ({
@@ -82,6 +121,8 @@ describe("MandatoryRegisterPanel Recent rendered + persisted restoration", () =>
   beforeEach(() => {
     jest.clearAllMocks();
     mockOnSubmit = null;
+    mockPanelVisible = false;
+    mockPromptProps = null;
   });
 
   test("custom Recent re-add re-selects app_id through registerElectronics; no rendered-only event", async () => {
@@ -151,6 +192,82 @@ describe("MandatoryRegisterPanel Recent rendered + persisted restoration", () =>
     await expect(mockOnSubmit!(recentPayload())).rejects.toThrow("selection update denied");
     expect(registrationCompleted).not.toHaveBeenCalled();
     expect(mockRefreshMonitoring).not.toHaveBeenCalled();
+
+    registrationSubscription.remove();
+    await act(async () => { tree.unmount(); });
+  });
+
+  test("a stable jump asks before registering; Yes opens the mandatory panel", async () => {
+    const tree = await renderManager();
+
+    act(() => {
+      mockCapturedOptions?.onConfirmed?.({
+        id: "jump1",
+        trigger: "jump",
+        prevTotalW: 16,
+        newTotalW: 40,
+        deltaWatts: 24,
+        currentLoadW: 40,
+        observedAt: 1,
+      });
+    });
+
+    expect(mockPromptProps?.visible).toBe(true);
+    expect(mockPanelVisible).toBe(false);
+
+    act(() => {
+      mockPromptProps?.onConfirm();
+    });
+
+    expect(mockPromptProps?.visible).toBe(false);
+    expect(mockPanelVisible).toBe(true);
+
+    await act(async () => { tree.unmount(); });
+  });
+
+  test("No on the jump prompt acknowledges the live load without registering", async () => {
+    const tree = await renderManager();
+
+    act(() => {
+      mockCapturedOptions?.onConfirmed?.({
+        id: "jump2",
+        trigger: "jump",
+        prevTotalW: 16,
+        newTotalW: 40,
+        deltaWatts: 24,
+        currentLoadW: 40,
+        observedAt: 1,
+      });
+    });
+
+    act(() => {
+      mockPromptProps?.onDismiss();
+    });
+
+    expect(mockPromptProps?.visible).toBe(false);
+    expect(mockPanelVisible).toBe(false);
+    expect(mockAcknowledgeLoad).toHaveBeenCalledTimes(1);
+    expect(registerElectronics).not.toHaveBeenCalled();
+
+    await act(async () => { tree.unmount(); });
+  });
+
+  test("sustained zero load auto-clears plugged electronics and notifies the screen", async () => {
+    const tree = await renderManager();
+    const registrationCompleted = jest.fn();
+    const registrationSubscription = DeviceEventEmitter.addListener(
+      ELECTRONICS_REGISTRATION_COMPLETED_EVENT,
+      registrationCompleted,
+    );
+
+    await act(async () => {
+      mockCapturedOptions?.onZeroLoad?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(clearSelectedElectronics).toHaveBeenCalledTimes(1);
+    expect(registrationCompleted).toHaveBeenCalledTimes(1);
 
     registrationSubscription.remove();
     await act(async () => { tree.unmount(); });

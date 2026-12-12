@@ -1,16 +1,43 @@
 import {
-  LOAD_BASELINE_TOLERANCE_W,
-  LOAD_BASELINE_W,
-  LOAD_DETECTION_ABSOLUTE_W,
-  LOAD_DETECTION_DELTA_W,
-  LOAD_RECOVERY_ABSOLUTE_W,
+  LOAD_ACTIVE_MIN_W,
+  LOAD_JUMP_MULTIPLIER,
+  LOAD_STABLE_TOLERANCE_PCT,
+  LOAD_STABLE_TOLERANCE_W,
+  LOAD_STABLE_WINDOW_MS,
   LOAD_VERIFICATION_MS,
-  MANDATORY_INITIAL_LOAD_DWELL_MS,
+  LOAD_ZERO_HOLD_MS,
 } from "@/constants/battery";
 
-export interface DwellEvaluation {
-  active: boolean;
-  startedAt: number | null;
+// ============================================================
+// LOAD DETECTION (raw hardware load, no inverter baseline)
+//
+// A load counts as plugged in when the outlet reports at least
+// `LOAD_ACTIVE_MIN_W`. Registration waits until the reading is
+// stable (a full sliding window with a small spread) and uses
+// the window median, never the first sample of a surge.
+//
+// A later jump is suspicious only when the stable load exceeds
+// the last acknowledged level by `LOAD_JUMP_MULTIPLIER`.
+// ============================================================
+
+export interface LoadSample {
+  at: number;
+  loadW: number;
+}
+
+export interface StableWindowOptions {
+  windowMs?: number;
+  toleranceW?: number;
+  tolerancePct?: number;
+}
+
+export interface StableWindowResult {
+  stable: boolean;
+  medianW: number;
+  spreadW: number;
+  toleranceW: number;
+  sampleCount: number;
+  coveredMs: number;
 }
 
 const toFinite = (
@@ -21,56 +48,153 @@ const toFinite = (
     ? value
     : null;
 
-export const getLoadExcessW = (
+export const isLoadActive = (
   loadW: number | null | undefined,
-  baselineW: number = LOAD_BASELINE_W,
-): number => {
-  const current = toFinite(loadW);
-
-  if (current === null) {
-    return 0;
-  }
-
-  return Math.max(0, current - baselineW);
-};
-
-export const isNewLoadDetected = (
-  loadW: number | null | undefined,
-  baselineW: number = LOAD_BASELINE_W,
-  deltaW: number = LOAD_DETECTION_DELTA_W,
-): boolean =>
-  getLoadExcessW(loadW, baselineW) >= deltaW;
-
-export const isAbsoluteLoadDetected = (
-  loadW: number | null | undefined,
-  thresholdW: number = LOAD_DETECTION_ABSOLUTE_W,
+  thresholdW: number = LOAD_ACTIVE_MIN_W,
 ): boolean => {
   const current = toFinite(loadW);
 
-  return current !== null && current > thresholdW;
+  return current !== null && current >= thresholdW;
 };
 
-export const isAbsoluteLoadRecovered = (
+export const isZeroLoad = (
   loadW: number | null | undefined,
-  thresholdW: number = LOAD_RECOVERY_ABSOLUTE_W,
+  thresholdW: number = LOAD_ACTIVE_MIN_W,
 ): boolean => {
   const current = toFinite(loadW);
 
-  return current !== null && current <= thresholdW;
+  return current !== null && current < thresholdW;
 };
 
-export const isLoadNearBaseline = (
-  loadW: number | null | undefined,
-  baselineW: number = LOAD_BASELINE_W,
-  toleranceW: number = LOAD_BASELINE_TOLERANCE_W,
+export const isSuddenJump = (
+  stableW: number | null | undefined,
+  levelW: number | null | undefined,
+  multiplier: number = LOAD_JUMP_MULTIPLIER,
 ): boolean => {
-  const current = toFinite(loadW);
+  const stable = toFinite(stableW);
+  const level = toFinite(levelW);
 
-  if (current === null) {
+  if (stable === null || level === null || level <= 0) {
     return false;
   }
 
-  return current <= baselineW + toleranceW;
+  return stable > level * multiplier;
+};
+
+export const medianOf = (
+  values: readonly number[],
+): number => {
+  if (values.length === 0) {
+    return 0;
+  }
+
+  const sorted = [...values].sort(
+    (a, b) => a - b,
+  );
+  const middle = Math.floor(sorted.length / 2);
+
+  if (sorted.length % 2 === 1) {
+    return sorted[middle];
+  }
+
+  return (sorted[middle - 1] + sorted[middle]) / 2;
+};
+
+/**
+ * Evaluate the trailing stability window. The window must be
+ * fully covered by samples before it can be stable; the first
+ * reading of a surge therefore never registers on its own.
+ */
+export const evaluateStableWindow = (
+  samples: readonly LoadSample[],
+  now: number,
+  options: StableWindowOptions = {},
+): StableWindowResult => {
+  const windowMs =
+    options.windowMs ?? LOAD_STABLE_WINDOW_MS;
+  const minToleranceW =
+    options.toleranceW ??
+    LOAD_STABLE_TOLERANCE_W;
+  const tolerancePct =
+    options.tolerancePct ??
+    LOAD_STABLE_TOLERANCE_PCT;
+
+  const inWindow = samples.filter(
+    (sample) =>
+      Number.isFinite(sample.at) &&
+      Number.isFinite(sample.loadW) &&
+      sample.at <= now &&
+      now - sample.at <= windowMs,
+  );
+
+  if (inWindow.length === 0) {
+    return {
+      stable: false,
+      medianW: 0,
+      spreadW: 0,
+      toleranceW: minToleranceW,
+      sampleCount: 0,
+      coveredMs: 0,
+    };
+  }
+
+  const values = inWindow.map(
+    (sample) => sample.loadW,
+  );
+  const medianW = medianOf(values);
+  const spreadW =
+    Math.max(...values) - Math.min(...values);
+  const toleranceW = Math.max(
+    minToleranceW,
+    Math.abs(medianW) * tolerancePct,
+  );
+  const coveredMs =
+    now - Math.min(...inWindow.map(
+      (sample) => sample.at,
+    ));
+
+  return {
+    stable:
+      inWindow.length >= 2 &&
+      coveredMs >= windowMs &&
+      spreadW <= toleranceW,
+    medianW,
+    spreadW,
+    toleranceW,
+    sampleCount: inWindow.length,
+    coveredMs,
+  };
+};
+
+/** True once a zero/near-zero condition has been held long enough. */
+export const hasSustainedZero = (
+  startedAt: number | null,
+  now: number,
+  holdMs: number = LOAD_ZERO_HOLD_MS,
+): boolean =>
+  startedAt !== null &&
+  now >= startedAt &&
+  now - startedAt >= holdMs;
+
+// ------------------------------------------------------------
+// Cutoff / critical-warning recovery helpers
+//
+// These are NOT plug-in detection. The critical warning clears
+// once the bank has recovered AND the outlet is (near) empty.
+// ------------------------------------------------------------
+
+export interface DwellEvaluation {
+  active: boolean;
+  startedAt: number | null;
+}
+
+export const isLoadNearBaseline = (
+  loadW: number | null | undefined,
+  thresholdW: number = LOAD_ACTIVE_MIN_W,
+): boolean => {
+  const current = toFinite(loadW);
+
+  return current !== null && current < thresholdW;
 };
 
 export const evaluateDwell = (
@@ -90,51 +214,3 @@ export const evaluateDwell = (
     startedAt: nextStartedAt,
   };
 };
-
-export const evaluateNewLoadDwell = (
-  loadW: number | null | undefined,
-  startedAt: number | null,
-  now: number,
-): DwellEvaluation =>
-  evaluateDwell(
-    isNewLoadDetected(loadW),
-    startedAt,
-    now,
-  );
-
-export const evaluateAbsoluteLoadDwell = (
-  loadW: number | null | undefined,
-  startedAt: number | null,
-  now: number,
-  dwellMs: number = MANDATORY_INITIAL_LOAD_DWELL_MS,
-): DwellEvaluation =>
-  evaluateDwell(
-    isAbsoluteLoadDetected(loadW),
-    startedAt,
-    now,
-    dwellMs,
-  );
-
-export const evaluateAbsoluteRecoveryDwell = (
-  loadW: number | null | undefined,
-  startedAt: number | null,
-  now: number,
-  dwellMs: number = LOAD_VERIFICATION_MS,
-): DwellEvaluation =>
-  evaluateDwell(
-    isAbsoluteLoadRecovered(loadW),
-    startedAt,
-    now,
-    dwellMs,
-  );
-
-export const evaluateBaselineRecoveryDwell = (
-  loadW: number | null | undefined,
-  startedAt: number | null,
-  now: number,
-): DwellEvaluation =>
-  evaluateDwell(
-    isLoadNearBaseline(loadW),
-    startedAt,
-    now,
-  );

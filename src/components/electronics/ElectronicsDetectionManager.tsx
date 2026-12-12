@@ -14,6 +14,7 @@ import MandatoryRegisterPanel, {
   type MandatoryRegisterPayload,
   type PlugInDetection,
 } from "@/components/forms/MandatoryRegisterPanel";
+import AnotherElectronicsPrompt from "@/components/forms/AnotherElectronicsPrompt";
 import OverloadModal from "@/components/forms/OverloadModal";
 import UnpluggedPopupModal from "@/components/forms/UnpluggedPopupModal";
 import { useMonitoringContext } from "@/context/MonitoringContext";
@@ -25,6 +26,7 @@ import {
   ELECTRONICS_UNPLUGGED_EVENT,
 } from "@/services/electronicsEvents";
 import { registerElectronics } from "@/services/electronicsRegistration";
+import { clearSelectedElectronics } from "@/services/electronicsService";
 import {
   fetchMonitoringRowForUserResult,
 } from "@/services/monitoringService";
@@ -48,7 +50,7 @@ const SAFE_META = { label: "Safe", bg: "#DCFCE7", text: "#166534" };
 const CAUTION_META = { label: "Caution", bg: "#FEF3C7", text: "#92400E" };
 const BLOCKED_META = { label: "Blocked", bg: "#FEE2E2", text: "#991B1B" };
 
-const MINIMIZE_REOPEN_MS = 10_000;
+const MINIMIZE_REOPEN_MS = 20_000;
 
 function toFinite(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -106,6 +108,11 @@ export default function ElectronicsDetectionManager({
   const mandatoryVisibleRef = useRef(false);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const reopenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Jump verification: "Did you plug another electronics?"
+  const [jumpVerification, setJumpVerification] = useState<PlugInDetection | null>(null);
+  const jumpVerificationRef = useRef<PlugInDetection | null>(null);
+  const acknowledgeRef = useRef<(levelW: number | null | undefined) => void>(() => {});
 
   const [unpluggedModalVisible, setUnpluggedModalVisible] = useState(false);
   const [unpluggedElectronics, setUnpluggedElectronics] = useState("");
@@ -225,22 +232,77 @@ export default function ElectronicsDetectionManager({
     return () => subscription.remove();
   }, []);
 
-  const handlePlugDetected = useCallback(
+  const handleLoadConfirmed = useCallback(
     (event: LoadDetectionEvent) => {
       const detection = makeDetection(event);
+
+      // While a registration is already open, extra stable rises
+      // queue up instead of stacking another prompt.
+      if (event.trigger === "jump" && !mandatoryVisibleRef.current) {
+        jumpVerificationRef.current = detection;
+        setJumpVerification(detection);
+        return;
+      }
+
+      if (event.trigger === "initial-load") {
+        acknowledgeRef.current(event.newTotalW);
+      }
+
       setPending([...pendingRef.current, detection]);
       if (!mandatoryVisibleRef.current) openMandatoryPanel();
     },
     [openMandatoryPanel, setPending],
   );
 
-  useLoadDetection({
+  // Outlet reads (near) zero long enough: nothing is plugged in,
+  // so close the panel/queue and unselect every tracked row.
+  const handleZeroLoad = useCallback(() => {
+    jumpVerificationRef.current = null;
+    setJumpVerification(null);
+    setPending([]);
+    clearCountdown();
+    mandatoryVisibleRef.current = false;
+    setMandatoryPanelVisible(false);
+
+    void clearSelectedElectronics()
+      .then((cleared) => {
+        if (cleared) emitElectronicsRegistrationCompleted();
+      })
+      .catch((error: unknown) => {
+        console.error("Zero-load auto-unplug failed", error);
+      });
+  }, [clearCountdown, setPending]);
+
+  const { acknowledgeLoad } = useLoadDetection({
     loadW,
     lastSeenAt: monitoring?.last_seen ?? null,
     enabled: isOnline && flowMetrics.online,
-    solarW,
-    onConfirmed: handlePlugDetected,
+    onConfirmed: handleLoadConfirmed,
+    onZeroLoad: handleZeroLoad,
   });
+
+  useEffect(() => {
+    acknowledgeRef.current = acknowledgeLoad;
+  }, [acknowledgeLoad]);
+
+  const handleJumpConfirm = useCallback(() => {
+    const detection = jumpVerificationRef.current;
+    jumpVerificationRef.current = null;
+    setJumpVerification(null);
+
+    if (!detection) return;
+
+    setPending([...pendingRef.current, detection]);
+    openMandatoryPanel();
+  }, [openMandatoryPanel, setPending]);
+
+  const handleJumpDismiss = useCallback(() => {
+    jumpVerificationRef.current = null;
+    setJumpVerification(null);
+    // "No" keeps the current load: raise the level so this jump
+    // does not ask again until a bigger (2x) jump or a zero reset.
+    acknowledgeRef.current(loadW);
+  }, [loadW]);
 
   const onMandatoryMinimize = useCallback(() => {
     mandatoryVisibleRef.current = false;
@@ -267,12 +329,17 @@ export default function ElectronicsDetectionManager({
       mandatoryVisibleRef.current = rest.length > 0;
       setMandatoryPanelVisible(rest.length > 0);
 
+      // Registered level = total live load at save time. The next
+      // prompt needs a stable load above 2x this level (or a zero
+      // reset first).
+      acknowledgeRef.current(loadW);
+
       // `electronics` rendered reload must not wait for unrelated monitoring.
       void refreshMonitoring().catch((error: unknown) => {
         console.error("Mandatory registration monitoring refresh failed", error);
       });
     },
-    [clearCountdown, refreshMonitoring, setPending],
+    [clearCountdown, loadW, refreshMonitoring, setPending],
   );
 
   // ==========================================================
@@ -424,8 +491,18 @@ export default function ElectronicsDetectionManager({
         capacityViolationFor={capacityViolationFor}
         adviceFor={adviceFor}
         currentLoadW={loadW}
+        remainingWh={usableWh}
         onSubmit={(payload) => handleMandatoryRegister(payload)}
         onMinimize={onMandatoryMinimize}
+      />
+
+      <AnotherElectronicsPrompt
+        visible={jumpVerification != null && !mandatoryPanelVisible && !overloadVisible}
+        prevTotalW={jumpVerification?.prevTotal ?? 0}
+        newTotalW={jumpVerification?.newTotal ?? 0}
+        deltaWatts={jumpVerification?.deltaWatts ?? 0}
+        onConfirm={handleJumpConfirm}
+        onDismiss={handleJumpDismiss}
       />
 
       <OverloadModal

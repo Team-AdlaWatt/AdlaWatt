@@ -6,10 +6,15 @@ import { Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type 
 import AppText from "@/components/ui/AppText";
 import { recentImageSourceFor } from "@/components/forms/recentImageSource";
 import { useAppColors } from "@/hooks/useAppColors";
-import { DropdownModal, RadioOptionRow } from "@/components/ui/DropdownModal";
-import { CATALOG_IMAGES, GIVEN_CATALOG, type CatalogItem } from "@/constants/electronicsCatalog";
+import {
+  CATALOG_IMAGES,
+  CUSTOM_AREA,
+  GIVEN_CATALOG,
+  type CatalogItem,
+} from "@/constants/electronicsCatalog";
 import { prefetchElectronicsPhotos } from "@/services/electronicsPhotoService";
 import { getRecentElectronics } from "@/services/recentElectronics";
+import { formatWatts, roundWatts } from "@/utils/formatWatts";
 
 // ============================================================
 // MANDATORY REGISTER ELECTRONICS PANEL
@@ -17,14 +22,19 @@ import { getRecentElectronics } from "@/services/recentElectronics";
 // SAME panel + SAME onSubmit -> `electronics` registration for
 // BOTH actual detected plug-ins AND temporary demo simulation.
 //
-//   DETECTED: full form + Upload Electronics Image; user types.
+//   DETECTED: name + image only. Watts are read from hardware
+//             (stabilized outlet reading) and are READ-ONLY.
+//             There is no area field; custom rows save
+//             `CUSTOM_AREA` ("Custom").
 //   CATALOG : `GIVEN_CATALOG`, `type='given'`,`catalog_key`,
-//             `watts`,`area` READ-ONLY; NO custom area; NO form;
-//             NO image upload; vertical scroll; keep UI card.
+//             `watts`,`area` READ-ONLY; NO form; NO image
+//             upload; vertical scroll; keep UI card.
 //             Advisable first; not-advisable = red + not selectable.
+//   RECENT  : re-add a previously registered row. Selectable
+//             only when it matches the detected added watts AND
+//             the remaining Wh can cover its watts.
 //
-// `+N W` = live `monitoring.current_load`, exact, NOT previous.
-// No inline warnings; strict. Minimize auto-returns in 10s.
+// No inline warnings; strict. Minimize auto-returns in 20s.
 // "Electronics", not "Electronics". No Quick icon. No skip.
 // ============================================================
 
@@ -42,9 +52,9 @@ export type AdviceLevel = { label: string; bg: string; text: string };
 export type MandatoryRegisterSource = "detected" | "recent" | "catalog";
 
 // RECENT: a previously registered electronics row owned by the
-// user, read back from `public.electronics`. `id` = app_id ??
-// row id. `type` = 'given'|'custom'. No re-entry; matching +
-// capacity still enforced.
+// user, read back from `public.electronics`. `id` = app_id ?? row id.
+// `type` = 'given'|'custom'. No re-entry; matching + capacity +
+// remaining Wh still enforced.
 export type RecentElectronic = {
   id: string;
   name: string;
@@ -61,7 +71,7 @@ export type MandatoryRegisterPayload = {
   name: string;
   /** Exact watts; no min/max; 1..720 + capacity-checked. */
   watts: number;
-  /** Mandatory area; for catalog = `uiArea`; DB `area`. */
+  /** Catalog = `uiArea`; custom = `CUSTOM_AREA` ("Custom"). */
   area: string;
   imageUri?: string | null;
   imageMimeType?: string | null;
@@ -95,6 +105,8 @@ export type MandatoryRegisterPanelProps = {
   adviceFor: (watts: number) => AdviceLevel;
   /** Live `monitoring.current_load`, exact value, NOT previous. */
   currentLoadW?: number | null;
+  /** Remaining usable watt-hours used to gate the Recent list. */
+  remainingWh?: number | null;
   onSubmit: (payload: MandatoryRegisterPayload) => void | Promise<void>;
   onMinimize: () => void;
 };
@@ -103,13 +115,13 @@ const NAME_MAX = 40;
 const NAME_MAX_WORDS = 3;
 const NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} '&.\-/]*$/u;
 const MAX_WATTS = 720;
-const MINIMIZE_REOPEN_MS = 10_000;
+const MINIMIZE_REOPEN_MS = 20_000;
 
 // RECENT matching: a selected recent may be added only if its
-// exact watts match the currently detected watts, allowing a
-// little higher or lower, AND its watts are still inside the
-// current load detected. `tolerance = max(2W, 10%)`. Capacity
-// + advisability are checked separately and still apply.
+// exact watts match the currently detected added watts, allowing
+// a little higher or lower, AND its watts are still inside the
+// current load detected. `tolerance = max(2W, 10%)`. Capacity,
+// advisability, and remaining Wh are checked separately.
 export const RECENT_MATCH_MIN_TOLERANCE_W = 2;
 export const RECENT_MATCH_TOLERANCE_PCT = 0.1;
 
@@ -155,6 +167,12 @@ export function matchRecentElectronic(
   return { match, tolerance, lower, upper, insideCurrentLoad, detectedWatts: detectedW, currentLoadW: totalW };
 }
 
+/** Custom rows are never room-tagged; they are simply "Custom". */
+function displayAreaFor(item: RecentElectronic): string {
+  return (item.type ?? "custom") === "given"
+    ? (item.area ?? "").trim()
+    : CUSTOM_AREA;
+}
 
 function sanitizeName(raw: string): string {
   let out = "";
@@ -169,31 +187,6 @@ function nameValid(name: string): boolean {
   return NAME_PATTERN.test(t);
 }
 
-function sanitizeWatts(raw: string): string {
-  const cleaned = raw.replace(/[^\d.]/g, "");
-  const dot = cleaned.indexOf(".");
-  if (dot === -1) return cleaned;
-  return cleaned.slice(0, dot + 1) + cleaned.slice(dot + 1).replace(/\./g, "");
-}
-
-function clampWattsStr(raw: string, max: number): string {
-  const s = sanitizeWatts(raw);
-  if (s === "" || s === ".") return s;
-  const n = Number(s);
-  return Number.isFinite(n) && n > max ? String(max) : s;
-}
-
-function round(n: number): number { return Math.round(n * 100) / 100; }
-
-// `+N W` = live `monitoring.current_load`, exact, NOT previous value.
-function detectedWattsPill(d: PlugInDetection, currentLoadW: number | null | undefined): number {
-  const v = typeof currentLoadW === "number" && Number.isFinite(currentLoadW) ? currentLoadW : d.currentLoadW;
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  return d.newTotal;
-}
-
-// Catalog areas from `GIVEN_CATALOG` (NO `CUSTOM_AREA`).
-const AREA_OPTIONS: string[] = Array.from(new Set(GIVEN_CATALOG.map((c) => c.uiArea)));
 const DEFAULT_IMAGE = require("@/assets/images/adlawatt-icon.png");
 
 function RecentImage({ item, name, style }: { item: RecentElectronic; name: string; style: ImageStyle }) {
@@ -223,12 +216,13 @@ export default function MandatoryRegisterPanel({
   capacityViolationFor,
   adviceFor,
   currentLoadW,
+  remainingWh,
   onSubmit,
   onMinimize,
 }: MandatoryRegisterPanelProps) {
   const colors = useAppColors();
   const styles = getStyles(colors);
-const [minimized, setMinimized] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   const reopenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearReopen = useCallback(() => {
@@ -237,16 +231,24 @@ const [minimized, setMinimized] = useState(false);
 
   useEffect(() => () => clearReopen(), [clearReopen]);
 
+  // The parent closes the panel while minimized and reopens it when
+  // the queue is still pending; make sure the reopen is visible.
+  useEffect(() => {
+    if (!visible) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- parent reopened the panel
+    setMinimized(false);
+  }, [visible]);
+
   const handleMinimize = useCallback(() => {
     clearReopen();
     setMinimized(true);
     onMinimize();                         // notify parent (pending banner etc.)
-    reopenTimerRef.current = setTimeout(() => setMinimized(false), MINIMIZE_REOPEN_MS); // auto-return in 10s
+    reopenTimerRef.current = setTimeout(() => setMinimized(false), MINIMIZE_REOPEN_MS); // auto-return in 20s
   }, [clearReopen, onMinimize]);
 
   if (!detection) return null;
   const queueLabel = queueCount > 1 ? `1 of ${queueCount} waiting` : "Required";
-  const pill = detectedWattsPill(detection, currentLoadW);
+  const addedWatts = roundWatts(detection.deltaWatts);
 
   return (
     <Modal visible={visible && !minimized} transparent animationType="slide" onRequestClose={handleMinimize}>
@@ -260,10 +262,10 @@ const [minimized, setMinimized] = useState(false);
                 </View>
                 <AppText style={styles.queueLabel}>{queueLabel}</AppText>
               </View>
-              <AppText style={styles.title}>Electronics Detected (&gt; 7W)</AppText>
+              <AppText style={styles.title}>Electronics Detected</AppText>
             </View>
             <View style={styles.deltaBadge}>
-              <AppText style={styles.deltaBadgeText}>{`+${round(pill)} W`}</AppText>
+              <AppText style={styles.deltaBadgeText}>{`+${formatWatts(addedWatts)}`}</AppText>
             </View>
           </View>
 
@@ -275,6 +277,7 @@ const [minimized, setMinimized] = useState(false);
             onSubmit={async (p) => { clearReopen(); setMinimized(false); await onSubmit(p); }}
             onMinimize={handleMinimize}
             currentLoadW={currentLoadW}
+            remainingWh={remainingWh}
           />
         </View>
       </View>
@@ -289,6 +292,7 @@ function RegisterForm({
   onSubmit,
   onMinimize,
   currentLoadW,
+  remainingWh,
 }: {
   detection: PlugInDetection;
   capacityViolationFor: CapacityViolationCheck;
@@ -296,21 +300,15 @@ function RegisterForm({
   onSubmit: (payload: MandatoryRegisterPayload) => void | Promise<void>;
   onMinimize: () => void;
   currentLoadW?: number | null;
+  remainingWh?: number | null;
 }) {
-  
   const colors = useAppColors();
   const styles = getStyles(colors);
-// DETECTED mode fields.
+
+  // DETECTED mode fields. Watts are hardware read-only.
   const [name, setName] = useState(""); // empty when detected plugged electronics; user types
-  const [wattsStr, setWattsStr] = useState(
-    detection.deltaWatts > 0
-      ? clampWattsStr(String(detection.deltaWatts), MAX_WATTS)
-      : "",
-  );
-  const [area, setArea] = useState("");
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [imageMimeType, setImageMimeType] = useState<string | null>(null);
-  const [areaPickerOpen, setAreaPickerOpen] = useState(false);
 
   // CATALOG mode.
   const [source, setSource] = useState<MandatoryRegisterSource>("detected");
@@ -326,19 +324,31 @@ function RegisterForm({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const watts = useMemo(() => { const n = Number(wattsStr); return Number.isFinite(n) ? n : 0; }, [wattsStr]);
+  /** Stabilized added watts detected by hardware; never edited. */
+  const detectedAddedW = roundWatts(detection.deltaWatts);
+  const watts = detectedAddedW;
+
+  const usableWh = Math.max(
+    0,
+    typeof remainingWh === "number" && Number.isFinite(remainingWh)
+      ? remainingWh
+      : 0,
+  );
 
   const violation =
     watts > 0
       ? capacityViolationFor(watts, { alreadyAdded: true })
       : null;
 
-  // DETECTED requires strict name + watts + area; CATALOG selection requires not-advisable=blocked.
-  const canSubmitDetected = nameValid(name) && watts > 0 && watts <= MAX_WATTS && area.trim().length > 0 && !violation;
+  // DETECTED requires strict name + hardware watts; no area field.
+  const canSubmitDetected =
+    nameValid(name) && watts > 0 && watts <= MAX_WATTS && !violation;
 
-  // RECENT matching: exact watts match detected added watts ± tolerance AND recent watts still inside current load detected; capacity + advisable still apply.
-  const currentLoadTotalW = detectedWattsPill(detection, currentLoadW);
-  const detectedAddedW = detection.deltaWatts;
+  // RECENT matching uses the detected added watts and the live total.
+  const currentLoadTotalW =
+    typeof currentLoadW === "number" && Number.isFinite(currentLoadW)
+      ? currentLoadW
+      : detection.newTotal;
 
   // ---- CATALOG advisability ----
   const catalog = useMemo(() => {
@@ -373,12 +383,15 @@ function RegisterForm({
   const recentNotAdvisable = selectedRecent
     ? adviceFor(selectedRecent.watts).label === "Blocked" || !!recentViolation
     : false;
+  const recentWhCovered = selectedRecent
+    ? usableWh >= selectedRecent.watts
+    : false;
 
   const canSubmitRecent =
     !!selectedRecent &&
     !!recentMatch?.match &&
     !recentNotAdvisable &&
-    selectedRecent.area.trim().length > 0;
+    recentWhCovered;
 
   const selectedCatalogImage = catalogKey ? CATALOG_IMAGES[catalogKey] ?? null : null;
   const previewSource = imageUri ? { uri: imageUri } : selectedCatalogImage ?? DEFAULT_IMAGE;
@@ -386,16 +399,10 @@ function RegisterForm({
   // reset everything back to DETECTED baseline (when exiting catalog)
   const resetDetected = useCallback(() => {
     setName("");
-    setWattsStr(
-      detection.deltaWatts > 0
-        ? clampWattsStr(String(detection.deltaWatts), MAX_WATTS)
-        : "",
-    );
-    setArea("");
     setImageUri(null);
     setImageMimeType(null);
     setCatalogKey(null);
-  }, [detection.deltaWatts]);
+  }, []);
 
   const selectDetected = useCallback(() => { setSource("detected"); resetDetected(); }, [resetDetected]);
   const selectCatalog = useCallback(() => { setSource("catalog"); }, []);
@@ -444,14 +451,14 @@ function RegisterForm({
     }
   }, [onSubmit, submitting]);
 
-  // RECENT `Save & Track Electronics` -> re-select existing row (no re-entry, no duplicate). Blocked unless matching + advisable.
+  // RECENT `Save & Track Electronics` -> re-select existing row (no re-entry, no duplicate). Blocked unless matching + advisable + Wh-covered.
   const handleSubmitRecent = useCallback(() => {
     if (!canSubmitRecent || !selectedRecent || submitting) return;
     const isGiven = (selectedRecent.type ?? "custom") === "given";
     void runSubmit({
       name: selectedRecent.name,
-      watts: selectedRecent.watts,
-      area: selectedRecent.area.trim(),
+      watts: roundWatts(selectedRecent.watts),
+      area: isGiven ? (selectedRecent.area ?? "").trim() : CUSTOM_AREA,
       imageUri: null,
       imageMimeType: null,
       useDefaultImage: !selectedRecent.imageUrl,
@@ -528,7 +535,7 @@ function RegisterForm({
     void runSubmit({
       name: name.trim(),
       watts,
-      area: area.trim(),
+      area: CUSTOM_AREA,
       imageUri,
       imageMimeType,
       useDefaultImage: !imageUri,
@@ -537,18 +544,30 @@ function RegisterForm({
       catalogKey: null,
       appId: null,
     });
-  }, [canSubmitDetected, name, watts, area, imageUri, imageMimeType, detection, runSubmit, submitting]);
+  }, [canSubmitDetected, name, watts, imageUri, imageMimeType, detection, runSubmit, submitting]);
+
+  const loadInfo = (
+    <View style={styles.infoRow}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <AppText style={styles.infoLabel}>Detected Added Load (stabilized)</AppText>
+        <AppText style={styles.infoValue}>
+          {`${formatWatts(detection.prevTotal)} → ${formatWatts(detection.newTotal)} (+${formatWatts(detectedAddedW)})`}
+        </AppText>
+      </View>
+    </View>
+  );
+
+  const minimizeButton = (
+    <Pressable onPress={onMinimize} style={styles.minimizeBtn} accessibilityRole="button" accessibilityLabel="Minimize, auto-returns in 20 seconds">
+      <AppText style={styles.minimizeText}>Minimize (Auto-returns in 20s)</AppText>
+    </Pressable>
+  );
 
   /* ================= RECENT MODE (previously registered; matching-gated; no re-entry) ================= */
   if (isRecent) {
     return (
       <ScrollView style={styles.scroll} contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
-        <View style={styles.infoRow}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText style={styles.infoLabel}>Active Load Above 7W Inverter Baseline</AppText>
-            <AppText style={styles.infoValue}>{`${detection.prevTotal} W → ${detection.newTotal} W (+${detection.deltaWatts} W)`}</AppText>
-          </View>
-        </View>
+        {loadInfo}
 
         <View style={styles.sourceTabs}>
           <Pressable onPress={selectDetected} style={[styles.sourceTab, styles.sourceTabSpacing]} accessibilityRole="button" accessibilityLabel="Back to detected electronics">
@@ -579,7 +598,9 @@ function RegisterForm({
                 alreadyAdded: true,
               });
               const notAdvisable = adviceFor(item.watts).label === "Blocked" || !!v;
-              const disabled = !m.match || notAdvisable || item.area.trim().length === 0;
+              const whCovered = usableWh >= item.watts;
+              const disabled = !m.match || notAdvisable || !whCovered;
+              const areaLabel = displayAreaFor(item);
               return (
                 <Pressable
                   key={item.id}
@@ -588,22 +609,27 @@ function RegisterForm({
                   style={[styles.catalogCard, active ? styles.catalogItemActive : null, disabled ? styles.catalogDisabled : null]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active, disabled }}
-                  accessibilityLabel={`${item.name}, ${item.watts} watts, ${item.area}, ${m.match ? "matches detected" : "not matching detected"}${notAdvisable ? ", not advisable" : ""}`}
+                  accessibilityLabel={`${item.name}, ${roundWatts(item.watts)} watts, ${areaLabel}, ${m.match ? "matches detected" : "not matching detected"}${notAdvisable ? ", not advisable" : ""}${whCovered ? "" : ", not enough battery watt-hours"}`}
                 >
                   <View style={styles.catalogImageWrap}>
                     <RecentImage item={item} name={item.name} style={styles.catalogImage} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <AppText style={styles.catalogName} numberOfLines={2}>{item.name}</AppText>
-                    <AppText style={styles.catalogWatts}>{`${item.watts} W`}</AppText>
-                    <AppText style={styles.catalogArea} numberOfLines={1}>{item.area || "No area"}{item.type ? ` · ${item.type}` : ""}</AppText>
+                    <AppText style={styles.catalogWatts}>{formatWatts(item.watts)}</AppText>
+                    <AppText style={styles.catalogArea} numberOfLines={1}>{areaLabel}</AppText>
                     {m.match ? (
-                      <AppText style={styles.advisableTag}>✓ Matches detected +{round(detectedAddedW)} W (±{round(m.tolerance)} W)</AppText>
+                      <AppText style={styles.advisableTag}>✓ Matches detected +{formatWatts(detectedAddedW)} (±{formatWatts(m.tolerance)})</AppText>
                     ) : (
                       <AppText style={styles.notAdvisableTag}>
-                        ✗ Not matching — detected +{round(detectedAddedW)} W vs recent {item.watts} W (needs {round(m.lower)}–{round(m.upper)} W{m.insideCurrentLoad ? "" : "; not inside current load"})
+                        ✗ Not matching — detected +{formatWatts(detectedAddedW)} vs recent {formatWatts(item.watts)} (needs {formatWatts(m.lower)}–{formatWatts(m.upper)}{m.insideCurrentLoad ? "" : "; not inside current load"})
                       </AppText>
                     )}
+                    <AppText style={whCovered ? styles.advisableTag : styles.notAdvisableTag}>
+                      {whCovered
+                        ? `🔋 Uses ${formatWatts(item.watts)} — ${formatWatts(usableWh)} available`
+                        : `🔋 Needs ${formatWatts(item.watts)} — only ${formatWatts(usableWh)} left`}
+                    </AppText>
                     {notAdvisable ? <AppText style={styles.notAdvisableTag}>Not advisable</AppText> : null}
                   </View>
                   <Ionicons name={disabled ? "close-circle" : "add-circle-outline"} size={20} color={disabled ? colors.error : colors.primary} />
@@ -619,9 +645,7 @@ function RegisterForm({
           <Pressable onPress={handleSubmitRecent} disabled={!canSubmitRecent || submitting} style={[styles.submitBtn, !canSubmitRecent || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !canSubmitRecent || submitting }} accessibilityLabel="Save and Track Electronics">
             <AppText style={styles.submitText}>Save &amp; Track Electronics</AppText>
           </Pressable>
-          <Pressable onPress={onMinimize} style={styles.minimizeBtn} accessibilityRole="button" accessibilityLabel="Minimize, auto-returns in 10 seconds">
-            <AppText style={styles.minimizeText}>Minimize (Auto-returns in 10s)</AppText>
-          </Pressable>
+          {minimizeButton}
         </View>
       </ScrollView>
     );
@@ -631,14 +655,7 @@ function RegisterForm({
   if (isCatalog) {
     return (
       <ScrollView style={styles.scroll} contentContainerStyle={styles.form} showsVerticalScrollIndicator={false}>
-        {/* ACTIVE LOAD INFO + SAFE/UNSAFE (same as Detected) */}
-        <View style={styles.infoRow}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText style={styles.infoLabel}>Active Load Above 7W Inverter Baseline</AppText>
-            <AppText style={styles.infoValue}>{`${detection.prevTotal} W → ${detection.newTotal} W (+${detection.deltaWatts} W)`}</AppText>
-          </View>
-          
-        </View>
+        {loadInfo}
 
         {/* switch tabs; fields reset when leaving Detected */}
         <View style={styles.sourceTabs}>
@@ -672,7 +689,7 @@ function RegisterForm({
                 <View style={styles.catalogImageWrap}>{image ? <Image source={image} style={styles.catalogImage} resizeMode="contain" /> : null}</View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <AppText style={styles.catalogName} numberOfLines={2}>{item.name}</AppText>
-                  <AppText style={styles.catalogWatts}>{`${item.watts} W`}</AppText>
+                  <AppText style={styles.catalogWatts}>{formatWatts(item.watts)}</AppText>
                   <AppText style={styles.catalogArea} numberOfLines={1}>{item.uiArea}</AppText>
                   {notAdvisable ? <AppText style={styles.notAdvisableTag}>Not advisable</AppText> : <AppText style={styles.advisableTag}>Advisable</AppText>}
                 </View>
@@ -689,24 +706,16 @@ function RegisterForm({
           <Pressable onPress={handleSubmitCatalog} disabled={!catalogKey || submitting} style={[styles.submitBtn, !catalogKey || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !catalogKey || submitting }} accessibilityLabel="Save and Track Electronics">
             <AppText style={styles.submitText}>Save &amp; Track Electronics</AppText>
           </Pressable>
-          <Pressable onPress={onMinimize} style={styles.minimizeBtn} accessibilityRole="button" accessibilityLabel="Minimize, auto-returns in 10 seconds">
-            <AppText style={styles.minimizeText}>Minimize (Auto-returns in 10s)</AppText>
-          </Pressable>
+          {minimizeButton}
         </View>
       </ScrollView>
     );
   }
 
-  /* ================= DETECTED MODE (full form + upload image) ================= */
+  /* ================= DETECTED MODE (name + image; hardware watts read-only) ================= */
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.form} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <View style={styles.infoRow}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <AppText style={styles.infoLabel}>Active Load Above 7W Inverter Baseline</AppText>
-          <AppText style={styles.infoValue}>{`${detection.prevTotal} W → ${detection.newTotal} W (+${detection.deltaWatts} W)`}</AppText>
-        </View>
-        
-      </View>
+      {loadInfo}
 
       {/* DETECTED / RECENT / CATALOG switch */}
       <View style={styles.sourceTabs}>
@@ -727,19 +736,13 @@ function RegisterForm({
         <TextInput style={styles.input} value={name} onChangeText={(t) => setName(sanitizeName(t))} maxLength={NAME_MAX} placeholder="e.g., Stand Fan, Laptop, TV" placeholderTextColor={colors.textSecondary} accessibilityLabel="Electronics Name" autoCapitalize="words" />
       </View>
 
-      {/* EXACT WATTS + AREA (left / right) */}
-      <View style={styles.gridRow}>
-        <View style={styles.gridCol}>
-          <AppText style={styles.fieldLabel}>Exact Watts (W) <AppText style={styles.required}>*</AppText></AppText>
-          <TextInput style={[styles.input, styles.inputBold]} value={wattsStr} onChangeText={(t) => setWattsStr(clampWattsStr(t, MAX_WATTS))} keyboardType="numeric" maxLength={6} placeholder="W" placeholderTextColor={colors.textSecondary} accessibilityLabel="Exact Watts" />
-        </View>
-        <View style={styles.gridCol}>
-          <AppText style={styles.fieldLabel}>Area <AppText style={styles.required}>*</AppText></AppText>
-          <Pressable onPress={() => setAreaPickerOpen(true)} style={styles.dropdownTrigger} accessibilityRole="button" accessibilityLabel={`Area ${area || "none"}. Open dropdown`}>
-            <AppText style={[styles.dropdownText, area.trim() ? null : styles.dropdownPlaceholder]} numberOfLines={1}>{area.trim() || "Select area"}</AppText>
-            <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
-          </Pressable>
-          <TextInput style={[styles.input, styles.areaInput]} value={area} onChangeText={setArea} placeholder="Or type a specific area" placeholderTextColor={colors.textSecondary} accessibilityLabel="Area" maxLength={NAME_MAX} />
+      {/* HARDWARE WATTS — READ ONLY */}
+      <View>
+        <AppText style={styles.fieldLabel}>Detected Watts — read from hardware</AppText>
+        <View style={styles.readOnlyWatts} accessibilityRole="text" accessibilityLabel={`Detected watts ${formatWatts(watts)}, read-only`}>
+          <Ionicons name="lock-closed-outline" size={14} color={colors.textSecondary} />
+          <AppText style={styles.readOnlyWattsValue}>{formatWatts(watts)}</AppText>
+          <AppText style={styles.readOnlyWattsHint}>read-only</AppText>
         </View>
       </View>
 
@@ -769,14 +772,8 @@ function RegisterForm({
         <Pressable onPress={handleSubmitDetected} disabled={!canSubmitDetected || submitting} style={[styles.submitBtn, !canSubmitDetected || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !canSubmitDetected || submitting }} accessibilityLabel="Save and Track Electronics">
           <AppText style={styles.submitText}>Save &amp; Track Electronics</AppText>
         </Pressable>
-        <Pressable onPress={onMinimize} style={styles.minimizeBtn} accessibilityRole="button" accessibilityLabel="Minimize, auto-returns in 10 seconds">
-          <AppText style={styles.minimizeText}>Minimize (Auto-returns in 10s)</AppText>
-        </Pressable>
+        {minimizeButton}
       </View>
-
-      <DropdownModal visible={areaPickerOpen} title="Area" onClose={() => setAreaPickerOpen(false)}>
-        {AREA_OPTIONS.map((a) => <RadioOptionRow key={a} label={a} selected={area === a} onPress={() => { setArea(a); setAreaPickerOpen(false); }} />)}
-      </DropdownModal>
     </ScrollView>
   );
 }
@@ -808,13 +805,9 @@ const getStyles = (colors: ReturnType<typeof useAppColors>) =>
   fieldLabel: { color: colors.text, fontSize: 12, fontWeight: "800", marginBottom: 4 },
   required: { color: colors.error },
   input: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 12, color: colors.text },
-  inputBold: { fontWeight: "800" },
-  gridRow: { flexDirection: "row", gap: 10 },
-  gridCol: { flex: 1, minWidth: 0 },
-  dropdownTrigger: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, minHeight: 40 },
-  dropdownText: { fontSize: 12, color: colors.text, flexShrink: 1 },
-  dropdownPlaceholder: { color: colors.textSecondary },
-  areaInput: { marginTop: 6 },
+  readOnlyWatts: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.dashboard.gridBorder, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  readOnlyWattsValue: { color: colors.text, fontSize: 15, fontWeight: "800" },
+  readOnlyWattsHint: { color: colors.textSecondary, fontSize: 11, fontWeight: "600" },
   divider: { height: 1, backgroundColor: colors.cardBorder, marginVertical: 4 },
   imageRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   imagePreview: { width: 56, height: 56, borderRadius: 12, borderWidth: 2, borderStyle: "solid", borderColor: colors.primary, alignItems: "center", justifyContent: "center", overflow: "hidden", backgroundColor: colors.surface, flexShrink: 0 },

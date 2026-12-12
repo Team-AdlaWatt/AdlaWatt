@@ -506,28 +506,42 @@ export default function UserManualScreen() {
               }
             >
               <Para>
-                When the outlet detects a new
-                load above 7 W, the
-                Electronics Detected (&gt;
-                7W) panel opens, marked
-                Mandatory • Cannot Skip.
+                When the outlet detects a stable
+                load of at least 1 W (a full
+                2-second window, no inverter
+                baseline), the Electronics
+                Detected (≥ 1 W) panel opens,
+                marked Mandatory • Cannot Skip.
                 Registration keeps the
                 plugged-in list and advice
                 accurate.
               </Para>
-              <Step n="1" text="On the Detected tab, enter the name, exact watts, and area (pick or type)." />
+              <Step n="1" text="On the Detected tab, enter the electronics name. Watts are read from the hardware and are read-only — there is no area to pick or type." />
               <Step n="2" text="Optionally add a photo: Upload Photo (gallery) or Take Photo (camera)." />
               <Step n="3" text="Tap Save & Track Electronics." />
               <ManualCallout kind="note">
                 Several plug-ins queue as
                 1 of N waiting. Minimize
-                (Auto-returns in 10s) hides
-                the panel for 10 seconds,
+                (Auto-returns in 20s) hides
+                the panel for 20 seconds,
                 then it returns. A red N
                 Mandatory Entry Pending
                 banner with Open Now stays
                 until the queue is cleared.
               </ManualCallout>
+              <Para>
+                If the stable load later rises
+                above twice the last registered
+                level, the app asks “Did you
+                plug another electronics?” —
+                Yes opens the mandatory panel,
+                No keeps the current load.
+                When the outlet reads under 1 W
+                for 2 seconds, plugged
+                electronics are cleared
+                automatically; they stay in
+                Recent for one-tap re-adding.
+              </Para>
               <Para>
                 Three tabs: Detected,
                 Recent, Catalog. Recent
@@ -537,9 +551,11 @@ export default function UserManualScreen() {
                 recent can be added only if
                 its watts match what&apos;s now
                 plugged in (small tolerance;
-                a little higher or lower)
-                and are still inside the
-                current load; otherwise
+                a little higher or lower),
+                are still inside the
+                current load, and the
+                remaining battery Wh can
+                cover its watts; otherwise
                 Save &amp; Track is disabled.
                 Re-adding re-selects (no
                 duplicate). Capacity still
@@ -654,11 +670,9 @@ export default function UserManualScreen() {
               }
             >
               <Para>
-                Two dropdowns sort by power
-                level and area, alongside
-                advisability segments that
-                only show segments holding
-                electronics.
+                Advisability segments filter
+                the list; sorting is by power
+                level.
               </Para>
             </ManualSubRow>
 
@@ -1016,7 +1030,7 @@ export default function UserManualScreen() {
             <Faq
               id="q8"
               q="Why must I register what I plugged in?"
-              a="The outlet saw a new load above 7 W. Enter the name, exact watts, and area, then Save & Track Electronics. Minimize hides the panel for only 10 seconds; it returns until the entry is saved."
+              a="The outlet saw a stable load of at least 1 W. Enter a name, add an optional photo, then Save & Track Electronics — watts come from the hardware and are read-only. Minimize hides the panel for only 20 seconds; it returns until the entry is saved."
               openRow={openRow}
               onToggle={toggleRow}
             />
@@ -1091,7 +1105,7 @@ export default function UserManualScreen() {
             />
             <Term
               term="Plug-in detection"
-              def="The outlet notices a new load above 7 W and asks you to register it."
+              def="The outlet notices a stable load of at least 1 W and asks you to register it."
             />
             <Term
               term="ESP32"

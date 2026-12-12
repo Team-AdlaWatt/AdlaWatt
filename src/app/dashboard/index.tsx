@@ -161,7 +161,6 @@ export default function DashboardScreen() {
       enabled:
         Boolean(deviceOnline) &&
         !stale,
-      solarW: monitoring?.solar_input ?? 0,
     });
 
   const reloadDashboardElectronics =
