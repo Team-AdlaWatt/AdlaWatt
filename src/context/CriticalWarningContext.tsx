@@ -9,7 +9,7 @@ import React, {
 
 import { useMonitoringContext } from "@/context/MonitoringContext";
 import {
-  ENERGY_RECOVERY_RATIO,
+  ENERGY_RECOVERY_SOC,
   computeBatteryEnergy,
 } from "@/services/batteryEnergy";
 import {
@@ -136,9 +136,15 @@ export function CriticalWarningProvider({
       return;
     }
 
+    const soc =
+      typeof monitoring?.battery_level === "number" &&
+      Number.isFinite(monitoring.battery_level)
+        ? monitoring.battery_level
+        : null;
     const energyRecovered =
-      batteryEnergy.usablePercent >=
-      ENERGY_RECOVERY_RATIO * 100;
+      soc !== null
+        ? soc >= ENERGY_RECOVERY_SOC
+        : batteryEnergy.usablePercent > 0;
     const loadRecovered = isLoadNearBaseline(
       monitoring?.current_load,
     );

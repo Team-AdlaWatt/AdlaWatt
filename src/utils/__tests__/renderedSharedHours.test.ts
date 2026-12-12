@@ -5,7 +5,6 @@ const base = {
   usableWh: 604.8,
   online: true,
   cutoff: false,
-  inverterW: 6,
 };
 
 describe("renderedSharedHours", () => {
@@ -36,13 +35,13 @@ describe("renderedSharedHours", () => {
     expect(none).toBe("No load");
   });
 
-  test("rendered-only total includes rendered watts and inverter idle", () => {
+  test("rendered-only total uses rendered watts with no inverter allowance", () => {
     expect(
       renderedSharedHours({
         ...base,
         renderedElectronics: [{ watts: 54 }],
       }),
-    ).toBe("10h 5m");
+    ).toBe("11h 12m");
   });
 
   test("removing one rendered item recalculates from remaining rendered items", () => {
@@ -51,13 +50,13 @@ describe("renderedSharedHours", () => {
         ...base,
         renderedElectronics: [{ watts: 75 }, { watts: 65 }],
       }),
-    ).toBe("4h 9m");
+    ).toBe("4h 19m");
     expect(
       renderedSharedHours({
         ...base,
         renderedElectronics: [{ watts: 75 }],
       }),
-    ).toBe("7h 28m");
+    ).toBe("8h 4m");
   });
 
   test("handles solar, cutoff, offline, invalid watts, and 12h+", () => {
@@ -73,12 +72,11 @@ describe("renderedSharedHours", () => {
         ...base,
         renderedElectronics: [{ watts: NaN }],
       }),
-    ).toBe("12h+"); // inverter idle still contributes
+    ).toBe("Charging!");
     expect(
       renderedSharedHours({
         ...base,
         renderedElectronics: [{ watts: 1 }],
-        inverterW: 0,
       }),
     ).toBe("12h+");
     expect(

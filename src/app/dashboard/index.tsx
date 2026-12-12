@@ -386,8 +386,7 @@ export default function DashboardScreen() {
     systemAdvisories.find(
       (advisory) =>
         advisory.key === "unlistedLoad" ||
-        advisory.key === "headroom" ||
-        advisory.key === "inverterGuidance",
+        advisory.key === "headroom",
     ) ?? null;
 
   const { connected } = useConnectivity();
@@ -915,11 +914,6 @@ export default function DashboardScreen() {
     isOnline &&
     batteryPct !== null &&
     batteryPct <= 20;
-  const isEarlyWarning =
-    isOnline &&
-    batteryPct !== null &&
-    batteryPct > 20 &&
-    batteryPct <= 40;
 
   const solarWatts = monitoring?.solar_input ?? 0;
   const loadWatts = monitoring?.current_load ?? 0;
@@ -969,21 +963,6 @@ export default function DashboardScreen() {
               </AppText>
               <AppText variant="caption" style={styles.warningSubtitle}>
                 {t("dashboard.home.batteryCutoffSubtitle", { defaultValue: "CANNOT be used! Recharge required." })}
-              </AppText>
-            </View>
-          </View>
-        )}
-
-        {/* EARLY WARNING BANNER (amber, 30-40%) */}
-        {isEarlyWarning && (
-          <View style={[styles.warningBanner, styles.warningBannerEarly]}>
-            <Ionicons name="warning-outline" size={20} color="#92400E" />
-            <View style={styles.warningTextWrap}>
-              <AppText variant="body" style={styles.warningTitle}>
-                {t("dashboard.home.earlyWarningTitle", { defaultValue: "Battery Low (30-40%)" })}
-              </AppText>
-              <AppText variant="caption" style={styles.warningSubtitle}>
-                {t("dashboard.home.earlyWarningSubtitle", { defaultValue: "Safe limit reduced â€” add loads carefully." })}
               </AppText>
             </View>
           </View>
@@ -1144,12 +1123,6 @@ const getStyles = (colors: AppColors) =>
       backgroundColor: "#FEE2E2",
       borderWidth: 2,
       borderColor: "#7F1D1D",
-    },
-
-    warningBannerEarly: {
-      backgroundColor: "#FEF3C7",
-      borderWidth: 2,
-      borderColor: "#92400E",
     },
 
     warningTextWrap: {

@@ -198,10 +198,7 @@ export default function AcLoadCard({
       </View>
 
       <View style={[styles.footer, { backgroundColor: d.loadFooterBg, borderColor: d.loadFooterBorder }]}>
-        <AppText style={[styles.footerText, { color: colors.text }]}>
-          Inverter: <AppText style={styles.footerBold}>-</AppText> (Exempt idle) • Devices:{" "}
-          <AppText style={styles.footerBold}>-</AppText>
-        </AppText>
+        <AppText style={[styles.footerText, { color: colors.text }]}>          Devices: <AppText style={styles.footerBold}>{electronicsCount}</AppText>        </AppText>
         {onView ? (
           <Pressable onPress={onView} hitSlop={8} style={styles.viewBtn} accessibilityRole="button" accessibilityLabel={`View ${electronicsCount} electronics`}>
             <AppText style={[styles.viewText, { color: d.cardBorder }]}>View ({electronicsCount})</AppText>

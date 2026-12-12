@@ -816,12 +816,7 @@ const en = {
       title: "Protected cutoff is active",
       body:
         "Battery protection blocks new loads. Unplug nonessential electronics and recharge before adding anything.",
-    },
-    batteryWarning: {
-      title: "Usable energy is low",
-      body:
-        "Only {{wh}} Wh remains above the protected reserve. Keep new loads off.",
-    },
+    },
     unlistedLoad: {
       title: "Unlisted load detected",
       body:
@@ -831,12 +826,7 @@ const en = {
       title: "No safe headroom",
       body:
         "Live draw is {{watts}} W. Remove a load before adding another electronics.",
-    },
-    inverterGuidance: {
-      title: "Inverter is estimate-only",
-      body:
-        "Inverter allowance is included in estimates. The app cannot switch inverter power remotely.",
-    },
+    },
   },
 
   electronicsModal: {

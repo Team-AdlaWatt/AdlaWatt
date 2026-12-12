@@ -29,8 +29,6 @@
 import {
   BATTERY_CAPACITY_WH,
   BATTERY_RESERVE_WH,
-  INVERTER_EFFICIENCY,
-  INVERTER_IDLE_W,
 } from "@/constants/battery";
 
 // ============================================================
@@ -189,13 +187,8 @@ export const RUNTIME_CARE_MIN_HOURS =
 export interface RecommendationConfig {
   nominalWh: number;
   reserveWh: number;
-  // Caution SoC band (inclusive): at or below max while
-  // above the unsafe cutoff -> light loads only.
-  cautionSocMin: number;
-  cautionSocMax: number;
-  // Caution voltage boundary. At or below -> light loads only.
-  // Follows user-provided table: 10.80V / 20% SoC / 80% DoD.
-  cautionVoltage: number;
+  // SOC at or below this value is cutoff/unsafe (20% reserve floor).
+  cutoffSoc: number;
   // Hard-cut voltage. Clears only above recoveryVoltage
   // (hysteresis: load sag must not flicker verdicts).
   unsafeVoltage: number;
@@ -209,10 +202,6 @@ export interface RecommendationConfig {
   // Linear voltage-drop model (heuristic, not a curve).
   voltageDropStepWatts: number;
   voltageDropStepVolts: number;
-  // Inverter efficiency applied to runtime estimates.
-  inverterEfficiency: number;
-  // Fixed inverter idle draw added to AC electronics load.
-  inverterIdleW: number;
   // Motor/compressor startup peak multiplier.
   motorSurgeMultiplier: number;
   // Parser rejects any single wattage above this.
@@ -227,9 +216,7 @@ export const DEFAULT_RECOMMENDATION_CONFIG: RecommendationConfig =
   {
     nominalWh: BATTERY_NOMINAL_WH,
     reserveWh: RESERVE_WH,
-    cautionSocMin: CAUTION_SOC,
-    cautionSocMax: 25,
-    cautionVoltage: CAUTION_VOLTAGE,
+    cutoffSoc: CAUTION_SOC,
     unsafeVoltage: UNSAFE_VOLTAGE,
     recoveryVoltage: 10.85,
     warnLoadW: 480,
@@ -241,28 +228,18 @@ export const DEFAULT_RECOMMENDATION_CONFIG: RecommendationConfig =
       VOLTAGE_DROP_STEP_WATTS,
     voltageDropStepVolts:
       VOLTAGE_DROP_STEP_VOLTS,
-    inverterEfficiency: INVERTER_EFFICIENCY,
-    inverterIdleW: INVERTER_IDLE_W,
     motorSurgeMultiplier: 3,
     maxElectronicsWatts: 5000,
     staleReadingMs: 60000,
     allDayHours: ALL_DAY_HOURS_LIMIT,
   };
 
+// Inverter allowance removed: load math uses measured AC watts directly.
 export const toBatterySideWatts = (
   acWatts: number,
-  config: RecommendationConfig = DEFAULT_RECOMMENDATION_CONFIG,
+  _config: RecommendationConfig = DEFAULT_RECOMMENDATION_CONFIG,
 ): number => {
-  const safeWatts = Math.max(0, acWatts);
-
-  if (safeWatts === 0) {
-    return 0;
-  }
-
-  return (
-    safeWatts / config.inverterEfficiency +
-    config.inverterIdleW
-  );
+  return Math.max(0, acWatts);
 };
 
 // No-data state: never "OK". Supersedes the old optimistic
@@ -416,24 +393,24 @@ export const classifyBatteryState = (
   }
 
   if (
-    soc < config.cautionSocMin
+    soc <= config.cutoffSoc
   ) {
 
     tier = "Unsafe";
 
     reasons.push(
-      `Battery level is ${Math.round(soc)}% (below the ${config.cautionSocMin}% cutoff).`,
+      `Battery level is ${Math.round(soc)}% (at or below the ${config.cutoffSoc}% cutoff).`,
     );
   }
 
   if (
-    remainingWh < reserveWh
+    remainingWh <= reserveWh
   ) {
 
     tier = "Unsafe";
 
     reasons.push(
-      `Remaining energy is below the ${reserveWh} Wh reserve floor.`,
+      `Remaining energy is at or below the ${reserveWh} Wh reserve floor.`,
     );
   }
 
@@ -457,23 +434,7 @@ export const classifyBatteryState = (
     );
   }
 
-  // ------------------------------------------------
-  // CAUTION BAND
-  // ------------------------------------------------
-
-  if (
-    tier === "Safe" &&
-    (soc <= config.cautionSocMax ||
-      remainingWh === reserveWh ||
-      voltage <= config.cautionVoltage)
-  ) {
-
-    tier = "Caution";
-
-    reasons.push(
-      "Battery is in the caution zone — light loads only.",
-    );
-  }
+  // No caution band above 20%: >20% is normal; <=20% is cutoff/unsafe.
 
   // Energy above the reserve floor is what can
   // actually be spent without damaging the battery.
@@ -812,8 +773,8 @@ export const verdictToBadge = (
 // electronics. The voltage projection is the exception: the
 // measured voltage already sags under the current load,
 // so only the electronics peak is subtracted (no
-// double-count). Runtime divides usable energy by
-// battery-side load (AC watts / efficiency + idle draw).
+// double-count). Runtime divides usable energy by the
+// measured/selected AC load (no inverter allowance).
 // ============================================================
 
 export const recommendElectronics = (

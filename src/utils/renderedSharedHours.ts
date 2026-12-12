@@ -10,14 +10,12 @@ export function renderedSharedHours({
   usableWh,
   online,
   cutoff,
-  inverterW = 0,
 }: {
   renderedElectronics: RenderedElectronicRuntime[];
   solarW: number;
   usableWh: number;
   online: boolean;
   cutoff: boolean;
-  inverterW?: number;
 }): string {
   if (!online || cutoff) return "—";
   if (renderedElectronics.length === 0) return "No load";
@@ -30,11 +28,9 @@ export function renderedSharedHours({
         : 0),
     0,
   );
-  const renderedTotalLoadW =
-    renderedElectronicsW + Math.max(0, inverterW);
   const renderedNetDrainW = Math.max(
     0,
-    renderedTotalLoadW - Math.max(0, solarW),
+    renderedElectronicsW - Math.max(0, solarW),
   );
 
   if (renderedNetDrainW === 0) return "Charging!";

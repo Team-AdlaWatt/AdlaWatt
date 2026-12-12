@@ -835,12 +835,7 @@ const ceb = {
       title: "Aktibo ang protektadong cutoff",
       body:
         "Gihunong sa battery protection ang bag-ong load. I-unplug ang dili kinahanglan ug i-charge sa dili pa magdugang.",
-    },
-    batteryWarning: {
-      title: "Ubos na ang magamit nga enerhiya",
-      body:
-        "{{wh}} Wh na lang ang nahabilin ibabaw sa protektadong reserve. Likayi ang bag-ong load.",
-    },
+    },
     unlistedLoad: {
       title: "Adunay bag-ong load nga wala nalista",
       body:
@@ -850,12 +845,7 @@ const ceb = {
       title: "Walay luwas nga headroom",
       body:
         "Ang live draw {{watts}} W. Kuhaa ang usa ka load sa dili pa magdugang electronics.",
-    },
-    inverterGuidance: {
-      title: "Inverter alang sa banabana lamang",
-      body:
-        "Ang allowance sa inverter giihap sa banabana. Dili ma-switch sa app ang inverter remotely.",
-    },
+    },
   },
 
   electronicsModal: {

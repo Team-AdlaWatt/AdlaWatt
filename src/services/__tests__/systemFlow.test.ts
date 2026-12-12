@@ -54,29 +54,32 @@ describe("getSystemFlowMetrics", () => {
     );
   });
 
-  it("extends the advisory window during low-battery warning", () => {
+  it("treats 21% as normal and 20% as cutoff (no 30-40% warning band)", () => {
     const normal = getSystemFlowMetrics({
-      soc: 55,
+      soc: 21,
       loadW: 30,
       solarW: 20,
-      usableWh: 264,
+      usableWh: 10,
       energyStatus: "normal",
       online: true,
     });
 
-    const warning = getSystemFlowMetrics({
-      soc: 35,
+    const cutoff = getSystemFlowMetrics({
+      soc: 20,
       loadW: 30,
       solarW: 20,
-      usableWh: 113,
-      energyStatus: "warning",
+      usableWh: 0,
+      energyStatus: "critical",
       online: true,
     });
 
+    expect(normal.online).toBe(true);
+    expect(normal.cutoff).toBe(false);
     expect(normal.warning).toBe(false);
-    expect(warning.warning).toBe(true);
-    expect(warning.advisoryW).toBeLessThan(
-      normal.advisoryW,
-    );
+    expect(normal.headroomW).toBeGreaterThan(0);
+
+    expect(cutoff.cutoff).toBe(true);
+    expect(cutoff.warning).toBe(false);
+    expect(cutoff.headroomW).toBe(0);
   });
 });

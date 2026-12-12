@@ -4,8 +4,6 @@ import {
   BATTERY_USABLE_WH,
 } from "@/constants/battery";
 import {
-  ENERGY_CRITICAL_RATIO,
-  ENERGY_WARNING_RATIO,
   computeBatteryEnergy,
   computeBatteryEnergyProjection,
   deriveEnergyStatus,
@@ -14,18 +12,16 @@ import {
 const now = 1_700_000_000_000;
 
 describe("deriveEnergyStatus", () => {
-  test("maps usable-energy percentages to status bands", () => {
-    expect(
-      deriveEnergyStatus(
-        ENERGY_CRITICAL_RATIO * 100,
-      ),
-    ).toBe("critical");
-    expect(
-      deriveEnergyStatus(
-        ENERGY_WARNING_RATIO * 100,
-      ),
-    ).toBe("warning");
-    expect(deriveEnergyStatus(40)).toBe("normal");
+  test("uses the 20% SOC cutoff rule", () => {
+    expect(deriveEnergyStatus(0, 20)).toBe("critical");
+    expect(deriveEnergyStatus(0, 19)).toBe("critical");
+    expect(deriveEnergyStatus(0, 21)).toBe("normal");
+    expect(deriveEnergyStatus(0, 40)).toBe("normal");
+  });
+
+  test("falls back to usable energy when SOC is unavailable", () => {
+    expect(deriveEnergyStatus(0, null)).toBe("critical");
+    expect(deriveEnergyStatus(10, undefined)).toBe("normal");
   });
 });
 
@@ -65,16 +61,26 @@ describe("computeBatteryEnergy", () => {
     expect(result.usablePercent).toBeCloseTo(37.5, 1);
   });
 
-  test("flags depletion of the usable budget", () => {
-    const result = computeBatteryEnergy({
+  test("treats the 20% reserve floor as cutoff and above it as normal", () => {
+    const atCutoff = computeBatteryEnergy({
+      wattHours: BATTERY_RESERVE_WH,
+      batteryLevel: 20,
+      deviceOnline: true,
+      lastUpdated: now,
+      now,
+    });
+    const aboveCutoff = computeBatteryEnergy({
       wattHours: BATTERY_RESERVE_WH + 10,
+      batteryLevel: 21,
       deviceOnline: true,
       lastUpdated: now,
       now,
     });
 
-    expect(result.status).toBe("critical");
-    expect(result.usableWh).toBe(10);
+    expect(atCutoff.status).toBe("critical");
+    expect(atCutoff.usableWh).toBe(0);
+    expect(aboveCutoff.status).toBe("normal");
+    expect(aboveCutoff.usableWh).toBe(10);
   });
 
   test("fails safe on offline, stale, or missing readings", () => {

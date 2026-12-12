@@ -10,8 +10,6 @@ import {
   BATTERY_MAX_ELECTRONICS_W,
   BATTERY_RESERVE_WH,
   BATTERY_USABLE_WH,
-  INVERTER_EFFICIENCY,
-  INVERTER_IDLE_W,
   LOAD_ACTIVE_MIN_W,
   LOAD_JUMP_MULTIPLIER,
   LOAD_STABLE_TOLERANCE_PCT,
@@ -47,9 +45,9 @@ describe("battery reference constants", () => {
     expect(BATTERY_MAX_ELECTRONICS_W).toBe(600);
   });
 
-  test("inverter assumptions are pinned", () => {
-    expect(INVERTER_IDLE_W).toBe(6);
-    expect(INVERTER_EFFICIENCY).toBe(0.9);
+  test("no inverter allowance constants are exported", () => {
+    expect("INVERTER_IDLE_W" in require("@/constants/battery")).toBe(false);
+    expect("INVERTER_EFFICIENCY" in require("@/constants/battery")).toBe(false);
   });
 
   test("load detection thresholds are zero-based", () => {

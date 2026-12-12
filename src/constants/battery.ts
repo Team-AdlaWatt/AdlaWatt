@@ -34,15 +34,6 @@ export const BATTERY_CAPACITY_AH = 60;
 /** Maximum permitted depth of discharge. */
 export const BATTERY_DOD = 0.8;
 
-/**
- * Inverter idle draw. Used ONLY by capacity / safety math;
- * load detection and runtime displays do not use it.
- */
-export const INVERTER_IDLE_W = 6;
-
-/** Inverter conversion efficiency used by the engine. */
-export const INVERTER_EFFICIENCY = 0.9;
-
 /** Raw load at or above this value counts as plugged in. */
 export const LOAD_ACTIVE_MIN_W = 1;
 

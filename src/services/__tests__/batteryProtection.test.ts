@@ -1,6 +1,4 @@
 import {
-  ENERGY_CRITICAL_RATIO,
-  ENERGY_WARNING_RATIO,
   deriveEnergyStatus,
   type BatteryEnergySnapshot,
 } from "@/services/batteryEnergy";
@@ -11,7 +9,7 @@ import {
 
 const energy = (
   usablePercent: number,
-  status = deriveEnergyStatus(usablePercent),
+  status = deriveEnergyStatus(usablePercent, usablePercent > 0 ? 21 : 20),
 ): BatteryEnergySnapshot => ({
   status,
   totalWh: 500,
@@ -51,29 +49,30 @@ describe("deriveProtectionState", () => {
     expect(result.newLoadDeltaW).toBe(0);
   });
 
-  test("warns at the usable warning band", () => {
+  test("keeps normal above 20% (no battery warning band)", () => {
     const result = deriveProtectionState({
-      energy: energy(
-        ENERGY_WARNING_RATIO * 100,
-      ),
+      energy: {
+        ...energy(25, "normal"),
+      },
       voltage: 12.2,
       dodStatus: "Safe",
       currentLoadW: 40,
       selectedBatterySideW: 40,
     });
 
-    expect(result.level).toBe("warning");
-    expect(result.reasons).toContain(
+    expect(result.level).toBe("normal");
+    expect(result.reasons).not.toContain(
       "reserveWarning",
     );
   });
 
-  test("goes critical at the usable critical band", () => {
+  test("goes critical at the 20% reserve cutoff", () => {
     const result = deriveProtectionState({
-      energy: energy(
-        ENERGY_CRITICAL_RATIO * 100,
-      ),
-      voltage: 12.1,
+      energy: {
+        ...energy(0, "critical"),
+        usableWh: 0,
+      },
+      voltage: 10.8,
       dodStatus: "Safe",
     });
 

@@ -1,8 +1,6 @@
 import {
   BATTERY_CAPACITY_WH,
   BATTERY_USABLE_WH,
-  INVERTER_EFFICIENCY,
-  INVERTER_IDLE_W,
 } from "@/constants/battery";
 import {
   evaluateSelection,
@@ -107,12 +105,8 @@ describe("evaluateSelection", () => {
     expect(result.usableCapacityWh).toBe(
       BATTERY_USABLE_WH,
     );
-    expect(result.inverterIdleW).toBe(
-      INVERTER_IDLE_W,
-    );
-    expect(result.inverterEfficiency).toBe(
-      INVERTER_EFFICIENCY,
-    );
+    expect("inverterIdleW" in result).toBe(false);
+    expect("inverterEfficiency" in result).toBe(false);
     expect(result.runtimeLabel).toMatch(
       /^\d+h \d{2}m$/,
     );
@@ -192,7 +186,7 @@ describe("evaluateSelection", () => {
         {
           id: "heavy",
           name: "Heavy Load",
-          watts: "500-500W",
+          watts: "700-700W",
         },
       ],
       { alternativesLimit: 0 },
@@ -200,10 +194,7 @@ describe("evaluateSelection", () => {
 
     expect(result.verdict).toBe("notRecommended");
     expect(result.reasonKey).toBe("overCap");
-    expect(result.combinedPeakWatts).toBeCloseTo(
-      500 / INVERTER_EFFICIENCY + INVERTER_IDLE_W,
-      2,
-    );
+    expect(result.combinedPeakWatts).toBe(700);
   });
 
   test("does not add the selected load on top of a measured load", () => {

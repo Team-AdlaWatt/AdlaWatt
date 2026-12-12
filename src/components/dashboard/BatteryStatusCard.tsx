@@ -100,9 +100,7 @@ export default function BatteryStatusCard({
   const cutoff = !online
     ? false
     : cutoffProp ?? (hasLevel && pct <= 20);
-  const warn = !online
-    ? false
-    : warningProp ?? (!cutoff && pct <= 40);
+  const warn = false;
 
   const batColor = !online
     ? d.batOffline
