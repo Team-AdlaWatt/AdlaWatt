@@ -54,6 +54,8 @@ export interface NotificationRule {
   title: string;
   description: string;
   type: NotificationType;
+  /** Stable per-event key; prevents one component suppressing another. */
+  dedupeKey?: string;
 }
 
 // ============================================================
@@ -452,7 +454,9 @@ const createNotification = async (
   const now = Date.now();
 
   const cooldownKey =
-    `${userId}:${rule.type}:${rule.title}`;
+    `${userId}:${rule.type}:${rule.title}${
+      rule.dedupeKey ? `:${rule.dedupeKey}` : ""
+    }`;
 
   const previousNotificationTime =
     notificationCooldowns.get(
@@ -469,10 +473,7 @@ const createNotification = async (
     return false;
   }
 
-  const {
-    data: existingNotification,
-    error: existingError,
-  } = await supabase
+  let existingNotificationQuery = supabase
     .from("notifications")
     .select(
       "notif_id, created_at",
@@ -488,7 +489,20 @@ const createNotification = async (
     .eq(
       "type",
       rule.type,
-    )
+    );
+
+  if (rule.dedupeKey) {
+    existingNotificationQuery =
+      existingNotificationQuery.eq(
+        "description",
+        rule.description,
+      );
+  }
+
+  const {
+    data: existingNotification,
+    error: existingError,
+  } = await existingNotificationQuery
     .order(
       "created_at",
       {
@@ -863,6 +877,9 @@ const checkDeviceOnline = async (
         type: "normal",
       },
     );
+
+    // Report components already inactive when device becomes online.
+    await reportInactiveComponentsOnline(userId);
   }
 };
 
@@ -3318,43 +3335,163 @@ export const unsubscribeFromNotificationMonitoring =
 // ============================================================
 
 interface ComponentStatusPayload {
+  component_id?: string;
   component_name?: string;
-  status?: string;
+  status?: boolean;
+  user_id?: string;
 }
+
+const isComponentDeviceOnline = async (
+  userId: string,
+): Promise<boolean> => {
+  try {
+    const { data, error } = await supabase
+      .from("monitoring")
+      .select('"ESP32 Status"')
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) return false;
+
+    const monitoring = data as
+      | { "ESP32 Status"?: string | null }
+      | null;
+
+    return monitoring?.["ESP32 Status"] === "Online";
+  } catch {
+    return false;
+  }
+};
+
+const isComponentInactive = async (
+  userId: string,
+  componentName: string,
+): Promise<boolean> => {
+  try {
+    const { data, error } = await supabase
+      .from("components")
+      .select("status")
+      .eq("user_id", userId)
+      .eq("component_name", componentName)
+      .maybeSingle();
+
+    if (error) return false;
+
+    return (
+      (data as { status?: boolean } | null)
+        ?.status === false
+    );
+  } catch {
+    return false;
+  }
+};
+
+const isComponentActive = async (
+  userId: string,
+  componentName: string,
+): Promise<boolean> => {
+  try {
+    const { data, error } = await supabase
+      .from("components")
+      .select("status")
+      .eq("user_id", userId)
+      .eq("component_name", componentName)
+      .maybeSingle();
+
+    if (error) return false;
+
+    return (
+      (data as { status?: boolean } | null)
+        ?.status === true
+    );
+  } catch {
+    return false;
+  }
+};
+
+const createComponentInactiveNotification = async (
+  userId: string,
+  componentNameInput: string,
+): Promise<void> => {
+  const componentName =
+    componentNameInput.trim() || "Component";
+
+  if (!(await isComponentDeviceOnline(userId))) {
+    return;
+  }
+
+  if (
+    !(await isComponentInactive(
+      userId,
+      componentName,
+    ))
+  ) {
+    return;
+  }
+
+  // Recheck online immediately before creating an alert.
+  if (!(await isComponentDeviceOnline(userId))) {
+    return;
+  }
+
+  await createNotification(
+    userId,
+    {
+      title: "Component Went Inactive",
+      description:
+        `${componentName} changed from Active to Inactive.`,
+      type: "alert",
+      dedupeKey: componentName,
+    },
+  );
+};
 
 const checkComponentStatusTransition = async (
   userId: string,
   previous: ComponentStatusPayload | null,
   current: ComponentStatusPayload,
 ): Promise<void> => {
-
   const previousStatus = previous?.status;
   const currentStatus = current.status;
   const componentName =
     current.component_name ?? "Component";
 
-  if (
-    previousStatus === "Active" &&
-    currentStatus === "Inactive"
-  ) {
+  if (currentStatus !== true && currentStatus !== false) {
+    return;
+  }
 
-    await createNotification(
+  if (!(await isComponentDeviceOnline(userId))) {
+    return;
+  }
+
+  if (
+    previousStatus === true &&
+    currentStatus === false
+  ) {
+    await createComponentInactiveNotification(
       userId,
-      {
-        title: "Component Went Inactive",
-        description:
-          `${componentName} changed from Active to Inactive.`,
-        type: "alert",
-      },
+      componentName,
     );
 
     return;
   }
 
   if (
-    previousStatus === "Inactive" &&
-    currentStatus === "Active"
+    previousStatus === false &&
+    currentStatus === true
   ) {
+    if (
+      !(await isComponentActive(
+        userId,
+        componentName,
+      ))
+    ) {
+      return;
+    }
+
+    if (!(await isComponentDeviceOnline(userId))) {
+      return;
+    }
 
     await createNotification(
       userId,
@@ -3363,7 +3500,52 @@ const checkComponentStatusTransition = async (
         description:
           `${componentName} changed from Inactive to Active.`,
         type: "normal",
+        dedupeKey: componentName,
       },
+    );
+  }
+};
+
+const reportInactiveComponentsOnline = async (
+  userId: string,
+): Promise<void> => {
+  if (!(await isComponentDeviceOnline(userId))) {
+    return;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("components")
+      .select("component_name, status")
+      .eq("user_id", userId)
+      .eq("status", false)
+      .order("component_name", { ascending: true });
+
+    if (error || !Array.isArray(data)) return;
+
+    for (const component of data as {
+      component_name?: string;
+      status?: boolean;
+    }[]) {
+      if (
+        component.status !== false ||
+        typeof component.component_name !== "string" ||
+        !component.component_name.trim()
+      ) {
+        continue;
+      }
+
+      await createComponentInactiveNotification(
+        userId,
+        component.component_name,
+      );
+    }
+  } catch (error) {
+    console.error(
+      "Error reporting inactive components:",
+      error instanceof Error
+        ? error.message
+        : error,
     );
   }
 };
@@ -3390,23 +3572,42 @@ const startComponentsNotificationWatcher =
         base.on(
           "postgres_changes",
           {
-            event: "UPDATE",
+            event: "*",
             schema: "public",
             table: "components",
             filter:
               `user_id=eq.${userId}`,
           },
           async (payload) => {
-
-            const previous =
-              payload.old as ComponentStatusPayload | null;
+            if (payload.eventType === "DELETE") {
+              return;
+            }
 
             const current =
-              payload.new as ComponentStatusPayload;
+              payload.new as ComponentStatusPayload | null;
 
             if (!current) {
               return;
             }
+
+            if (payload.eventType === "INSERT") {
+              if (
+                current.status === false &&
+                typeof current.component_name ===
+                  "string" &&
+                current.component_name.trim()
+              ) {
+                await createComponentInactiveNotification(
+                  userId,
+                  current.component_name,
+                );
+              }
+
+              return;
+            }
+
+            const previous =
+              payload.old as ComponentStatusPayload | null;
 
             await checkComponentStatusTransition(
               userId,
@@ -3572,6 +3773,15 @@ export const startMonitoringNotificationWatcher =
         initialRuleMonitoring,
         null,
       );
+
+      if (
+        initialRuleMonitoring.device_status ===
+        "Online"
+      ) {
+        await reportInactiveComponentsOnline(
+          user.id,
+        );
+      }
     }
 
     // ----------------------------------------------------------

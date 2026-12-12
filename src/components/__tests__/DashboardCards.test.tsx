@@ -172,17 +172,24 @@ describe("Dashboard prototype cards", () => {
       pv = renderer.create(
         <PvCard
           monitoring={makeMonitoring({
+            solar_input: 0,
+            solar_voltage: 0,
+            solar_current: 0,
             solar_temperature: 0,
             solar_timer: "00:00:00",
           })}
+          online
         />,
       );
       battery = renderer.create(
         <BatteryStatusCard
           monitoring={makeMonitoring({
+            battery_level: 0,
+            voltage: 0,
             interior_temp: 0,
             time_remaining: "0h 00m",
           })}
+          online
         />,
       );
     });
@@ -190,8 +197,12 @@ describe("Dashboard prototype cards", () => {
     const batteryOutput = textOf(battery);
     expect(pvOutput).toContain("0.0 °C");
     expect(pvOutput).toContain("00:00:00");
+    expect(pvOutput).toContain("0.0 V");
+    expect(pvOutput).toContain("0.00 A");
     expect(batteryOutput).toContain("0.0 °C");
     expect(batteryOutput).toContain("0h 00m");
+    expect(batteryOutput).toContain("0%");
+    expect(batteryOutput).toContain("0.0 V");
   });
 
   it("PvCard renders sensor-fault status without inventing temperature", async () => {
@@ -204,30 +215,48 @@ describe("Dashboard prototype cards", () => {
             solar_temperature_status:
               "Critical (sensor fault)",
           })}
+          online
         />,
       );
     });
     const out = textOf(tree);
-    expect(out).toContain("— • Critical");
+    expect(out).toContain("- • Critical");
     expect(out).not.toContain("55.0 °C");
     expect(out).not.toContain("(Optimal)");
   });
 
-  it("PvCard renders offline/missing as —", async () => {
+  it("PvCard renders offline/missing as -", async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(<PvCard monitoring={null} online={false} />);
     });
     const out = textOf(tree);
     expect(out).toContain("PV Input (Solar)");
-    expect(out).toContain("—");
+    expect(out).toContain("-");
     expect(out).toContain("Solar Timer");
+    expect(out).not.toContain("—");
   });
 
-  it("PvCard preserves last-known readings while offline or stale", async () => {
+  it("PvCard clears last-known readings while offline or stale and restores current data when online", async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
+        <PvCard
+          monitoring={makeMonitoring({
+            solar_timer: "02:14:49",
+          })}
+          online
+        />,
+      );
+    });
+    expect(textOf(tree)).toContain("120.0");
+    expect(textOf(tree)).toContain("18.4 V");
+    expect(textOf(tree)).toContain("6.52 A");
+    expect(textOf(tree)).toContain("42.5 °C");
+    expect(textOf(tree)).toContain("02:14:49");
+
+    await act(async () => {
+      tree.update(
         <PvCard
           monitoring={makeMonitoring({
             solar_timer: "02:14:49",
@@ -237,12 +266,29 @@ describe("Dashboard prototype cards", () => {
       );
     });
     const out = textOf(tree);
-    expect(out).toContain("120.0");
-    expect(out).toContain("18.4 V");
-    expect(out).toContain("6.52 A");
-    expect(out).toContain("42.5 °C");
-    expect(out).toContain("02:14:49");
-    expect(out).toContain("Last known; offline");
+    expect(out).not.toContain("120.0");
+    expect(out).not.toContain("18.4 V");
+    expect(out).not.toContain("6.52 A");
+    expect(out).not.toContain("42.5 °C");
+    expect(out).not.toContain("02:14:49");
+    expect(out).not.toContain("Last known; offline");
+    expect(out).not.toContain("—");
+    expect(out).toContain("-");
+    expect(out).not.toContain("- W");
+    expect(out).not.toContain("- V");
+    expect(out).not.toContain("- A");
+    expect(out).not.toContain("- • -");
+
+    await act(async () => {
+      tree.update(
+        <PvCard
+          monitoring={makeMonitoring({ solar_input: 88 })}
+          online
+        />,
+      );
+    });
+    expect(textOf(tree)).toContain("88.0");
+    expect(textOf(tree)).not.toContain("120.0");
   });
 
   it("BatteryStatusCard renders time_remaining + actual interior temperature status", async () => {
@@ -267,36 +313,89 @@ describe("Dashboard prototype cards", () => {
     expect(out).not.toContain("—% RH");
   });
 
-  it("BatteryStatusCard preserves last-known readings while offline", async () => {
+  it("BatteryStatusCard clears last-known readings while offline and restores current data when online", async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
+        <BatteryStatusCard monitoring={makeMonitoring()} online usableWh={300} />,
+      );
+    });
+    const onlineOut = textOf(tree);
+    expect(onlineOut).toContain("55%");
+    expect(onlineOut).toContain("300 Wh usable");
+    expect(onlineOut).toContain("12.6 V");
+    expect(onlineOut).toContain("31.2 °C • Nominal");
+    expect(onlineOut).toContain("2h");
+
+    await act(async () => {
+      tree.update(
         <BatteryStatusCard monitoring={makeMonitoring()} online={false} usableWh={300} />,
       );
     });
     const out = textOf(tree);
-    expect(out).toContain("55%");
-    expect(out).toContain("300 Wh usable");
-    expect(out).toContain("12.6 V");
-    expect(out).toContain("31.2 °C • Nominal");
-    expect(out).toContain("2h");
-    expect(out).toContain("Last known; offline");
+    expect(out).not.toContain("55%");
+    expect(out).not.toContain("300 Wh usable");
+    expect(out).not.toContain("12.6 V");
+    expect(out).not.toContain("31.2 °C • Nominal");
+    expect(out).not.toContain("2h");
+    expect(out).not.toContain("Last known; offline");
+    expect(out).not.toContain("—");
+    expect(out).toContain("-");
+    expect(out).not.toContain("- • -");
+    expect(out).not.toContain(" • -");
+
+    await act(async () => {
+      tree.update(
+        <BatteryStatusCard
+          monitoring={makeMonitoring({ battery_level: 66 })}
+          online
+          usableWh={300}
+        />,
+      );
+    });
+    expect(textOf(tree)).toContain("66%");
+    expect(textOf(tree)).not.toContain("55%");
   });
 
-  it("AcLoadCard preserves last-known readings while offline", async () => {
+  it("AcLoadCard clears last-known readings while offline and restores current data when online", async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
+        <AcLoadCard monitoring={makeMonitoring()} online usableWh={300} />,
+      );
+    });
+    expect(textOf(tree)).toContain("80");
+    expect(textOf(tree)).toContain("123.4 Wh");
+
+    await act(async () => {
+      tree.update(
         <AcLoadCard monitoring={makeMonitoring()} online={false} usableWh={300} />,
       );
     });
     const out = textOf(tree);
-    expect(out).toContain("80");
-    expect(out).toContain("Last known");
-    expect(out).toContain("220 V");
-    expect(out).toContain("0.36 A");
-    expect(out).toContain("123.4 Wh");
-    expect(out).toContain("Last known; offline");
+    expect(out).not.toContain('"children":["80"]');
+    expect(out).not.toContain("123.4 Wh");
+    expect(out).not.toContain("Last known");
+    expect(out).not.toContain("Last known; offline");
+    expect(out).not.toContain("Last Used");
+    expect(out).not.toContain("220 V");
+    expect(out).not.toContain("0.36 A");
+    expect(out).not.toContain("—");
+    expect(out).toContain("-");
+
+    await act(async () => {
+      tree.update(
+        <AcLoadCard
+          monitoring={makeMonitoring({ current_load: 99, total_energy: 321 })}
+          online
+          usableWh={300}
+        />,
+      );
+    });
+    const restored = textOf(tree);
+    expect(restored).toContain("99");
+    expect(restored).toContain("321.0 Wh");
+    expect(restored).not.toContain("123.4 Wh");
   });
 
   it("BatteryStatusCard renders cutoff and Charge Needed", async () => {
@@ -348,14 +447,14 @@ describe("Dashboard prototype cards", () => {
     expect(out).toContain("AC Load Output");
     expect(out).toContain("80");
     expect(out).toContain("5h left");
-    expect(out).toContain("220 V");
-    expect(out).toContain("0.36 A");
+    expect(out).toContain("AC Voltage");
+    expect(out).toContain("Load Current");
+    expect(out).not.toContain("220 V");
+    expect(out).not.toContain("0.36 A");
     expect(out).toContain("Consumed");
     expect(out).toContain("123.4 Wh");
     expect(out).toContain("Inverter:");
-    expect(out).toContain("6W");
     expect(out).toContain("Devices:");
-    expect(out).toContain("74W");
     expect(out).toContain("View (");
     expect(out).toContain("3");
     expect(out).toContain(")");

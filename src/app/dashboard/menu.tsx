@@ -481,10 +481,18 @@ export default function SettingsScreen() {
   };
 
   // ============================================
-  // LOG OUT
+  // RESPONSIVE LAYOUT
   // ============================================
 
-  const { height: windowHeight } = useWindowDimensions();
+  const { width, height: windowHeight } =
+    useWindowDimensions();
+
+  // Match the Dashboard tablet breakpoint; phone + tablet arrangements reflow.
+  const isTablet = width >= 640;
+
+  // ============================================
+  // LOG OUT
+  // ============================================
 
   const handleLogout = () => {
     const logout = () => {
@@ -596,7 +604,13 @@ export default function SettingsScreen() {
 
         {/* ================= MENU BOXES ================= */}
 
-        <View style={styles.menuGrid}>
+        <View
+          testID="menu-grid"
+          style={[
+            styles.menuGrid,
+            isTablet && styles.menuGridTablet,
+          ]}
+        >
           <Pressable
             onPress={() =>
               setAccountExpanded(true)
@@ -605,16 +619,19 @@ export default function SettingsScreen() {
             accessibilityLabel={tMenu("menu.openAccountProfile")}
             style={({ pressed }) => [
               styles.menuBox,
+              styles.menuBoxLead,
               accountExpanded &&
                 styles.menuBoxActive,
               pressed && styles.pressed,
             ]}
           >
-            <Ionicons
-              name="person"
-              size={dashboardDimensions.iconSize}
-              color={colors.accentContent}
-            />
+            <View style={styles.menuIconChip}>
+              <Ionicons
+                name="person"
+                size={dashboardDimensions.iconSize}
+                color={colors.accentContent}
+              />
+            </View>
 
             <AppText
               variant="body"
@@ -635,11 +652,13 @@ export default function SettingsScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Ionicons
-              name="bluetooth"
-              size={dashboardDimensions.iconSize}
-              color={colors.accentContent}
-            />
+            <View style={styles.menuIconChip}>
+              <Ionicons
+                name="bluetooth"
+                size={dashboardDimensions.iconSize}
+                color={colors.accentContent}
+              />
+            </View>
 
             <AppText
               variant="body"
@@ -660,11 +679,13 @@ export default function SettingsScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Ionicons
-              name="settings"
-              size={dashboardDimensions.iconSize}
-              color={colors.accentContent}
-            />
+            <View style={styles.menuIconChip}>
+              <Ionicons
+                name="settings"
+                size={dashboardDimensions.iconSize}
+                color={colors.accentContent}
+              />
+            </View>
 
             <AppText
               variant="body"
@@ -687,11 +708,13 @@ export default function SettingsScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Ionicons
-              name="book-outline"
-              size={dashboardDimensions.iconSize}
-              color={colors.accentContent}
-            />
+            <View style={styles.menuIconChip}>
+              <Ionicons
+                name="book-outline"
+                size={dashboardDimensions.iconSize}
+                color={colors.accentContent}
+              />
+            </View>
 
             <AppText
               variant="body"
@@ -714,11 +737,13 @@ export default function SettingsScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Ionicons
-              name="hardware-chip"
-              size={dashboardDimensions.iconSize}
-              color={colors.accentContent}
-            />
+            <View style={styles.menuIconChip}>
+              <Ionicons
+                name="hardware-chip"
+                size={dashboardDimensions.iconSize}
+                color={colors.accentContent}
+              />
+            </View>
 
             <AppText
               variant="body"
@@ -741,11 +766,13 @@ export default function SettingsScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Ionicons
-              name="list"
-              size={dashboardDimensions.iconSize}
-              color={colors.accentContent}
-            />
+            <View style={styles.menuIconChip}>
+              <Ionicons
+                name="list"
+                size={dashboardDimensions.iconSize}
+                color={colors.accentContent}
+              />
+            </View>
 
             <AppText
               variant="body"
@@ -768,11 +795,13 @@ export default function SettingsScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Ionicons
-              name="information-circle"
-              size={dashboardDimensions.iconSize}
-              color={colors.accentContent}
-            />
+            <View style={styles.menuIconChip}>
+              <Ionicons
+                name="information-circle"
+                size={dashboardDimensions.iconSize}
+                color={colors.accentContent}
+              />
+            </View>
 
             <AppText
               variant="body"
@@ -1048,7 +1077,14 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        <View style={styles.authActionRow}>
+        <View
+          testID="menu-session-actions"
+          style={[
+            styles.authActionRow,
+            !isTablet && styles.authActionRowPhone,
+            isTablet && styles.authActionRowTablet,
+          ]}
+        >
           <Pressable
             onPress={handleLogout}
             accessibilityRole="button"
@@ -1243,22 +1279,53 @@ const getStyles = (colors: AppColors) =>
     width: "100%",
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "center",
+    justifyContent: "flex-start",
+    alignItems: "stretch",
     gap: dashboardDimensions.monitorGap,
     marginBottom: settingsDimensions.sectionSpacing,
   },
 
+  menuGridTablet: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "stretch",
+    justifyContent: "flex-start",
+  },
+
   menuBox: {
     flexBasis: "48%",
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
     minHeight: DashboardMedium.touch.target,
     backgroundColor: colors.surface,
     borderWidth: settingsDimensions.borderWidth,
-    borderColor: colors.cardBorder,
+    borderColor: colors.dashboard.cardBorder,
     borderRadius: dashboardDimensions.cardRadius,
     padding: dashboardDimensions.cardPadding,
     alignItems: "center",
     justifyContent: "center",
     gap: dashboardDimensions.gap,
+  },
+
+  menuBoxLead: {
+    flexBasis: "100%",
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+
+  menuIconChip: {
+    width:
+      dashboardDimensions.iconChip,
+    height:
+      dashboardDimensions.iconChip,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    backgroundColor:
+      colors.dashboard.pvIconBg,
   },
 
   menuBoxActive: {
@@ -1271,6 +1338,8 @@ const getStyles = (colors: AppColors) =>
     fontWeight: "600",
     fontSize: Type.body,
     textAlign: "center",
+    flexShrink: 1,
+    minWidth: 0,
   },
 
   /* ================= ACCOUNT ================= */
@@ -1446,17 +1515,31 @@ const getStyles = (colors: AppColors) =>
 
   authActionRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: dashboardDimensions.gap,
     marginBottom: settingsDimensions.sectionSpacing,
+  },
+
+  authActionRowPhone: {
+    flexDirection: "column",
+  },
+
+  authActionRowTablet: {
+    flexDirection: "row",
+    flexWrap: "wrap",
   },
 
   authActionButton: {
     flex: 1,
     minHeight: DashboardMedium.touch.target,
+    minWidth: 0,
+    flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: dashboardDimensions.gap,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderWidth: settingsDimensions.borderWidth,
     borderRadius: settingsDimensions.borderRadius,
     backgroundColor: colors.surface,
