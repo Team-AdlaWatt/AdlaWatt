@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { BackHandler, DeviceEventEmitter } from "react-native";
+import { Alert, BackHandler, DeviceEventEmitter } from "react-native";
 
 import MandatoryRegisterPanel, {
   type AdviceLevel,
@@ -33,6 +33,7 @@ import {
 import type { BatteryStateInput } from "@/services/recommendation";
 import { evaluateSelection } from "@/services/recommendationSelection";
 import { getSystemFlowMetrics } from "@/services/systemFlow";
+import { formatWatts } from "@/utils/formatWatts";
 
 type BeforeRemoveNavigation = {
   addListener: (
@@ -315,6 +316,10 @@ export default function ElectronicsDetectionManager({
       try {
         await registerElectronics(payload);
         emitElectronicsRegistrationCompleted();
+        Alert.alert(
+          "Electronics added",
+          `${payload.name} (${formatWatts(payload.watts)}) is now being tracked.`,
+        );
       } catch (error) {
         console.error("Mandatory registration failed", error);
         mandatoryVisibleRef.current = true;

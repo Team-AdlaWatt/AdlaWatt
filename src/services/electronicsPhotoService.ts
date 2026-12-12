@@ -89,14 +89,52 @@ const pathForPublicUrl = (url: string): { bucket: string; path: string } | null 
     const index = url.indexOf(marker);
     if (index < 0) continue;
 
-    const path = url
+    const rawPath = url
       .slice(index + marker.length)
       .split("?")[0];
 
-    return path ? { bucket, path } : null;
+    return rawPath ? { bucket, path: decodeURIComponent(rawPath) } : null;
   }
 
   return null;
+};
+
+const resolvedPhotoUrlCache = new Map<string, string>();
+
+// Resolves a stored electronics photo URL for display.
+// Public URLs are returned as-is; if the object is in a private
+// bucket we fall back to a signed URL.
+export async function resolveElectronicsPhotoUrl(
+  url: string | null | undefined,
+): Promise<string | null> {
+  if (typeof url !== "string" || url.length === 0) {
+    return null;
+  }
+
+  const cached = resolvedPhotoUrlCache.get(url);
+  if (cached) {
+    return cached;
+  }
+
+  const source = pathForPublicUrl(url);
+  if (!source) {
+    return url;
+  }
+
+  try {
+    const { data, error } = await supabase.storage
+      .from(source.bucket)
+      .createSignedUrl(source.path, 60 * 60);
+
+    if (!error && data?.signedUrl) {
+      resolvedPhotoUrlCache.set(url, data.signedUrl);
+      return data.signedUrl;
+    }
+  } catch {
+    // fall back to the original URL
+  }
+
+  return url;
 };
 
 const isBucketNotFound = (message: string): boolean =>

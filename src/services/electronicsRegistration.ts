@@ -27,7 +27,7 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
   const user = await getAuthenticatedUserSafe();
   if (!user) throw new Error("You must be signed in to register electronics.");
 
-  // Strict already enforced by panel; clamp + whole watts for DB constraints.
+  // Strict already enforced by panel; clamp + normalize to 2 decimals for DB.
   const name = payload.name.trim().slice(0, 120);
   const watts = Math.min(720, Math.max(1, roundWatts(payload.watts)));
 
@@ -92,8 +92,9 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
 
       if (!upload.success || !upload.url) {
         throw new Error(
-          upload.error ??
-            "Custom electronics image update failed",
+          `Photo upload failed. Electronics was not saved. ${
+            upload.error ?? "Please try again."
+          }`,
         );
       }
 

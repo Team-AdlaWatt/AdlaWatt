@@ -31,6 +31,7 @@ import {
   BATTERY_RESERVE_WH,
 } from "@/constants/battery";
 import { CATALOG_IMAGES } from "@/constants/electronicsCatalog";
+import { resolveElectronicsPhotoUrl } from "@/services/electronicsPhotoService";
 import { useScreenPadding } from "@/constants/sizing";
 import { DashboardMedium } from "@/constants/dashboardMedium";
 import { useMonitoringContext } from "@/context/MonitoringContext";
@@ -90,6 +91,58 @@ function imageSourceFor(item: {
   }
 
   return catalog ?? CATALOG_IMAGES["default"];
+}
+
+function AdvisoryImage({
+  item,
+  style,
+}: {
+  item: {
+    id: string;
+    source?: "catalog" | "custom" | string;
+    catalogKey?: string | null;
+    imageUrl?: string | null;
+  };
+  style: any;
+}) {
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const [resolvedUri, setResolvedUri] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const raw = item.imageUrl ?? null;
+    if (!raw || item.source === "catalog") {
+      setResolvedUri(null);
+      return;
+    }
+
+    void resolveElectronicsPhotoUrl(raw).then((url) => {
+      if (!cancelled) setResolvedUri(url);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [item.imageUrl, item.source]);
+
+  const fallback = CATALOG_IMAGES["default"];
+  const base = imageSourceFor(item);
+  const source =
+    failedUri && failedUri === (resolvedUri ?? item.imageUrl ?? "")
+      ? fallback
+      : resolvedUri
+        ? { uri: resolvedUri }
+        : base;
+
+  return (
+    <Image
+      source={source}
+      style={style}
+      resizeMode="contain"
+      onError={() => setFailedUri(resolvedUri ?? item.imageUrl ?? "failed")}
+      accessibilityIgnoresInvertColors
+    />
+  );
 }
 
 const FILTER_STATUS: Record<Exclude<SafetyFilter, "All">, ElectronicsStatus> = {
@@ -564,19 +617,12 @@ export default function ElectronicsScreen() {
                 {filteredElectronics.map((item) => {
                   const status = getElectronicsStatus(item);
                   const meta = statusMeta(status);
-                  const imageSource = imageSourceFor(item);
                   return (
                     <View
                       key={`guide-${item.id}`}
                       style={[styles.guideItem, { borderColor: meta.border }]}
                     >
-                      {imageSource ? (
-                        <Image source={imageSource} style={styles.guideImg} />
-                      ) : (
-                        <View style={[styles.guideImg, styles.pluggedImgFallback]}>
-                          <Ionicons name="flash-outline" size={18} color="#6B7280" />
-                        </View>
-                      )}
+                      <AdvisoryImage item={item} style={styles.guideImg} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <View style={styles.pluggedItemTop}>
                           <AppText style={styles.pluggedName} numberOfLines={1}>{item.name}</AppText>

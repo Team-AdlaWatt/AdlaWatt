@@ -640,10 +640,11 @@ function RegisterForm({
         )}
 
         {submitError ? <AppText style={styles.notAdvisableTag} accessibilityRole="alert">{submitError}</AppText> : null}
+        {submitting ? <AppText style={styles.savingText}>Saving electronics...</AppText> : null}
 
         <View style={styles.actions}>
-          <Pressable onPress={handleSubmitRecent} disabled={!canSubmitRecent || submitting} style={[styles.submitBtn, !canSubmitRecent || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !canSubmitRecent || submitting }} accessibilityLabel="Save and Track Electronics">
-            <AppText style={styles.submitText}>Save &amp; Track Electronics</AppText>
+          <Pressable onPress={handleSubmitRecent} disabled={!canSubmitRecent || submitting} style={[styles.submitBtn, !canSubmitRecent || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !canSubmitRecent || submitting, busy: submitting }} accessibilityLabel={submitting ? "Saving electronics" : "Save and Track Electronics"}>
+            <AppText style={styles.submitText}>{submitting ? "Saving..." : "Save & Track Electronics"}</AppText>
           </Pressable>
           {minimizeButton}
         </View>
@@ -700,11 +701,12 @@ function RegisterForm({
         </ScrollView>
 
         {submitError ? <AppText style={styles.notAdvisableTag} accessibilityRole="alert">{submitError}</AppText> : null}
+        {submitting ? <AppText style={styles.savingText}>Saving electronics...</AppText> : null}
 
         {/* Save & Track Electronics + Minimize (same as Detected) */}
         <View style={styles.actions}>
-          <Pressable onPress={handleSubmitCatalog} disabled={!catalogKey || submitting} style={[styles.submitBtn, !catalogKey || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !catalogKey || submitting }} accessibilityLabel="Save and Track Electronics">
-            <AppText style={styles.submitText}>Save &amp; Track Electronics</AppText>
+          <Pressable onPress={handleSubmitCatalog} disabled={!catalogKey || submitting} style={[styles.submitBtn, !catalogKey || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !catalogKey || submitting, busy: submitting }} accessibilityLabel={submitting ? "Saving electronics" : "Save and Track Electronics"}>
+            <AppText style={styles.submitText}>{submitting ? "Saving..." : "Save & Track Electronics"}</AppText>
           </Pressable>
           {minimizeButton}
         </View>
@@ -766,11 +768,12 @@ function RegisterForm({
       </View>
 
       {submitError ? <AppText style={styles.notAdvisableTag} accessibilityRole="alert">{submitError}</AppText> : null}
+      {submitting ? <AppText style={styles.savingText}>Saving electronics...</AppText> : null}
 
       {/* ACTIONS */}
       <View style={styles.actions}>
-        <Pressable onPress={handleSubmitDetected} disabled={!canSubmitDetected || submitting} style={[styles.submitBtn, !canSubmitDetected || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !canSubmitDetected || submitting }} accessibilityLabel="Save and Track Electronics">
-          <AppText style={styles.submitText}>Save &amp; Track Electronics</AppText>
+        <Pressable onPress={handleSubmitDetected} disabled={!canSubmitDetected || submitting} style={[styles.submitBtn, !canSubmitDetected || submitting ? styles.submitDisabled : null]} accessibilityRole="button" accessibilityState={{ disabled: !canSubmitDetected || submitting, busy: submitting }} accessibilityLabel={submitting ? "Saving electronics" : "Save and Track Electronics"}>
+          <AppText style={styles.submitText}>{submitting ? "Saving..." : "Save & Track Electronics"}</AppText>
         </Pressable>
         {minimizeButton}
       </View>
@@ -835,4 +838,5 @@ const getStyles = (colors: ReturnType<typeof useAppColors>) =>
   catalogArea: { color: colors.textSecondary, fontSize: 12 },
   advisableTag: { color: colors.primary, fontSize: 12, fontWeight: "800", marginTop: 2 },
   notAdvisableTag: { color: colors.error, fontSize: 12, fontWeight: "800", marginTop: 2 },
+  savingText: { color: colors.primary, fontSize: 12, fontWeight: "700", marginTop: 2 },
 });
