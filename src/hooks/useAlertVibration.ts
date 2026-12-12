@@ -6,7 +6,6 @@ import {
   type ResilientSubscription,
 } from "@/services/realtimeResubscribe";
 import {
-  startAlertVibration,
   stopAlertVibration,
   syncAlertVibration,
 } from "@/services/alertVibration";
@@ -17,12 +16,13 @@ import {
 //
 // Mount once per signed-in dashboard (dashboard layout).
 // Buzz starts when an unread alert exists — checked on
-// mount (covers foreground restores) and on every new
-// alert insert via the shared resilient channel. Silence
-// comes from mark-as-read (direct stop call on that
-// screen), zero unread rows, the preference turning OFF,
-// sign-out, or unmount. Failures stay silent: vibration is
-// ambience, never an error surface.
+// mount (covers foreground restores) and reconciled on
+// every Normal/Alert insert, update, delete, read change,
+// and realtime reconnect. Silence comes from mark-as-read
+// (direct stop call on that screen), zero unread rows, no
+// unread Alert (Normal alone is insufficient), the
+// preference turning OFF, sign-out, or unmount. Failures
+// stay silent: vibration is ambience, never an error surface.
 // ============================================================
 
 export function useAlertVibration(): void {
@@ -57,7 +57,7 @@ export function useAlertVibration(): void {
         base.on(
           "postgres_changes",
           {
-            event: "INSERT",
+            event: "*",
             schema: "public",
             table: "notifications",
             filter: `user_id=eq.${userId}`,
@@ -67,25 +67,39 @@ export function useAlertVibration(): void {
               return;
             }
 
-            const record = (
+            const incoming = (
               payload as {
+                eventType?: unknown;
                 new?: {
                   type?: unknown;
                   read?: unknown;
-                };
+                } | null;
               }
-            ).new;
+            );
 
-            if (
-              record?.type === "alert" &&
-              record?.read === false
-            ) {
-              void startAlertVibration("insert");
-            }
+            const isNewUnreadAlert =
+              incoming.eventType === "INSERT" &&
+              incoming.new?.type === "alert" &&
+              incoming.new?.read === false;
+
+            // Reconcile inserts, read/type changes, deletes,
+            // and Normal + Alert traffic against the actual
+            // current inbox. Only an unread Alert can start
+            // vibration; Normal can never start it.
+            void syncAlertVibration(
+              isNewUnreadAlert
+                ? "insert"
+                : "sync",
+            );
           },
         ),
       isAlive: () => mounted,
       onChannel: () => {},
+      onSubscribed: () => {
+        if (mounted) {
+          void syncAlertVibration();
+        }
+      },
     });
 
     return () => {

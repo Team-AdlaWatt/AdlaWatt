@@ -5,6 +5,7 @@ import {
 
 import {
   getMonitoringData,
+  getMonitoringDataResult,
 } from "@/services/monitoringService";
 import {
   isBatteryCharging,
@@ -31,14 +32,15 @@ import {
   type ResilientSubscription,
 } from "@/services/realtimeResubscribe";
 import { sendAlertEmail } from "@/services/alertEmailService";
+import {
+  type NotificationType,
+} from "@/types/notifications";
+
+export type { NotificationType };
 
 // ============================================================
 // TYPES
 // ============================================================
-
-export type NotificationType =
-  "normal" |
-  "alert";
 
 export interface NotificationData {
   notif_id: string;
@@ -301,6 +303,23 @@ let notificationServiceStarted =
 let notificationProcessing =
   false;
 
+type PendingMonitoringEvent =
+  | {
+      kind: "updated";
+      userId: string;
+      data: MonitoringData;
+    }
+  | {
+      kind: "missing";
+      userId: string;
+    };
+
+// Realtime can outpace slow notification inserts. Keep every
+// event in receipt order instead of dropping transitions while
+// another event is being evaluated.
+let pendingMonitoringEvents:
+  PendingMonitoringEvent[] = [];
+
 const notificationCooldowns =
   new Map<string, number>();
 
@@ -381,9 +400,18 @@ const isStaleLogoutWrite =
 // ============================================================
 
 const getCurrentMonitoringNotificationData =
-  async (): Promise<MonitoringData | null> => {
+  async (
+    forceFresh = false,
+  ): Promise<MonitoringData | null> => {
 
-    return getMonitoringData();
+    return getMonitoringData(
+      forceFresh
+        ? {
+            forceRefresh: true,
+            bypassCache: true,
+          }
+        : {},
+    );
   };
 
 
@@ -2740,19 +2768,6 @@ const processMonitoringNotifications =
     previous: MonitoringRuleData | null,
   ) => {
 
-    if (
-      notificationProcessing
-    ) {
-      console.warn(
-        "Notification processing already in progress. Skipping overlapping monitoring event.",
-      );
-
-      return;
-    }
-
-    notificationProcessing =
-      true;
-
     try {
 
       // --------------------------------------------------------
@@ -2993,10 +3008,6 @@ const processMonitoringNotifications =
         error,
       );
 
-    } finally {
-
-      notificationProcessing =
-        false;
     }
   };
 
@@ -3005,14 +3016,11 @@ const processMonitoringNotifications =
 // HANDLE MONITORING UPDATE
 // ============================================================
 
-const handleMonitoringUpdate =
+const processOneMonitoringUpdate =
   async (
+    userId: string,
     monitoringData: MonitoringData,
   ) => {
-
-    if (!currentUserId) {
-      return;
-    }
 
     const previousMonitoringState =
       previousMonitoring;
@@ -3023,22 +3031,16 @@ const handleMonitoringUpdate =
         previousMonitoringState,
       );
 
-    // ----------------------------------------------------------
-    // UPDATE THE BASELINE BEFORE PROCESSING
-    // ----------------------------------------------------------
-    //
-    // This ensures that the newest Realtime event becomes the
-    // known monitoring state immediately.
-    // ----------------------------------------------------------
-
+    // Events are serialized in receipt order. Keep the
+    // captured `previousMonitoringState`; no newer realtime
+    // event can overwrite it while this event is evaluated.
     previousMonitoring =
       currentMonitoring;
 
     console.log(
       "Monitoring update received by notification service:",
       {
-        userId:
-          currentUserId,
+        userId,
         batteryLevel:
           currentMonitoring.battery_level,
         batteryStatus:
@@ -3053,10 +3055,162 @@ const handleMonitoringUpdate =
     );
 
     await processMonitoringNotifications(
-      currentUserId,
+      userId,
       currentMonitoring,
       previousMonitoringState,
     );
+  };
+
+
+const processOneMonitoringRemoval =
+  async (
+    userId: string,
+  ) => {
+
+    previousMonitoring =
+      null;
+
+    await createNotificationWithCooldown(
+      userId,
+      {
+        title:
+          "Monitoring Record Missing",
+        description:
+          "No monitoring record is available for the user.",
+        type:
+          "alert",
+      },
+      NOTIFICATION_COOLDOWN_MS,
+    );
+  };
+
+
+const drainPendingMonitoringEvents =
+  async () => {
+
+    if (notificationProcessing) {
+      return;
+    }
+
+    notificationProcessing =
+      true;
+
+    try {
+
+      while (
+        pendingMonitoringEvents.length >
+          0
+      ) {
+
+        const next =
+          pendingMonitoringEvents.shift();
+
+        if (!next) {
+          continue;
+        }
+
+        // Sign-out / user-change resets invalidate anything
+        // still queued for a previous account.
+        if (
+          currentUserId !==
+            next.userId
+        ) {
+          continue;
+        }
+
+        try {
+
+          if (
+            next.kind ===
+              "missing"
+          ) {
+
+            await processOneMonitoringRemoval(
+              next.userId,
+            );
+
+          } else {
+
+            await processOneMonitoringUpdate(
+              next.userId,
+              next.data,
+            );
+
+          }
+
+        } catch (error) {
+
+          // One malformed event must not prevent later Normal
+          // or Alert transitions from being processed.
+          console.error(
+            "Unexpected monitoring event processing error:",
+            error,
+          );
+
+        }
+      }
+
+    } finally {
+
+      notificationProcessing =
+        false;
+    }
+  };
+
+
+const enqueueMonitoringEvent =
+  async (
+    event: PendingMonitoringEvent,
+  ) => {
+
+    if (
+      currentUserId !==
+        event.userId
+    ) {
+      return;
+    }
+
+    pendingMonitoringEvents.push(
+      event,
+    );
+
+    await drainPendingMonitoringEvents();
+  };
+
+
+const handleMonitoringUpdate =
+  async (
+    monitoringData: MonitoringData,
+  ) => {
+
+    if (!currentUserId) {
+      return;
+    }
+
+    await enqueueMonitoringEvent({
+      kind:
+        "updated",
+      userId:
+        currentUserId,
+      data:
+        monitoringData,
+    });
+  };
+
+
+const handleMonitoringRemoved =
+  async () => {
+
+    if (!currentUserId) {
+      return;
+    }
+
+    await enqueueMonitoringEvent({
+      kind:
+        "missing",
+      userId:
+        currentUserId,
+    });
   };
 
 
@@ -3069,10 +3223,15 @@ const checkMonitoringRecordMissing =
     userId: string,
   ) => {
 
-    const data =
-      await getCurrentMonitoringNotificationData();
+    const result =
+      await getMonitoringDataResult({
+        forceRefresh: true,
+        bypassCache: true,
+      });
 
-    if (data !== null) {
+    // Only a verified empty result proves the record is
+    // missing. Query errors / unauthenticated reads do not.
+    if (result.status !== "empty") {
       return;
     }
 
@@ -3100,7 +3259,9 @@ const checkLastSeenStatus =
   ) => {
 
     const data =
-      await getCurrentMonitoringNotificationData();
+      await getCurrentMonitoringNotificationData(
+        true,
+      );
 
     if (data === null) {
 
@@ -3279,8 +3440,8 @@ const resetNotificationState =
     currentUserId =
       null;
 
-    notificationProcessing =
-      false;
+    pendingMonitoringEvents =
+      [];
 
     notificationCooldowns.clear();
 
@@ -3654,6 +3815,50 @@ const stopComponentsNotificationWatcher =
 // START MONITORING NOTIFICATION WATCHER
 // ============================================================
 
+const reconcileMonitoringOnReconnect =
+  async (
+    userId: string,
+  ): Promise<void> => {
+
+    if (currentUserId !== userId) {
+      return;
+    }
+
+    const result =
+      await getMonitoringDataResult({
+        forceRefresh: true,
+        bypassCache: true,
+      });
+
+    if (currentUserId !== userId) {
+      return;
+    }
+
+    if (result.status === "ok") {
+      await handleMonitoringUpdate(
+        result.data,
+      );
+      return;
+    }
+
+    if (result.status === "empty") {
+      await handleMonitoringRemoved();
+      return;
+    }
+
+    // A failed re-read is not proof that hardware changed.
+    // Keep the last known baseline and let realtime / retry
+    // reconnect reconcile again.
+    console.warn(
+      "Monitoring reconnect reconciliation failed:",
+      result.status === "error"
+        ? (result.message ??
+          "Query failed")
+        : result.status,
+    );
+  };
+
+
 export const startMonitoringNotificationWatcher =
   async () => {
 
@@ -3708,7 +3913,9 @@ export const startMonitoringNotificationWatcher =
     // ----------------------------------------------------------
 
     const initialMonitoring =
-      await getCurrentMonitoringNotificationData();
+      await getCurrentMonitoringNotificationData(
+        true,
+      );
 
     if (
       initialMonitoring ===
@@ -3803,7 +4010,7 @@ export const startMonitoringNotificationWatcher =
         base.on(
           "postgres_changes",
           {
-            event: "UPDATE",
+            event: "*",
             schema: "public",
             table: "monitoring",
             filter:
@@ -3811,20 +4018,33 @@ export const startMonitoringNotificationWatcher =
           },
           async (payload) => {
 
+            if (payload.eventType === "DELETE") {
+              console.log(
+                "Notification service received monitoring Realtime DELETE.",
+              );
+
+              await handleMonitoringRemoved();
+              return;
+            }
+
             const updatedData =
               isMonitoringRow(payload.new)
                 ? normalizeMonitoringRow(
                     payload.new,
                   )
-                : await getCurrentMonitoringNotificationData();
+                : await getCurrentMonitoringNotificationData(
+                    true,
+                  );
 
             if (!updatedData) {
               return;
             }
 
             console.log(
-              "Notification service received monitoring Realtime UPDATE:",
+              "Notification service received monitoring Realtime event:",
               {
+                eventType:
+                  payload.eventType,
                 batteryLevel:
                   updatedData.battery_level,
                 batteryStatus:
@@ -3847,6 +4067,16 @@ export const startMonitoringNotificationWatcher =
         console.log(
           "Notification service monitoring watcher subscribed.",
         );
+
+        // Catch up on changes missed while disconnected.
+        void reconcileMonitoringOnReconnect(
+          user.id,
+        ).catch((error) => {
+          console.error(
+            "Monitoring reconnect reconciliation error:",
+            error,
+          );
+        });
       },
     });
 

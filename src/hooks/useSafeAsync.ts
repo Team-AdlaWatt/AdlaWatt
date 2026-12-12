@@ -47,11 +47,17 @@ export function useSafeAsync<T>(
 
   const mounted = useRef(true);
 
+  // Every load shares one sequence. Only the newest request
+  // may commit data, errors, or loading state; slower stale
+  // responses cannot roll back a newer realtime/manual read.
+  const requestSequence = useRef(0);
+
   useEffect(() => {
     mounted.current = true;
 
     return () => {
       mounted.current = false;
+      requestSequence.current += 1;
     };
   }, []);
 
@@ -62,32 +68,43 @@ export function useSafeAsync<T>(
   // Manual re-fetch with the same settle semantics as the
   // effect below. Returns the loader promise so callers
   // (pull-to-refresh) can pin their spinner until it lands.
-  const refresh = useCallback(() => {
+  const refresh = useCallback(async () => {
+    const requestId = ++requestSequence.current;
+
     setLoading(true);
     setError(null);
 
-    return loader().then(
-      (result) => {
-        if (mounted.current) {
-          setData(result);
-          setLoading(false);
-        }
-      },
-      (thrown: unknown) => {
-        if (mounted.current) {
-          setError(
-            thrown instanceof Error
-              ? thrown.message
-              : "Something went wrong. Please try again.",
-          );
-          setLoading(false);
-        }
-      },
-    );
+    try {
+      const result = await loader();
+
+      if (
+        !mounted.current ||
+        requestId !== requestSequence.current
+      ) {
+        return;
+      }
+
+      setData(result);
+      setLoading(false);
+    } catch (thrown: unknown) {
+      if (
+        !mounted.current ||
+        requestId !== requestSequence.current
+      ) {
+        return;
+      }
+
+      setError(
+        thrown instanceof Error
+          ? thrown.message
+          : "Something went wrong. Please try again.",
+      );
+      setLoading(false);
+    }
   }, [loader]);
 
   useEffect(() => {
-    let active = true;
+    const requestId = ++requestSequence.current;
 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch reset before async loader (external sync); results settle in promise callbacks below
     setLoading(true);
@@ -95,25 +112,38 @@ export function useSafeAsync<T>(
 
     loader().then(
       (result) => {
-        if (active && mounted.current) {
-          setData(result);
-          setLoading(false);
+        if (
+          !mounted.current ||
+          requestId !== requestSequence.current
+        ) {
+          return;
         }
+
+        setData(result);
+        setLoading(false);
       },
       (thrown: unknown) => {
-        if (active && mounted.current) {
-          setError(
-            thrown instanceof Error
-              ? thrown.message
-              : "Something went wrong. Please try again.",
-          );
-          setLoading(false);
+        if (
+          !mounted.current ||
+          requestId !== requestSequence.current
+        ) {
+          return;
         }
+
+        setError(
+          thrown instanceof Error
+            ? thrown.message
+            : "Something went wrong. Please try again.",
+        );
+        setLoading(false);
       },
     );
 
     return () => {
-      active = false;
+      // A re-run or unmount invalidates this in-flight read.
+      if (requestSequence.current === requestId) {
+        requestSequence.current += 1;
+      }
     };
     // Loader identity is owned by the caller via deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps

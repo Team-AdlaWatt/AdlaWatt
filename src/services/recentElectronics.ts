@@ -53,18 +53,22 @@ export async function getRecentElectronics(
 
   return rows
     .map((row): RecentElectronic | null => {
-      const id = (row.app_id ?? row.id ?? "").trim();
+      const rawId = row.app_id ?? row.id ?? "";
+      const id = typeof rawId === "string" ? rawId.trim() : String(rawId).trim();
       const name = (row.electronics_name ?? "").trim();
       const watts = toFiniteWatts(row.watts);
       if (!id || !name || watts <= 0) return null;
+      const imageUrl = typeof row.image_url === "string" && row.image_url.trim()
+        ? row.image_url.trim()
+        : null;
       return {
         id,
         name,
         watts,
         area: (row.area ?? "").trim(),
-        imageUrl: row.image_url ?? null,
-        type: row.type ?? null,
-        catalogKey: row.catalog_key ?? null,
+        imageUrl,
+        type: typeof row.type === "string" ? row.type.trim() : null,
+        catalogKey: typeof row.catalog_key === "string" && row.catalog_key.trim() ? row.catalog_key.trim() : null,
         dateCreated: row.date_created ?? null,
         createdAt: row.created_at ?? null,
       };

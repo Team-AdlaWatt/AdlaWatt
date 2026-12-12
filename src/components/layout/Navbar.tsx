@@ -90,12 +90,18 @@ export default function NavBar({
 
   useEffect(() => {
     let mounted = true;
+    let requestSequence = 0;
 
     const checkUnreadNotifications =
       async () => {
+        const requestId =
+          ++requestSequence;
         const user = await getAuthenticatedUserSafe();
 
-        if (!mounted) {
+        if (
+          !mounted ||
+          requestId !== requestSequence
+        ) {
           return;
         }
 
@@ -114,7 +120,10 @@ export default function NavBar({
           .eq("read", false)
           .limit(1);
 
-        if (!mounted) {
+        if (
+          !mounted ||
+          requestId !== requestSequence
+        ) {
           return;
         }
 
@@ -132,7 +141,9 @@ export default function NavBar({
         );
       };
 
-    checkUnreadNotifications();
+    void checkUnreadNotifications().catch(() => {
+      // Realtime/reconnect reconciliation will retry.
+    });
 
     // Live badge: any insert/update/delete on the user's
     // notifications re-runs the check, so the dot clears
@@ -178,13 +189,22 @@ export default function NavBar({
             },
             () => {
               if (mounted) {
-                checkUnreadNotifications();
+                void checkUnreadNotifications().catch(
+                  () => {},
+                );
               }
             },
           ),
         isAlive: () => mounted,
         onChannel: (next) => {
           channel = next;
+        },
+        onSubscribed: () => {
+          if (mounted) {
+            void checkUnreadNotifications().catch(
+              () => {},
+            );
+          }
         },
       });
     };
@@ -201,6 +221,7 @@ export default function NavBar({
 
     return () => {
       mounted = false;
+      requestSequence += 1;
 
       if (navbarSubscription) {
         navbarSubscription.stop();

@@ -34,7 +34,6 @@ export function useTableRealtimeRefresh({
   const timer = useRef<ReturnType<
     typeof setTimeout
   > | null>(null);
-  const running = useRef(false);
 
   useEffect(() => {
     refreshRef.current = onRefresh;
@@ -59,22 +58,20 @@ export function useTableRealtimeRefresh({
     }
 
     let stopped = false;
+    let running = false;
+    let pending = false;
     let subscription: ResilientSubscription | null = null;
 
-    const flush = () => {
-      if (!mounted.current || stopped || running.current) {
+    const schedule: () => void = () => {
+      if (!mounted.current || stopped) {
         return;
       }
 
-      running.current = true;
-
-      Promise.resolve(refreshRef.current()).finally(() => {
-        running.current = false;
-      });
-    };
-
-    const schedule = () => {
-      if (!mounted.current || stopped) {
+      // Never discard a change that lands during an in-flight
+      // query. `flush` will schedule one trailing reconciliation
+      // after the current snapshot has settled.
+      if (running) {
+        pending = true;
         return;
       }
 
@@ -84,8 +81,44 @@ export function useTableRealtimeRefresh({
 
       timer.current = setTimeout(() => {
         timer.current = null;
-        flush();
+        void flush();
       }, debounceMs);
+    };
+
+    const flush = async (): Promise<void> => {
+      if (!mounted.current || stopped) {
+        return;
+      }
+
+      if (running) {
+        pending = true;
+        return;
+      }
+
+      running = true;
+      pending = false;
+
+      try {
+        await refreshRef.current();
+      } catch (error) {
+        console.error(
+          `Realtime refresh failed for ${table}:`,
+          error instanceof Error
+            ? error.message
+            : error,
+        );
+      } finally {
+        running = false;
+
+        if (
+          mounted.current &&
+          !stopped &&
+          pending
+        ) {
+          pending = false;
+          schedule();
+        }
+      }
     };
 
     void getAuthenticatedUserSafe()
@@ -109,6 +142,9 @@ export function useTableRealtimeRefresh({
               schedule,
             ),
           isAlive: () => mounted.current && !stopped,
+          // Realtime can miss changes while disconnected. Re-read
+          // the source of truth on initial subscribe and reconnect.
+          onSubscribed: schedule,
         });
       })
       .catch(() => {});

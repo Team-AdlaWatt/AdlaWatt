@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 // ============================================================
 //
 // Custom electronics photos live in the public
-// `appliance-images` bucket under <user_id>/ filenames, so
+// `electronics-images` bucket under <user_id>/ filenames, so
 // box/list images load via plain public URLs. Filenames are
 // client-generated (uuid-style), so an upload never depends
 // on the row existing first: Add uploads, then inserts the
@@ -15,7 +15,8 @@ import { supabase } from "@/lib/supabase";
 // the row, then deletes the old object best-effort.
 // ============================================================
 
-const BUCKET = "appliance-images";
+const BUCKET = "electronics-images";
+const LEGACY_BUCKET = "appliance-images";
 
 const prefetchedPhotoUrls = new Set<string>();
 
@@ -79,23 +80,27 @@ const isNetworkMessage = (message: string): boolean => {
   );
 };
 
-// Public URL → bucket-relative path (<user_id>/<file>).
+// Public URL → bucket + bucket-relative path (<user_id>/<file>).
 // Null when the URL is not one of ours (e.g. a remote
 // placeholder): deletion is a no-op in that case.
-const pathForPublicUrl = (url: string): string | null => {
-  const marker = `/${BUCKET}/`;
-  const index = url.indexOf(marker);
+const pathForPublicUrl = (url: string): { bucket: string; path: string } | null => {
+  for (const bucket of [BUCKET, LEGACY_BUCKET]) {
+    const marker = `/${bucket}/`;
+    const index = url.indexOf(marker);
+    if (index < 0) continue;
 
-  if (index < 0) {
-    return null;
+    const path = url
+      .slice(index + marker.length)
+      .split("?")[0];
+
+    return path ? { bucket, path } : null;
   }
 
-  const path = url
-    .slice(index + marker.length)
-    .split("?")[0];
-
-  return path || null;
+  return null;
 };
+
+const isBucketNotFound = (message: string): boolean =>
+  message.toLowerCase().includes("bucket not found");
 
 export async function uploadElectronicsPhoto(
   userId: string,
@@ -118,12 +123,22 @@ export async function uploadElectronicsPhoto(
     const response = await fetch(localUri);
     const blob = await response.blob();
 
-    const { error } = await supabase.storage
-      .from(BUCKET)
-      .upload(path, blob, {
-        contentType,
-        upsert: false,
-      });
+    let bucket = BUCKET;
+    const uploadToBucket = (targetBucket: string) =>
+      supabase.storage
+        .from(targetBucket)
+        .upload(path, blob, {
+          contentType,
+          upsert: false,
+        });
+
+    let { error } = await uploadToBucket(bucket);
+    if (error && isBucketNotFound(error.message)) {
+      // Older production projects may not have completed appliance-images -> electronics-images.
+      bucket = LEGACY_BUCKET;
+      const retry = await uploadToBucket(bucket);
+      error = retry.error;
+    }
 
     if (error) {
       if (isNetworkMessage(error.message)) {
@@ -140,7 +155,7 @@ export async function uploadElectronicsPhoto(
     }
 
     const { data } = supabase.storage
-      .from(BUCKET)
+      .from(bucket)
       .getPublicUrl(path);
 
     if (!data?.publicUrl) {
@@ -163,15 +178,15 @@ export async function deleteElectronicsPhotoByUrl(
   url: string,
 ) {
   try {
-    const path = pathForPublicUrl(url);
+    const source = pathForPublicUrl(url);
 
-    if (!path) {
+    if (!source) {
       return { success: true };
     }
 
     const { error } = await supabase.storage
-      .from(BUCKET)
-      .remove([path]);
+      .from(source.bucket)
+      .remove([source.path]);
 
     if (error) {
       return { success: false, error: error.message };

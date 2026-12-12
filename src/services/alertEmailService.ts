@@ -2,6 +2,9 @@ import {
   getAuthenticatedUserSafe,
   supabase,
 } from "@/lib/supabase";
+import {
+  type NotificationType,
+} from "@/types/notifications";
 
 // ============================================================
 // ALERT EMAIL SERVICE (AgentMail via Edge Function)
@@ -25,7 +28,7 @@ export interface AlertEmailOptions {
   subject: string;
   title: string;
   description: string;
-  type: "alert" | "normal";
+  type: NotificationType;
   to?: string;
   timestamp?: string;
 }
@@ -46,7 +49,7 @@ export const buildAlertEmailHtml = ({
 }: {
   title: string;
   description: string;
-  type: "alert" | "normal";
+  type: NotificationType;
   timestamp?: string;
 }): string => {
   const isAlert = type === "alert";

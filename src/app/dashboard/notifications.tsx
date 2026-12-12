@@ -52,6 +52,7 @@ import { DashboardMedium } from "@/constants/dashboardMedium";
 
 import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
 import { stopAlertVibration } from "@/services/alertVibration";
+import { isNotificationType } from "@/types/notifications";
 import { useTranslation } from "react-i18next";
 
 type TimeFilter =
@@ -198,69 +199,85 @@ export default function NotificationsScreen() {
         throw new Error("load failed");
       }
 
-      // Dedupe by content (title + description), keeping the
-      // newest row — but only within a short window. Rule
-      // refires can store near-identical rows seconds apart
-      // and those must collapse; genuinely distinct
-      // occurrences (same text, well apart in time) render
-      // as separate rows so history is never silently lost.
+      // Dedupe by content + type (title + description + kind),
+      // keeping the newest row — but only within a short
+      // window. Rule refires can store near-identical rows
+      // seconds apart and those must collapse; genuinely
+      // distinct occurrences, including Normal vs Alert,
+      // render separately so history is never silently lost.
       const seen = new Map<string, number>();
       const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
 
       const formattedNotifications: NotificationData[] =
-        (data ?? []).map((notification) => {
-          const dateObject = new Date(
-            notification.created_at,
-          );
+        (data ?? [])
+          .map((notification): NotificationData | null => {
+            // Keep runtime classification honest. The shared
+            // contract has only Normal ("normal") and Alert
+            // ("alert"); do not silently render bad data as
+            // Normal.
+            if (!isNotificationType(notification.type)) {
+              console.warn(
+                "Ignoring notification with unsupported type:",
+                notification.type,
+              );
+              return null;
+            }
 
-          return {
-            id: notification.notif_id,
-            title: notification.title,
-            message: notification.description,
+            const dateObject = new Date(
+              notification.created_at,
+            );
 
-            date: dateObject.toLocaleDateString(
-              localeTag,
-              {
-                month: "short",
-                day: "2-digit",
-                year: "numeric",
-              },
-            ),
+            return {
+              id: notification.notif_id,
+              title: notification.title,
+              message: notification.description,
 
-            time: dateObject.toLocaleTimeString(
-              localeTag,
-              {
-                hour: "2-digit",
-                minute: "2-digit",
-              },
-            ),
+              date: dateObject.toLocaleDateString(
+                localeTag,
+                {
+                  month: "short",
+                  day: "2-digit",
+                  year: "numeric",
+                },
+              ),
 
-            type:
-              notification.type as NotificationType,
+              time: dateObject.toLocaleTimeString(
+                localeTag,
+                {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                },
+              ),
 
-            isRead: notification.read,
+              type: notification.type,
 
-            timestamp: dateObject.getTime(),
-          };
-        })
-        .filter((notification) => {
-          const key = `${notification.title}|||${notification.message}`;
-          // Iteration order is newest-first (query orders by
-          // created_at desc), so the stored stamp is always
-          // the newer occurrence.
-          const lastSeen = seen.get(key);
+              isRead: notification.read,
 
-          if (
-            lastSeen !== undefined &&
-            notification.timestamp >=
-              lastSeen - DEDUPE_WINDOW_MS
-          ) {
-            return false;
-          }
+              timestamp: dateObject.getTime(),
+            };
+          })
+          .filter(
+            (notification): notification is NotificationData =>
+              notification !== null,
+          )
+          .filter((notification) => {
+            const key = `${notification.type}|||${notification.title}|||${notification.message}`;
+            // Iteration order is newest-first (query orders by
+            // created_at desc), so the stored stamp is always
+            // the newer occurrence.
+            const lastSeen = seen.get(key);
 
-          seen.set(key, notification.timestamp);
-          return true;
-        });
+            if (
+              lastSeen !== undefined &&
+              notification.timestamp >=
+                lastSeen - DEDUPE_WINDOW_MS
+            ) {
+              return false;
+            }
+
+            seen.set(key, notification.timestamp);
+            return true;
+          });
 
       return formattedNotifications;
     };
