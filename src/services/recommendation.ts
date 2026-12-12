@@ -234,7 +234,7 @@ export const DEFAULT_RECOMMENDATION_CONFIG: RecommendationConfig =
     allDayHours: ALL_DAY_HOURS_LIMIT,
   };
 
-// Inverter allowance removed: load math uses measured AC watts directly.
+// Load math uses measured AC watts directly.
 export const toBatterySideWatts = (
   acWatts: number,
   _config: RecommendationConfig = DEFAULT_RECOMMENDATION_CONFIG,
@@ -774,7 +774,7 @@ export const verdictToBadge = (
 // measured voltage already sags under the current load,
 // so only the electronics peak is subtracted (no
 // double-count). Runtime divides usable energy by the
-// measured/selected AC load (no inverter allowance).
+// measured/selected AC load.
 // ============================================================
 
 export const recommendElectronics = (
@@ -1061,7 +1061,7 @@ export const recommendElectronicsBatch = (
 // 7. MULTI-ELECTRONICS (LOAD STACK) MODE
 //
 // Sums the mid wattages, gives one combined runtime estimate,
-// flags stacks that exceed the inverter limit, and reports the
+// flags stacks that exceed the safe load cap, and reports the
 // electronics that drains the battery fastest.
 //
 // Reserved for a future catalog / "running together" screen;

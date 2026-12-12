@@ -207,7 +207,7 @@ export function useLoadDetection({
 
     // ---- Zero load: re-arm detection and tell the app to auto-unplug. ----
     // A sub-1 W outlet is an empty outlet: the next plug-in is a
-    // fresh load measured from 0 W (no inverter idle baseline).
+    // fresh load measured from 0 W.
     if (!isLoadActive(reading)) {
       lastBelowWRef.current = 0;
       zeroSinceRef.current =

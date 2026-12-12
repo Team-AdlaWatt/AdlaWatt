@@ -9,7 +9,7 @@ import {
 } from "@/constants/battery";
 
 // ============================================================
-// LOAD DETECTION (raw hardware load, no inverter baseline)
+// LOAD DETECTION (raw hardware load)
 //
 // A load counts as plugged in when the outlet reports at least
 // `LOAD_ACTIVE_MIN_W`. Registration waits until the reading is

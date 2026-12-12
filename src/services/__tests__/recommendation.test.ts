@@ -228,7 +228,7 @@ describe("parseWattageRange", () => {
 });
 
 describe("runtime helpers", () => {
-  test("toBatterySideWatts uses AC watts directly (no inverter allowance)", () => {
+  test("toBatterySideWatts uses AC watts directly", () => {
     expect(toBatterySideWatts(90)).toBe(90);
     expect(toBatterySideWatts(0)).toBe(0);
     expect(toBatterySideWatts(-10)).toBe(0);
@@ -500,7 +500,7 @@ describe("recommendElectronics", () => {
       },
     );
 
-    // usableWh 604.8; divide by AC watts (no inverter allowance).
+    // usableWh 604.8; divide by AC watts.
     const usableWh =
       BATTERY_CAPACITY_WH - RESERVE_WH;
 
@@ -553,7 +553,7 @@ describe("recommendElectronicsBatch + computeLoadStack", () => {
     ).toBe("notRecommended");
   });
 
-  test("load stack sums mid wattages and flags inverter limit", () => {
+  test("load stack sums mid wattages and flags safe load cap", () => {
     const stack = computeLoadStack(
       healthyBattery,
       electronics,
@@ -575,7 +575,7 @@ describe("recommendElectronicsBatch + computeLoadStack", () => {
     );
   });
 
-  test("load stack flags stacks over the inverter", () => {
+  test("load stack flags stacks over the safe load cap", () => {
     const stack = computeLoadStack(
       healthyBattery,
       [

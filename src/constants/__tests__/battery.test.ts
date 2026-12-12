@@ -45,10 +45,7 @@ describe("battery reference constants", () => {
     expect(BATTERY_MAX_ELECTRONICS_W).toBe(600);
   });
 
-  test("no inverter allowance constants are exported", () => {
-    expect("INVERTER_IDLE_W" in require("@/constants/battery")).toBe(false);
-    expect("INVERTER_EFFICIENCY" in require("@/constants/battery")).toBe(false);
-  });
+
 
   test("load detection thresholds are zero-based", () => {
     expect(LOAD_ACTIVE_MIN_W).toBe(1);

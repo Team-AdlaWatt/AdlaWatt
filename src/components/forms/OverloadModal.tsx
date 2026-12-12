@@ -129,7 +129,7 @@ export default function OverloadModal({
               <AppText style={styles.consequenceItem}>
                 {consequence2 ??
                   t("dashboard.overloadModal.consequence2", {
-                    defaultValue: "High discharge current stresses battery cells & inverter.",
+                    defaultValue: "High discharge current stresses battery cells and wiring.",
                   })}
               </AppText>
               <AppText style={styles.consequenceItem}>

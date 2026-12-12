@@ -35,7 +35,7 @@ describe("renderedSharedHours", () => {
     expect(none).toBe("No load");
   });
 
-  test("rendered-only total uses rendered watts with no inverter allowance", () => {
+  test("rendered-only total uses rendered watts", () => {
     expect(
       renderedSharedHours({
         ...base,

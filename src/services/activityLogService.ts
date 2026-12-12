@@ -289,7 +289,7 @@ export const logPower = {
 
   overload(watts: number): void {
     logActivity({
-      title: "Inverter Overload Detected",
+      title: "Overload Detected",
       description: `Load at ${watts}W exceeds safe limit.`,
       type: "critical",
     });

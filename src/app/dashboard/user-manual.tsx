@@ -508,7 +508,7 @@ export default function UserManualScreen() {
               <Para>
                 When the outlet detects a stable
                 load of at least 1 W (a full
-                2-second window, no inverter
+                2-second window
                 baseline), the Electronics
                 Detected (≥ 1 W) panel opens,
                 marked Mandatory • Cannot Skip.

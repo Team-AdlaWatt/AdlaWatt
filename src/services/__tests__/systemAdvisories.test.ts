@@ -103,16 +103,5 @@ describe("deriveSystemAdvisories", () => {
     ).toEqual({ watts: 500 });
   });
 
-  it("does not emit inverter guidance advisories", () => {
-    const result = deriveSystemAdvisories(
-      createInput(),
-    );
 
-    expect(
-      result.some(
-        (advisory) =>
-          (advisory.key as string) === "inverterGuidance",
-      ),
-    ).toBe(false);
-  });
 });

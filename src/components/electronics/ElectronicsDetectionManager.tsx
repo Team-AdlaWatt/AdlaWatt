@@ -424,7 +424,7 @@ export default function ElectronicsDetectionManager({
     : `Battery will hit 20% cutoff in just ${minsLeft} minutes!`;
 
   const ampsFromBattery = voltage > 0 ? (totalLoadW / voltage).toFixed(1) : "—";
-  const consequence2 = `Drawing ${ampsFromBattery} A from battery bank — heats cells & inverter!`;
+  const consequence2 = `Drawing ${ampsFromBattery} A from battery bank — can overheat and stress the battery.`;
 
   useEffect(() => {
     if (overloadVisible) {

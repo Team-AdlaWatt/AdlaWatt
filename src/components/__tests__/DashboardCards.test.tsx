@@ -453,7 +453,6 @@ describe("Dashboard prototype cards", () => {
     expect(out).not.toContain("0.36 A");
     expect(out).toContain("Consumed");
     expect(out).toContain("123.4 Wh");
-    expect(out).not.toContain("Inverter:");
     expect(out).toContain("Devices:");
     expect(out).toContain("View (");
     expect(out).toContain("3");

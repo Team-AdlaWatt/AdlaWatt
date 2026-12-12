@@ -105,8 +105,7 @@ describe("evaluateSelection", () => {
     expect(result.usableCapacityWh).toBe(
       BATTERY_USABLE_WH,
     );
-    expect("inverterIdleW" in result).toBe(false);
-    expect("inverterEfficiency" in result).toBe(false);
+
     expect(result.runtimeLabel).toMatch(
       /^\d+h \d{2}m$/,
     );

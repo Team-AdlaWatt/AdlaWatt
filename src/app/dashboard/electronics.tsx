@@ -322,7 +322,7 @@ export default function ElectronicsScreen() {
     cutoff: flowMetrics.cutoff,
   });
 
-  // Runtime shown in the UI never adds the 6 W inverter idle; the
+  // Runtime shown in the UI uses measured load only; the
   // idle value stays inside capacity/safety math only.
   const runtimeForAddedWatts = useCallback(
     (watts: number): string => {
