@@ -372,17 +372,17 @@ describe("SettingsScreen responsive dashboard menu", () => {
       );
 
       expect(pressableStyles(account)).toMatchObject({
-        flexBasis: "100%",
-        flexGrow: 1,
-        flexShrink: 1,
-        minWidth: 0,
-      });
-      expect(pressableStyles(addDevice)).toMatchObject({
         flexBasis: "48%",
         flexGrow: 1,
         flexShrink: 1,
         minWidth: 0,
         minHeight: 48,
+      });
+      expect(pressableStyles(addDevice)).toMatchObject({
+        flexBasis: "100%",
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: 0,
       });
     },
   );
@@ -427,10 +427,10 @@ describe("SettingsScreen responsive dashboard menu", () => {
       );
 
       expect(pressableStyles(account)).toMatchObject({
-        flexBasis: "100%",
+        flexBasis: "48%",
       });
       expect(pressableStyles(addDevice)).toMatchObject({
-        flexBasis: "48%",
+        flexBasis: "100%",
       });
     },
   );

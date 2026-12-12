@@ -613,13 +613,40 @@ export default function SettingsScreen() {
         >
           <Pressable
             onPress={() =>
+              router.push(Routes.ADD_DEVICE)
+            }
+            accessibilityRole="button"
+            accessibilityLabel={tMenu("menu.openAddDevice")}
+            style={({ pressed }) => [
+              styles.menuBox,
+              styles.menuBoxLead,
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.menuIconChip}>
+              <Ionicons
+                name="bluetooth"
+                size={dashboardDimensions.iconSize}
+                color={colors.accentContent}
+              />
+            </View>
+
+            <AppText
+              variant="body"
+              style={styles.menuBoxText}
+            >
+              {tMenu("menu.addDevice")}
+            </AppText>
+          </Pressable>
+
+          <Pressable
+            onPress={() =>
               setAccountExpanded(true)
             }
             accessibilityRole="button"
             accessibilityLabel={tMenu("menu.openAccountProfile")}
             style={({ pressed }) => [
               styles.menuBox,
-              styles.menuBoxLead,
               accountExpanded &&
                 styles.menuBoxActive,
               pressed && styles.pressed,
@@ -638,33 +665,6 @@ export default function SettingsScreen() {
               style={styles.menuBoxText}
             >
               {tMenu("menu.accountProfile")}
-            </AppText>
-          </Pressable>
-
-          <Pressable
-            onPress={() =>
-              router.push(Routes.ADD_DEVICE)
-            }
-            accessibilityRole="button"
-            accessibilityLabel={tMenu("menu.openAddDevice")}
-            style={({ pressed }) => [
-              styles.menuBox,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View style={styles.menuIconChip}>
-              <Ionicons
-                name="bluetooth"
-                size={dashboardDimensions.iconSize}
-                color={colors.accentContent}
-              />
-            </View>
-
-            <AppText
-              variant="body"
-              style={styles.menuBoxText}
-            >
-              {tMenu("menu.addDevice")}
             </AppText>
           </Pressable>
 
