@@ -229,16 +229,41 @@ describe("SettingsScreen responsive dashboard menu", () => {
       const addDevice = findPressableByLabel(tree, "menu.openAddDevice");
       const preferences = findPressableByLabel(tree, "menu.openPreferences");
 
-      expect(pressableStyles(addDevice)).toMatchObject({ flexBasis: "100%", flexGrow: 1, flexShrink: 1, minWidth: 0 });
-      expect(pressableStyles(account)).toMatchObject({ flexBasis: "100%", flexGrow: 1, flexShrink: 1, minWidth: 0 });
-      expect(pressableStyles(preferences)).toMatchObject({ flexBasis: "48%", flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: 48 });
+      // Add Device is the main full-width rectangle action above the grid.
+      expect(pressableStyles(addDevice)).toMatchObject({
+        width: "100%",
+        flexDirection: "row",
+        alignItems: "center",
+        minHeight: 60,
+        borderColor: Colors.light.primary,
+        borderWidth: 2,
+        borderRadius: 16,
+      });
+
+      // Secondary cards keep the old 2-column arrangement (2x3 grid).
+      for (const label of [
+        "menu.openAccountProfile",
+        "menu.openPreferences",
+        "menu.openUserManual",
+        "menu.openComponents",
+        "menu.openActivityLogs",
+        "menu.openAboutUs",
+      ]) {
+        expect(pressableStyles(findPressableByLabel(tree, label))).toMatchObject({
+          flexBasis: "48%",
+          flexGrow: 1,
+          flexShrink: 1,
+          minWidth: 0,
+          minHeight: 48,
+        });
+      }
 
       const logout = findPressableByLabel(tree, "menu.logoutA11y");
       expect(pressableStyles(logout)).toMatchObject({ flex: 1, minWidth: 0 });
     },
   );
 
-  it.each([640, 768])("uses lead rows + grid on tablet width %i", (width) => {
+  it.each([640, 768])("keeps 2-column menu grid on tablet width %i", (width) => {
     const tree = renderAtWidth(width);
     const grid = findViewsByTestId(tree, "menu-grid")[0];
     expect(flattenedStyle(grid.props.style)).toMatchObject({
@@ -249,6 +274,9 @@ describe("SettingsScreen responsive dashboard menu", () => {
     });
     const session = findViewsByTestId(tree, "menu-session-actions")[0];
     expect(flattenedStyle(session.props.style)).toMatchObject({ flexDirection: "row", flexWrap: "nowrap" });
+
+    const addDevice = findPressableByLabel(tree, "menu.openAddDevice");
+    expect(pressableStyles(addDevice)).toMatchObject({ width: "100%", flexDirection: "row" });
   });
 
   it("matches Dashboard card + icon-chip shapes + tokens + routing without copy changes", async () => {
@@ -257,29 +285,34 @@ describe("SettingsScreen responsive dashboard menu", () => {
     const addDevice = findPressableByLabel(tree, "menu.openAddDevice");
     const account = findPressableByLabel(tree, "menu.openAccountProfile");
 
+    // Main Add Device action: rectangle row, primary border, dashboard card tokens.
     expect(pressableStyles(addDevice)).toMatchObject({
+      width: "100%",
+      flexDirection: "row",
       borderWidth: 2,
       borderRadius: 16,
-      borderColor: Colors.light.dashboard.cardBorder,
+      borderColor: Colors.light.primary,
       backgroundColor: Colors.light.surface,
       padding: 14,
-      gap: 10,
-      minWidth: 0,
-      flexShrink: 1,
+      gap: 12,
+      minHeight: 60,
     });
 
     const iconChips = tree.root.findAllByType(View).filter((node) => {
       const style = flattenedStyle(node.props.style);
       return style.width === 40 && style.height === 40 && style.borderRadius === 12;
     });
-    expect(iconChips.length).toBeGreaterThan(0);
+    expect(iconChips.length).toBe(7);
+    const chipBgs = iconChips.map((chip) => flattenedStyle(chip.props.style).backgroundColor);
+    // 6 secondary grid cards keep the standard dashboard chip; Add Device uses primary as the main action.
+    expect(chipBgs.filter((bg) => bg === Colors.light.dashboard.pvIconBg)).toHaveLength(6);
+    expect(chipBgs.filter((bg) => bg === Colors.light.primary)).toHaveLength(1);
     for (const chip of iconChips) {
       expect(flattenedStyle(chip.props.style)).toMatchObject({
         width: 40,
         height: 40,
         borderRadius: 12,
         flexShrink: 0,
-        backgroundColor: Colors.light.dashboard.pvIconBg,
       });
     }
 

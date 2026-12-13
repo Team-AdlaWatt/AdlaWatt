@@ -602,42 +602,44 @@ export default function SettingsScreen() {
           subtitle={tMenu("menu.subtitle")}
         />
 
-        {/* ================= MENU SECTIONS ================= */}
+        {/* ================= MENU CARDS ================= */}
 
-        <AppText variant="caption" style={styles.sectionLabel}>
-          {tMenu("menu.addDevice")}
-        </AppText>
-        <View style={[styles.menuGrid, isTablet && styles.menuGridTablet]}>
-          <Pressable
-            onPress={() => router.push(Routes.ADD_DEVICE)}
-            accessibilityRole="button"
-            accessibilityLabel={tMenu("menu.openAddDevice")}
-            style={({ pressed }) => [
-              styles.menuBox,
-              styles.menuBoxLead,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View style={styles.menuIconChip}>
-              <Ionicons name="bluetooth" size={dashboardDimensions.iconSize} color={colors.accentContent} />
-            </View>
-            <AppText variant="body" style={styles.menuBoxText}>
-              {tMenu("menu.addDevice")}
-            </AppText>
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={() => router.push(Routes.ADD_DEVICE)}
+          accessibilityRole="button"
+          accessibilityLabel={tMenu("menu.openAddDevice")}
+          style={({ pressed }) => [
+            styles.primaryCard,
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={styles.primaryIconChip}>
+            <Ionicons
+              name="bluetooth"
+              size={dashboardDimensions.iconSize}
+              color={colors.onPrimary}
+            />
+          </View>
+          <AppText variant="body" style={styles.primaryCardText}>
+            {tMenu("menu.addDevice")}
+          </AppText>
+          <Ionicons
+            name="chevron-forward"
+            size={20}
+            color={colors.primary}
+          />
+        </Pressable>
 
-        <AppText variant="caption" style={styles.sectionLabel}>
-          {tMenu("menu.accountProfile")}
-        </AppText>
-        <View style={[styles.menuGrid, isTablet && styles.menuGridTablet]}>
+        <View
+          testID="menu-grid"
+          style={[styles.menuGrid, isTablet && styles.menuGridTablet]}
+        >
           <Pressable
             onPress={() => setAccountExpanded(true)}
             accessibilityRole="button"
             accessibilityLabel={tMenu("menu.openAccountProfile")}
             style={({ pressed }) => [
               styles.menuBox,
-              styles.menuBoxLead,
               accountExpanded && styles.menuBoxActive,
               pressed && styles.pressed,
             ]}
@@ -649,15 +651,7 @@ export default function SettingsScreen() {
               {tMenu("menu.accountProfile")}
             </AppText>
           </Pressable>
-        </View>
 
-        <AppText variant="caption" style={styles.sectionLabel}>
-          {tMenu("menu.preferences")}
-        </AppText>
-        <View
-          testID="menu-grid"
-          style={[styles.menuGrid, isTablet && styles.menuGridTablet]}
-        >
           <Pressable
             onPress={() => router.push(Routes.PREFERENCES)}
             accessibilityRole="button"
@@ -718,7 +712,7 @@ export default function SettingsScreen() {
             onPress={() => router.push(Routes.ABOUT_US)}
             accessibilityRole="button"
             accessibilityLabel={tMenu("menu.openAboutUs")}
-            style={({ pressed }) => [styles.menuBox, styles.menuBoxLead, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.menuBox, pressed && styles.pressed]}
           >
             <View style={styles.menuIconChip}>
               <Ionicons name="information-circle" size={dashboardDimensions.iconSize} color={colors.accentContent} />
@@ -1188,14 +1182,38 @@ const getStyles = (colors: AppColors) =>
     paddingBottom: 24,
   },
 
-  /* ================= MENU SECTIONS ================= */
+  /* ================= MENU CARDS ================= */
 
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: 12,
+  primaryCard: {
+    width: "100%",
+    minHeight: 60,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderWidth: settingsDimensions.borderWidth,
+    borderColor: colors.primary,
+    borderRadius: dashboardDimensions.cardRadius,
+    padding: dashboardDimensions.cardPadding,
+    marginBottom: dashboardDimensions.monitorGap,
+  },
+
+  primaryIconChip: {
+    width: dashboardDimensions.iconChip,
+    height: dashboardDimensions.iconChip,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    backgroundColor: colors.primary,
+  },
+
+  primaryCardText: {
+    flex: 1,
+    minWidth: 0,
+    color: colors.text,
     fontWeight: "700",
-    marginBottom: 8,
-    marginTop: 2,
+    fontSize: Type.body,
   },
 
   menuGrid: {
@@ -1229,13 +1247,6 @@ const getStyles = (colors: AppColors) =>
     alignItems: "center",
     justifyContent: "center",
     gap: dashboardDimensions.gap,
-  },
-
-  menuBoxLead: {
-    flexBasis: "100%",
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 0,
   },
 
   menuIconChip: {
