@@ -70,6 +70,7 @@ const baseMonitoring: MonitoringData = {
   solar_voltage: 18,
   solar_current: 5,
   total_energy: 1200,
+  cumulative_energy_input_wh: 1200,
   dod_status: "Safe",
   solar_temperature: 35,
   solar_temperature_status: "Nominal",

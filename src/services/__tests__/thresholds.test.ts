@@ -40,6 +40,7 @@ const mon = (
     solar_voltage: 18.0,
     solar_current: 5.0,
     total_energy: 1200,
+    cumulative_energy_input_wh: 1200,
     current_load: 50,
     device_status: "Online",
     dod_status: "Safe",

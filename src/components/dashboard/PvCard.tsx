@@ -119,10 +119,9 @@ export default function PvCard({
   const renderedSolarCurrent = m(live?.solar_current, " A", {
     decimals: 2,
   });
-  const renderedSolarTimer =
-    online && live?.solar_timer?.trim()
-      ? live.solar_timer
-      : "-";
+  const renderedSolarYield = m(live?.cumulative_energy_input_wh, " Wh", {
+    decimals: 2,
+  });
 
   const borderColor = highlighted ? d.cardBorderPv : d.cardBorder;
   const hlStyle = highlighted
@@ -202,10 +201,10 @@ export default function PvCard({
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>
-            Solar Timer
+            Solar Yield
           </AppText>
-          <AppText style={[styles.gridValue, { color: d.cardBorder }]}>
-            {renderedSolarTimer}
+          <AppText style={styles.gridValue}>
+            {renderedSolarYield}
           </AppText>
         </View>
       </View>

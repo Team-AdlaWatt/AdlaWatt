@@ -157,6 +157,7 @@ const DEFAULT_RULE_DATA: MonitoringRuleData = {
   solar_voltage: 0,
   solar_current: 0,
   total_energy: 0,
+  cumulative_energy_input_wh: 0,
 
   dod_status: "Safe",
 
@@ -227,6 +228,10 @@ const toMonitoringRuleData = (
     data.total_energy ??
     fallback?.total_energy ??
     DEFAULT_RULE_DATA.total_energy,
+  cumulative_energy_input_wh:
+    data.cumulative_energy_input_wh ??
+    fallback?.cumulative_energy_input_wh ??
+    DEFAULT_RULE_DATA.cumulative_energy_input_wh,
 
   dod_status:
     data.dod_status ??

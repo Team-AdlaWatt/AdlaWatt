@@ -210,6 +210,7 @@ describe("normalization", () => {
       solar_voltage: null,
       solar_current: null,
       total_energy: null,
+      cumulative_energy_input_wh: null,
       dod_status: null,
       solar_temperature: null,
       solar_temperature_status: null,

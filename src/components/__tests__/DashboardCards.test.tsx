@@ -109,6 +109,7 @@ const makeMonitoring = (overrides: Partial<MonitoringData> = {}): MonitoringData
   solar_voltage: 18.4,
   solar_current: 6.52,
   total_energy: 123.4,
+  cumulative_energy_input_wh: 139.8,
   dod_status: "Safe",
   solar_temperature: 42.5,
   solar_temperature_status: "Nominal",
@@ -134,7 +135,7 @@ function textOf(node: renderer.ReactTestRenderer) {
 }
 
 describe("Dashboard prototype cards", () => {
-  it("PvCard renders actual solar temperature status + solar timer", async () => {
+  it("PvCard renders actual solar temperature status + total solar yield", async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
@@ -142,7 +143,7 @@ describe("Dashboard prototype cards", () => {
           monitoring={makeMonitoring({
             solar_temperature: 55,
             solar_temperature_status: "Critical (rapid rise)",
-            solar_timer: "02:14:49",
+            cumulative_energy_input_wh: 139.8,
           })}
           online
           highlighted
@@ -156,10 +157,10 @@ describe("Dashboard prototype cards", () => {
     expect(out).toContain("live rate");
     expect(out).toContain("18.4 V");
     expect(out).toContain("6.52 A");
-    expect(out).toContain("Solar Timer");
-    expect(out).toContain("02:14:49");
+    expect(out).toContain("Solar Yield");
+    expect(out).toContain("139.80 Wh");
     expect(out).toContain("55.0 °C • Critical (rapid rise)");
-    expect(out).not.toContain("Solar Yield");
+    expect(out).not.toContain("Solar Timer");
     expect(out).not.toContain("(Warm)");
     expect(out).not.toContain("(Optimal)");
     expect(out).toContain("Highlighted");
@@ -176,7 +177,7 @@ describe("Dashboard prototype cards", () => {
             solar_voltage: 0,
             solar_current: 0,
             solar_temperature: 0,
-            solar_timer: "00:00:00",
+            cumulative_energy_input_wh: 0,
           })}
           online
         />,
@@ -196,7 +197,7 @@ describe("Dashboard prototype cards", () => {
     const pvOutput = textOf(pv);
     const batteryOutput = textOf(battery);
     expect(pvOutput).toContain("0.0 °C");
-    expect(pvOutput).toContain("00:00:00");
+    expect(pvOutput).toContain("0.00 Wh");
     expect(pvOutput).toContain("0.0 V");
     expect(pvOutput).toContain("0.00 A");
     expect(batteryOutput).toContain("0.0 °C");
@@ -233,7 +234,8 @@ describe("Dashboard prototype cards", () => {
     const out = textOf(tree);
     expect(out).toContain("PV Input (Solar)");
     expect(out).toContain("-");
-    expect(out).toContain("Solar Timer");
+    expect(out).toContain("Solar Yield");
+    expect(out).not.toContain("Solar Timer");
     expect(out).not.toContain("—");
   });
 
@@ -243,7 +245,7 @@ describe("Dashboard prototype cards", () => {
       tree = renderer.create(
         <PvCard
           monitoring={makeMonitoring({
-            solar_timer: "02:14:49",
+            cumulative_energy_input_wh: 139.8,
           })}
           online
         />,
@@ -253,13 +255,13 @@ describe("Dashboard prototype cards", () => {
     expect(textOf(tree)).toContain("18.4 V");
     expect(textOf(tree)).toContain("6.52 A");
     expect(textOf(tree)).toContain("42.5 °C");
-    expect(textOf(tree)).toContain("02:14:49");
+    expect(textOf(tree)).toContain("139.80 Wh");
 
     await act(async () => {
       tree.update(
         <PvCard
           monitoring={makeMonitoring({
-            solar_timer: "02:14:49",
+            cumulative_energy_input_wh: 139.8,
           })}
           online={false}
         />,
@@ -270,7 +272,7 @@ describe("Dashboard prototype cards", () => {
     expect(out).not.toContain("18.4 V");
     expect(out).not.toContain("6.52 A");
     expect(out).not.toContain("42.5 °C");
-    expect(out).not.toContain("02:14:49");
+    expect(out).not.toContain("139.80 Wh");
     expect(out).not.toContain("Last known; offline");
     expect(out).not.toContain("—");
     expect(out).toContain("-");

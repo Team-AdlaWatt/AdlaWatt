@@ -187,6 +187,7 @@ export interface MonitoringData {
   solar_voltage: number | null;
   solar_current: number | null;
   total_energy: number | null;
+  cumulative_energy_input_wh: number | null;
 
   dod_status: DoDStatus | null;
 
@@ -210,7 +211,6 @@ export const INTERNAL_MONITORING_COLUMNS = [
 ] as const satisfies readonly MonitoringColumn[];
 
 export const NON_UI_MONITORING_COLUMNS = [
-  "cumulative_energy_input_wh",
   "cumulative_energy_output_wh",
   "ESP32 Sampled at",
 ] as const satisfies readonly MonitoringColumn[];
@@ -238,6 +238,7 @@ export const MONITORING_RAW_TO_UI = {
   "INA226 Solar Side voltage": "solar_voltage",
   "INA226 Solar Side current": "solar_current",
   "INA226 Load Side total energy": "total_energy",
+  cumulative_energy_input_wh: "cumulative_energy_input_wh",
   "INA226 Solar Side solar status": "solar_status",
   "INA226 Load Side battery load": "current_load",
   "ESP32 Status": "device_status",
@@ -489,6 +490,11 @@ const normalizeMonitoringDataFields = (
   total_energy: normalizeNumber(
     row.total_energy,
     "total_energy",
+  ),
+
+  cumulative_energy_input_wh: normalizeNumber(
+    row.cumulative_energy_input_wh,
+    "cumulative_energy_input_wh",
   ),
 
   dod_status: normalizeStatus(
