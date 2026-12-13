@@ -12,7 +12,7 @@ import { LineChart } from "react-native-gifted-charts";
 import AppText from "@/components/ui/AppText";
 import { useAppColors } from "@/hooks/useAppColors";
 import { useTypography } from "@/hooks/useTypography";
-import { buildWattAxis, useChartColors } from "@/services/chartMath";
+import { getScale, useChartColors, type WattScale } from "@/services/chartMath";
 
 /* ============================================================
    PEAK WATT LINE CHART (Solar Yield / Load Consumption)
@@ -55,6 +55,30 @@ export function toPeakChartData(points: PeakChartPoint[]) {
   );
 }
 
+/**
+ * Everything the chart needs from the raw points, computed in
+ * one pure/testable place: gifted data (gaps preserved), the
+ * fixed vertical scale from THIS graph's own highest point
+ * (`getScale`), and whether any point exists at all.
+ */
+export function preparePeakChart(points: PeakChartPoint[]): {
+  data: ReturnType<typeof toPeakChartData>;
+  scale: WattScale;
+  observedMax: number;
+  hasData: boolean;
+} {
+  const observedMax = points.reduce<number>(
+    (m, p) => (p.value !== null && p.value > m ? p.value : m),
+    0,
+  );
+  return {
+    data: toPeakChartData(points),
+    scale: getScale(observedMax),
+    observedMax,
+    hasData: points.some((p) => p.value !== null),
+  };
+}
+
 function formatAxisTick(label: string): string {
   const n = Number(label);
   if (!Number.isFinite(n)) return label;
@@ -91,19 +115,8 @@ export default function PeakWattLineChart({
   const onLayout = (e: LayoutChangeEvent) =>
     setBoxW(e.nativeEvent.layout.width);
 
-  const data = useMemo(() => toPeakChartData(points), [points]);
-
-  const axis = useMemo(() => {
-    const observedMax = points.reduce<number>(
-      (m, p) => (p.value !== null && p.value > m ? p.value : m),
-      0,
-    );
-    return buildWattAxis(observedMax);
-  }, [points]);
-  const sections = Math.max(axis.ticks.length - 1, 1);
-  const stepValue = axis.maxScale / sections;
-
-  const hasData = points.some((p) => p.value !== null);
+  const prepared = useMemo(() => preparePeakChart(points), [points]);
+  const { data, scale: axis, hasData } = prepared;
 
   // Open at the latest date.
   useEffect(() => {
@@ -178,9 +191,9 @@ export default function PeakWattLineChart({
             extrapolateMissingValues={false}
             color={color}
             thickness={2}
-            maxValue={axis.maxScale}
-            stepValue={stepValue}
-            noOfSections={sections}
+            maxValue={axis.maxValue}
+            stepValue={axis.stepValue}
+            noOfSections={axis.noOfSections}
             yAxisLabelWidth={Y_AXIS_W}
             formatYLabel={formatAxisTick}
             yAxisThickness={0}

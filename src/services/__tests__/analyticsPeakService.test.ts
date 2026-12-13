@@ -40,6 +40,10 @@ describe("formatPeakPeriodLabel (Asia/Manila)", () => {
     expect(formatPeakPeriodLabel(dec13Manila, "Daily")).toBe("Dec 13");
   });
 
+  test("Daily zero-pads single-digit days ('Dec 07')", () => {
+    expect(formatPeakPeriodLabel(dec07Manila, "Daily")).toBe("Dec 07");
+  });
+
   test("Weekly is 'Wk Dec 07' with a zero-padded day", () => {
     expect(formatPeakPeriodLabel(dec07Manila, "Weekly")).toBe("Wk Dec 07");
   });
@@ -54,7 +58,7 @@ describe("formatPeakPeriodLabel (Asia/Manila)", () => {
 });
 
 describe("normalizeAnalyticsPeakRows", () => {
-  test("prefers the RPC label, keeps null gaps, sorts ascending", () => {
+  test("formats the label from the period, keeps null gaps, sorts ascending", () => {
     const points = normalizeAnalyticsPeakRows(
       [
         {

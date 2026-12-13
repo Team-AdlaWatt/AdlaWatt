@@ -55,9 +55,11 @@ const manilaParts = (periodStart: string) =>
   }).formatToParts(new Date(periodStart));
 
 /**
- * Fallback X label when the RPC label is missing, formatted in
- * Philippine time: Daily "Dec 13", Weekly "Wk Dec 07" (zero-padded
- * day), Monthly "Dec 2026", Yearly "2026".
+ * X label for a period, formatted in Philippine time exactly
+ * as the chart views expect: Daily "Dec 13" / Weekly
+ * "Wk Dec 07" (2-digit day), Monthly "Dec 2026", Yearly "2026".
+ * Client-side formatting is authoritative (the RPC label is
+ * only a fallback shape), so every toggle matches `FORMAT`.
  */
 export function formatPeakPeriodLabel(
   periodStart: string,
@@ -69,11 +71,11 @@ export function formatPeakPeriodLabel(
   const get = (type: string) =>
     parts.find((p) => p.type === type)?.value ?? "";
   const month = get("month");
-  const day = get("day");
+  const day = get("day").padStart(2, "0");
   const year = get("year");
   switch (frequency) {
     case "Weekly":
-      return `Wk ${month} ${day.padStart(2, "0")}`;
+      return `Wk ${month} ${day}`;
     case "Monthly":
       return `${month} ${year}`;
     case "Yearly":
@@ -96,11 +98,11 @@ export function normalizeAnalyticsPeakRows(
     const periodStart = typeof r.period_start === "string" ? r.period_start : "";
     const time = new Date(periodStart).getTime();
     if (!periodStart || Number.isNaN(time)) continue;
-    const rpcLabel =
-      typeof r.period_label === "string" ? r.period_label.trim() : "";
     points.push({
       periodStart,
-      label: rpcLabel || formatPeakPeriodLabel(periodStart, frequency),
+      // Label from the period + toggle (FORMAT/makeLabel), so the
+      // axis text is identical regardless of the RPC label shape.
+      label: formatPeakPeriodLabel(periodStart, frequency),
       solarPeakW: toNullableWatts(r.solar_peak_w),
       loadPeakW: toNullableWatts(r.load_peak_w),
     });
