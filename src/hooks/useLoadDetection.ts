@@ -240,6 +240,22 @@ export function useLoadDetection({
       return;
     }
 
+    // Immediate initial detection: when nothing is registered and
+    // the outlet reads above 0W, open registration right away (no
+    // stability delay). The panel shows the live watts as they settle.
+    if (levelWRef.current <= 0 && isLoadActive(reading)) {
+      pendingEmitRef.current = true;
+      levelWRef.current = reading;
+      setDetected(true);
+      emitConfirmed(
+        "initial-load",
+        lastBelowWRef.current,
+        reading,
+        now,
+      );
+      return;
+    }
+
     const window = evaluateStableWindow(
       samples,
       now,

@@ -251,7 +251,7 @@ export default function MandatoryRegisterPanel({
   const addedWatts = roundWatts(detection.deltaWatts);
 
   return (
-    <Modal visible={visible && !minimized} transparent animationType="slide" onRequestClose={handleMinimize}>
+    <Modal visible={visible && !minimized} transparent animationType="fade" onRequestClose={handleMinimize}>
       <View style={styles.backdrop}>
         <View style={styles.container}>
           <View style={styles.header}>

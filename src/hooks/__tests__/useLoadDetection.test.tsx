@@ -102,15 +102,11 @@ describe("useLoadDetection (stable, zero-based)", () => {
     harness.unmount();
   });
 
-  test("confirms a stable initial load with the real delta from 0 W", () => {
+  test("confirms an initial load immediately (no stability delay)", () => {
     const onConfirmed = jest.fn();
     const harness = createHarness(onConfirmed);
 
     harness.render({ loadW: 16 });
-    harness.settle(7);
-    expect(onConfirmed).not.toHaveBeenCalled();
-
-    harness.settle(1);
     expect(onConfirmed).toHaveBeenCalledTimes(1);
     expect(onConfirmed.mock.calls[0][0]).toMatchObject({
       trigger: "initial-load",
@@ -126,20 +122,26 @@ describe("useLoadDetection (stable, zero-based)", () => {
     harness.unmount();
   });
 
-  test("uses the stabilized median, not the first surge reading", () => {
+  test("uses the stabilized median for jump detection, not a surge sample", () => {
     const onConfirmed = jest.fn();
     const harness = createHarness(onConfirmed);
 
+    // Initial load is immediate.
     harness.render({ loadW: 16 });
-    harness.settle(2);
-    harness.rerender({ loadW: 17 });
-    harness.settle(6);
-
     expect(onConfirmed).toHaveBeenCalledTimes(1);
-    expect(onConfirmed.mock.calls[0][0]).toMatchObject({
-      newTotalW: 17,
-      deltaWatts: 17,
-    });
+    harness.acknowledge(16);
+
+    // A rising jump that stabilizes above 2x should emit the stable median.
+    harness.rerender({ loadW: 34 });
+    harness.settle(2);
+    harness.rerender({ loadW: 33 });
+    harness.settle(10);
+
+    expect(onConfirmed).toHaveBeenCalledTimes(2);
+    const jump = onConfirmed.mock.calls[1][0];
+    expect(jump.trigger).toBe("jump");
+    expect(jump.prevTotalW).toBe(16);
+    expect(Math.round(jump.newTotalW)).toBe(33);
     harness.unmount();
   });
 
@@ -147,9 +149,8 @@ describe("useLoadDetection (stable, zero-based)", () => {
     const onConfirmed = jest.fn();
     const harness = createHarness(onConfirmed);
 
-    harness.render({ loadW: 16, lastSeenAt: 0 });
     jest.setSystemTime(120_000);
-    harness.rerender({ loadW: 16, lastSeenAt: 0 });
+    harness.render({ loadW: 16, lastSeenAt: 0 });
     harness.settle(10);
 
     expect(onConfirmed).not.toHaveBeenCalled();

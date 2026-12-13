@@ -197,7 +197,7 @@ describe("MandatoryRegisterPanel Recent rendered + persisted restoration", () =>
     await act(async () => { tree.unmount(); });
   });
 
-  test("a stable jump asks before registering; Yes opens the mandatory panel", async () => {
+  test("a load jump opens the mandatory panel directly (no confirmation prompt)", async () => {
     const tree = await renderManager();
 
     act(() => {
@@ -212,42 +212,8 @@ describe("MandatoryRegisterPanel Recent rendered + persisted restoration", () =>
       });
     });
 
-    expect(mockPromptProps?.visible).toBe(true);
-    expect(mockPanelVisible).toBe(false);
-
-    act(() => {
-      mockPromptProps?.onConfirm();
-    });
-
-    expect(mockPromptProps?.visible).toBe(false);
     expect(mockPanelVisible).toBe(true);
-
-    await act(async () => { tree.unmount(); });
-  });
-
-  test("No on the jump prompt acknowledges the live load without registering", async () => {
-    const tree = await renderManager();
-
-    act(() => {
-      mockCapturedOptions?.onConfirmed?.({
-        id: "jump2",
-        trigger: "jump",
-        prevTotalW: 16,
-        newTotalW: 40,
-        deltaWatts: 24,
-        currentLoadW: 40,
-        observedAt: 1,
-      });
-    });
-
-    act(() => {
-      mockPromptProps?.onDismiss();
-    });
-
-    expect(mockPromptProps?.visible).toBe(false);
-    expect(mockPanelVisible).toBe(false);
-    expect(mockAcknowledgeLoad).toHaveBeenCalledTimes(1);
-    expect(registerElectronics).not.toHaveBeenCalled();
+    expect(mockPromptProps?.visible).not.toBe(true);
 
     await act(async () => { tree.unmount(); });
   });
