@@ -4,21 +4,12 @@ import React, {
   useEffect,
   useMemo,
   useReducer,
-  useRef,
 } from "react";
 
 import { useMonitoringContext } from "@/context/MonitoringContext";
 import {
-  ENERGY_RECOVERY_SOC,
-  computeBatteryEnergy,
+  ENERGY_CUTOFF_SOC,
 } from "@/services/batteryEnergy";
-import {
-  deriveProtectionState,
-} from "@/services/batteryProtection";
-import {
-  evaluateDwell,
-  isLoadNearBaseline,
-} from "@/services/loadDetection";
 
 type CriticalWarningContextValue = {
   active: boolean;
@@ -73,67 +64,20 @@ export function CriticalWarningProvider({
 }) {
   const {
     monitoring,
-    deviceOnline,
     dbReadingFresh,
   } = useMonitoringContext();
   const [state, dispatch] = useReducer(reducer, {
     active: false,
     recovering: false,
   });
-  const recoverySinceRef = useRef<number | null>(
-    null,
-  );
 
-  const batteryEnergy = useMemo(
-    () =>
-      computeBatteryEnergy({
-        wattHours:
-          monitoring?.watt_hours ?? null,
-        batteryLevel:
-          monitoring?.battery_level ?? null,
-        deviceOnline,
-        readingFresh: dbReadingFresh,
-      }),
-    [deviceOnline, dbReadingFresh, monitoring],
-  );
-
+  // Percentage-only rule for the "Unplug unnecessary electronics"
+  // panel: shown at or below the 20% reserve floor, gone above
+  // it. Voltage/DoD protection banners are unaffected (they are
+  // driven separately by deriveProtectionState on the dashboard).
   const critical = useMemo(() => {
-    if (batteryEnergy.status === "waiting") {
-      return false;
-    }
-
-    const protection = deriveProtectionState({
-      energy: batteryEnergy,
-      voltage: monitoring?.voltage ?? null,
-      dodStatus:
-        monitoring?.dod_status ?? null,
-      currentLoadW:
-        monitoring?.current_load ?? null,
-      selectedBatterySideW: 0,
-    });
-
-    return protection.level === "critical";
-  }, [batteryEnergy, monitoring]);
-
-  useEffect(() => {
     if (!dbReadingFresh) {
-      recoverySinceRef.current = null;
-
-      if (state.active || state.recovering) {
-        dispatch("cleared");
-      }
-
-      return;
-    }
-
-    if (critical) {
-      recoverySinceRef.current = null;
-      dispatch("critical");
-      return;
-    }
-
-    if (!state.active) {
-      return;
+      return false;
     }
 
     const soc =
@@ -141,38 +85,33 @@ export function CriticalWarningProvider({
       Number.isFinite(monitoring.battery_level)
         ? monitoring.battery_level
         : null;
-    const energyRecovered =
-      soc !== null
-        ? soc >= ENERGY_RECOVERY_SOC
-        : batteryEnergy.usablePercent > 0;
-    const loadRecovered = isLoadNearBaseline(
-      monitoring?.current_load,
-    );
 
-    if (!energyRecovered || !loadRecovered) {
-      recoverySinceRef.current = null;
-      dispatch("idle");
+    return soc !== null && soc <= ENERGY_CUTOFF_SOC;
+  }, [dbReadingFresh, monitoring?.battery_level]);
+
+  useEffect(() => {
+    if (!dbReadingFresh) {
+      if (state.active || state.recovering) {
+        dispatch("cleared");
+      }
       return;
     }
 
-    const result = evaluateDwell(
-      true,
-      recoverySinceRef.current,
-      Date.now(),
-    );
+    if (critical) {
+      if (!state.active) {
+        dispatch("critical");
+      }
+      return;
+    }
 
-    recoverySinceRef.current = result.startedAt;
-    dispatch("recovering");
-
-    if (result.active) {
-      recoverySinceRef.current = null;
+    // Above the floor (or no fresh SoC): clear immediately —
+    // normal flow (mandatory registration panel etc.) resumes.
+    if (state.active || state.recovering) {
       dispatch("cleared");
     }
   }, [
-    batteryEnergy.usablePercent,
     critical,
     dbReadingFresh,
-    monitoring?.current_load,
     state.active,
     state.recovering,
   ]);
