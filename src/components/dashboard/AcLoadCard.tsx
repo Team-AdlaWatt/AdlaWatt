@@ -185,11 +185,11 @@ export default function AcLoadCard({
       <View style={[styles.grid, { borderTopColor: d.gridBorder }]}>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>AC Voltage</AppText>
-          <AppText style={styles.gridValue}>-</AppText>
+          <AppText style={styles.gridValue}>{m(live?.ac_voltage, " V", { decimals: 1 })}</AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Load Current</AppText>
-          <AppText style={styles.gridValue}>-</AppText>
+          <AppText style={styles.gridValue}>{m(live?.ac_current, " A", { decimals: 2 })}</AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Consumed</AppText>

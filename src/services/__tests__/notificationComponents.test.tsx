@@ -76,6 +76,8 @@ const baseMonitoring: MonitoringData = {
   solar_temperature_status: "Nominal",
   interior_temp: 28,
   interior_temp_status: "Nominal",
+  ac_voltage: null,
+  ac_current: null,
   last_seen: "2026-12-09T00:00:00.000Z",
   heartbeat_expires_at: "2099-01-01T00:00:00.000Z",
 };

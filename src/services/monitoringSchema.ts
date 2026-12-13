@@ -17,7 +17,7 @@ declare const __DEV__: boolean | undefined;
 // removing, or renaming a column fails typecheck or tests.
 // ============================================================
 
-export const MONITORING_SCHEMA_VERSION = 10;
+export const MONITORING_SCHEMA_VERSION = 11;
 
 export type SolarTemperatureStatus =
   | "Nominal"
@@ -123,7 +123,7 @@ export const DOD_STATUS_VALUES = [
 ] as const satisfies readonly DoDStatus[];
 
 // ============================================================
-// RAW ROW (all 25 live columns)
+// RAW ROW (all 27 live columns)
 // ============================================================
 
 export interface MonitoringRow {
@@ -152,6 +152,10 @@ export interface MonitoringRow {
   cumulative_energy_output_wh: number | null;
   heartbeat_expires_at: string | null;
   "ESP32 Sampled at": string | null;
+  /** Inverter AC output voltage (V), PZEM-004T; null = no reading. */
+  ac_voltage: number | null;
+  /** Inverter AC output current (A), PZEM-004T; null = no reading. */
+  ac_current: number | null;
 }
 
 export type MonitoringColumn = keyof MonitoringRow;
@@ -196,6 +200,11 @@ export interface MonitoringData {
 
   interior_temp: number | null;
   interior_temp_status: InteriorTemperatureStatus | null;
+
+  /** Inverter AC output voltage (V); null = no PZEM reading yet. */
+  ac_voltage: number | null;
+  /** Inverter AC output current (A); null = no PZEM reading yet. */
+  ac_current: number | null;
 
   last_seen: string | null;
   heartbeat_expires_at: string | null;
@@ -251,6 +260,8 @@ export const MONITORING_RAW_TO_UI = {
   "DHT22 Interior Temp Status": "interior_temp_status",
   "INA226 Voltage": "voltage",
   "INA226 Load Side battery watt_hour": "watt_hours",
+  ac_voltage: "ac_voltage",
+  ac_current: "ac_current",
 } as const satisfies Record<
   RenamedMonitoringColumn,
   keyof MonitoringData
@@ -523,6 +534,16 @@ const normalizeMonitoringDataFields = (
     row.interior_temp_status,
     INTERIOR_TEMPERATURE_STATUS_VALUES,
     "interior_temp_status",
+  ),
+
+  ac_voltage: normalizeNumber(
+    row.ac_voltage,
+    "ac_voltage",
+  ),
+
+  ac_current: normalizeNumber(
+    row.ac_current,
+    "ac_current",
   ),
 
   last_seen: normalizeTimestamp(

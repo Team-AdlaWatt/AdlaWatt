@@ -115,6 +115,8 @@ const makeMonitoring = (overrides: Partial<MonitoringData> = {}): MonitoringData
   solar_temperature_status: "Nominal",
   interior_temp: 31.2,
   interior_temp_status: "Nominal",
+  ac_voltage: null,
+  ac_current: null,
   last_seen: new Date().toISOString(),
   heartbeat_expires_at: new Date(Date.now() + 60000).toISOString(),
   ...overrides,
@@ -459,6 +461,34 @@ describe("Dashboard prototype cards", () => {
     expect(out).toContain("View (");
     expect(out).toContain("3");
     expect(out).toContain(")");
+  });
+
+  it("AcLoadCard shows real AC voltage/current when present and clears them offline", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <AcLoadCard
+          monitoring={makeMonitoring({ ac_voltage: 229.5, ac_current: 0.48 })}
+          online
+          usableWh={400}
+        />,
+      );
+    });
+    expect(textOf(tree)).toContain("229.5 V");
+    expect(textOf(tree)).toContain("0.48 A");
+
+    await act(async () => {
+      tree.update(
+        <AcLoadCard
+          monitoring={makeMonitoring({ ac_voltage: 229.5, ac_current: 0.48 })}
+          online={false}
+          usableWh={400}
+        />,
+      );
+    });
+    const out = textOf(tree);
+    expect(out).not.toContain("229.5 V");
+    expect(out).not.toContain("0.48 A");
   });
 
   it("AcLoadCard renders Locked (Charge) / No load / Charging!", async () => {

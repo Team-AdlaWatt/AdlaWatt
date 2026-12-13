@@ -167,6 +167,9 @@ const DEFAULT_RULE_DATA: MonitoringRuleData = {
   interior_temp: 25,
   interior_temp_status: "Nominal",
 
+  ac_voltage: 0,
+  ac_current: 0,
+
   last_seen: "",
   heartbeat_expires_at: "",
 };
@@ -255,6 +258,15 @@ const toMonitoringRuleData = (
     data.interior_temp_status ??
     fallback?.interior_temp_status ??
     DEFAULT_RULE_DATA.interior_temp_status,
+
+  ac_voltage:
+    data.ac_voltage ??
+    fallback?.ac_voltage ??
+    DEFAULT_RULE_DATA.ac_voltage,
+  ac_current:
+    data.ac_current ??
+    fallback?.ac_current ??
+    DEFAULT_RULE_DATA.ac_current,
 
   last_seen:
     data.last_seen ??

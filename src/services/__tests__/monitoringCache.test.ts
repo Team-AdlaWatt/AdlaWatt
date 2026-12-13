@@ -14,9 +14,10 @@ import {
   saveCachedMonitoring,
 } from "@/services/monitoringService";
 import { memoryCache } from "@/services/memoryCache";
-import type {
-  MonitoringData,
-  MonitoringRow,
+import {
+  MONITORING_SCHEMA_VERSION,
+  type MonitoringData,
+  type MonitoringRow,
 } from "@/services/monitoringSchema";
 import * as supabaseLib from "@/lib/supabase";
 
@@ -45,6 +46,8 @@ const DATA: MonitoringData = {
   solar_temperature_status: "Nominal",
   interior_temp: 28,
   interior_temp_status: "Nominal",
+  ac_voltage: null,
+  ac_current: null,
   last_seen: null,
   heartbeat_expires_at: null,
 };
@@ -77,6 +80,8 @@ const ROW: MonitoringRow = {
     "2026-11-12T10:00:10.000Z",
   "ESP32 Sampled at":
     "2026-11-12T10:00:00.000Z",
+  ac_voltage: null,
+  ac_current: null,
 };
 
 const chain: Record<string, jest.Mock> = {
@@ -140,14 +145,14 @@ describe("monitoring cache round-trip", () => {
     ).toBe("number");
     expect(
       cached?.schemaVersion,
-    ).toBe(10);
+    ).toBe(MONITORING_SCHEMA_VERSION);
   });
 
   test("load re-normalizes untrusted shapes", async () => {
     await AsyncStorage.setItem(
       CACHE_KEY,
       JSON.stringify({
-        schemaVersion: 10,
+        schemaVersion: MONITORING_SCHEMA_VERSION,
         data: {
           battery_level: "high",
           battery_status: "bogus",
