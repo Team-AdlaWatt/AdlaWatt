@@ -4,6 +4,7 @@ import {
   hasSustainedZero,
   isLoadActive,
   isLoadNearBaseline,
+  isStableRise,
   isSuddenJump,
   isZeroLoad,
   medianOf,
@@ -90,6 +91,18 @@ describe("load thresholds", () => {
     expect(isSuddenJump(32.1, 16)).toBe(true);
     expect(isSuddenJump(34, 16)).toBe(true);
     expect(isSuddenJump(10, 0)).toBe(false);
+  });
+
+  test("any stable rise above the deadband triggers (20W -> 30W)", () => {
+    // Deadband = max(1 W, 5% of level).
+    expect(isStableRise(30, 20)).toBe(true);
+    expect(isStableRise(13, 3)).toBe(true);
+    expect(isStableRise(20, 20)).toBe(false);
+    expect(isStableRise(20.5, 20)).toBe(false);
+    expect(isStableRise(21, 20)).toBe(false);
+    expect(isStableRise(21.1, 20)).toBe(true);
+    expect(isStableRise(10, 0)).toBe(false);
+    expect(isStableRise(null, 20)).toBe(false);
   });
 
   test("zero load must be sustained before re-arming", () => {

@@ -15,7 +15,7 @@ import {
   evaluateStableWindow,
   hasSustainedZero,
   isLoadActive,
-  isSuddenJump,
+  isStableRise,
   type LoadSample,
 } from "@/services/loadDetection";
 import {
@@ -284,7 +284,7 @@ export function useLoadDetection({
       return;
     }
 
-    if (isSuddenJump(stableW, level)) {
+    if (isStableRise(stableW, level)) {
       pendingEmitRef.current = true;
       emitConfirmed(
         "jump",

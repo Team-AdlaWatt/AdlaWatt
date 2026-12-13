@@ -14,6 +14,7 @@ import MandatoryRegisterPanel, {
   type MandatoryRegisterPayload,
   type PlugInDetection,
 } from "@/components/forms/MandatoryRegisterPanel";
+import AnotherElectronicsPrompt from "@/components/forms/AnotherElectronicsPrompt";
 import OverloadModal from "@/components/forms/OverloadModal";
 import UnpluggedPopupModal from "@/components/forms/UnpluggedPopupModal";
 import { LOAD_ACTIVE_MIN_W } from "@/constants/battery";
@@ -26,7 +27,10 @@ import {
   ELECTRONICS_UNPLUGGED_EVENT,
 } from "@/services/electronicsEvents";
 import { registerElectronics } from "@/services/electronicsRegistration";
-import { clearSelectedElectronics } from "@/services/electronicsService";
+import {
+  addWattsToFirstSelectedElectronics,
+  clearSelectedElectronics,
+} from "@/services/electronicsService";
 import {
   fetchMonitoringRowForUserResult,
 } from "@/services/monitoringService";
@@ -110,6 +114,10 @@ export default function ElectronicsDetectionManager({
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const reopenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const acknowledgeRef = useRef<(levelW: number | null | undefined) => void>(() => {});
+
+  // Second-load verification: "Did you plug another electronics?"
+  const [jumpVerification, setJumpVerification] = useState<PlugInDetection | null>(null);
+  const jumpVerificationRef = useRef<PlugInDetection | null>(null);
 
   const [unpluggedModalVisible, setUnpluggedModalVisible] = useState(false);
   const [unpluggedElectronics, setUnpluggedElectronics] = useState("");
@@ -245,6 +253,14 @@ export default function ElectronicsDetectionManager({
     (event: LoadDetectionEvent) => {
       const detection = makeDetection(event);
 
+      // A stable rise while nothing is open asks first: did the
+      // user plug in another electronics?
+      if (event.trigger === "jump" && !mandatoryVisibleRef.current) {
+        jumpVerificationRef.current = detection;
+        setJumpVerification(detection);
+        return;
+      }
+
       // Queue extra rises while a registration is already open.
       if (event.trigger === "jump" && mandatoryVisibleRef.current) {
         setPending([...pendingRef.current, detection]);
@@ -264,6 +280,8 @@ export default function ElectronicsDetectionManager({
   // Outlet reads (near) zero long enough: nothing is plugged in,
   // so close the panel/queue and unselect every tracked row.
   const handleZeroLoad = useCallback(() => {
+    jumpVerificationRef.current = null;
+    setJumpVerification(null);
     setPending([]);
     clearCountdown();
     mandatoryVisibleRef.current = false;
@@ -289,6 +307,40 @@ export default function ElectronicsDetectionManager({
   useEffect(() => {
     acknowledgeRef.current = acknowledgeLoad;
   }, [acknowledgeLoad]);
+
+  // "Yes, register it": open the mandatory panel for the new item.
+  const handleJumpConfirm = useCallback(() => {
+    const detection = jumpVerificationRef.current;
+    jumpVerificationRef.current = null;
+    setJumpVerification(null);
+
+    if (!detection) return;
+
+    setPending([...pendingRef.current, detection]);
+    openMandatoryPanel();
+  }, [openMandatoryPanel, setPending]);
+
+  // "No": the rise belongs to the first registered electronics —
+  // add the extra watts onto it (cumulative), then acknowledge
+  // the new total so the next rise prompts again.
+  const handleJumpDismiss = useCallback(() => {
+    const detection = jumpVerificationRef.current;
+    jumpVerificationRef.current = null;
+    setJumpVerification(null);
+
+    if (!detection) return;
+
+    void addWattsToFirstSelectedElectronics(detection.deltaWatts)
+      .then((added) => {
+        if (added) emitElectronicsRegistrationCompleted();
+      })
+      .catch((error: unknown) => {
+        console.error("Adding extra watts to first electronics failed", error);
+      })
+      .finally(() => {
+        acknowledgeRef.current(detection.newTotal);
+      });
+  }, []);
 
   const onMandatoryMinimize = useCallback(() => {
     mandatoryVisibleRef.current = false;
@@ -484,6 +536,15 @@ export default function ElectronicsDetectionManager({
         remainingWh={usableWh}
         onSubmit={(payload) => handleMandatoryRegister(payload)}
         onMinimize={onMandatoryMinimize}
+      />
+
+      <AnotherElectronicsPrompt
+        visible={jumpVerification != null && !mandatoryPanelVisible && !overloadVisible}
+        prevTotalW={jumpVerification?.prevTotal ?? 0}
+        newTotalW={jumpVerification?.newTotal ?? 0}
+        deltaWatts={jumpVerification?.deltaWatts ?? 0}
+        onConfirm={handleJumpConfirm}
+        onDismiss={handleJumpDismiss}
       />
 
       <OverloadModal

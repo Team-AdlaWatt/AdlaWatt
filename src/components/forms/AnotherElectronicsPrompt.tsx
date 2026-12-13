@@ -17,9 +17,11 @@ import { formatWatts } from "@/utils/formatWatts";
 // ============================================================
 // "DID YOU PLUG ANOTHER ELECTRONICS?"
 //
-// Shown when the stable outlet load is more than double the
-// last registered level. Yes opens the mandatory registration
-// panel; No keeps the current load and raises the level.
+// Shown when the stable outlet load rises above the last
+// acknowledged level. Yes opens the mandatory registration
+// panel for the new electronics; No adds the extra watts to
+// the first registered electronics and re-acknowledges the
+// new total (applies again on the next rise).
 // ============================================================
 
 type AnotherElectronicsPromptProps = {
@@ -75,8 +77,8 @@ export default function AnotherElectronicsPrompt({
               {`Load jumped ${formatWatts(prevTotalW)} → ${formatWatts(newTotalW)}.`}
             </AppText>
             <AppText style={styles.hint}>
-              Answer Yes to register the new electronics. Answer No to keep
-              the current load without registering.
+              Answer Yes to register the new electronics. Answer No to
+              add the extra watts to your first registered electronics.
             </AppText>
 
             <View style={styles.actions}>
@@ -84,7 +86,7 @@ export default function AnotherElectronicsPrompt({
                 onPress={onDismiss}
                 style={styles.noButton}
                 accessibilityRole="button"
-                accessibilityLabel="No, keep current load"
+                accessibilityLabel="No, add to first electronics"
               >
                 <AppText style={styles.noText}>
                   <Ionicons
@@ -92,7 +94,7 @@ export default function AnotherElectronicsPrompt({
                     size={14}
                     color={colors.text}
                   />{" "}
-                  No, keep current load
+                  No, add to first electronics
                 </AppText>
               </Pressable>
               <Pressable

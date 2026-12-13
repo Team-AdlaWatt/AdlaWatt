@@ -16,8 +16,10 @@ import {
 // stable (a full sliding window with a small spread) and uses
 // the window median, never the first sample of a surge.
 //
-// A later jump is suspicious only when the stable load exceeds
-// the last acknowledged level by `LOAD_JUMP_MULTIPLIER`.
+// A later rise is suspicious when the stable load exceeds the
+// last acknowledged level by more than the stability deadband
+// (see `isStableRise`): any real increase means the user most
+// likely plugged in another electronics.
 // ============================================================
 
 export interface LoadSample {
@@ -79,6 +81,32 @@ export const isSuddenJump = (
   }
 
   return stable > level * multiplier;
+};
+
+/**
+ * Stable-rise check for the second-load verification prompt:
+ * the stabilized load rose above the acknowledged level by
+ * more than the stability deadband — max(1 W, 5% of level),
+ * reusing the stable-window tolerances so same-device jitter
+ * does not prompt. Any real rise (e.g. 20 W -> 30 W) fires.
+ */
+export const isStableRise = (
+  stableW: number | null | undefined,
+  levelW: number | null | undefined,
+): boolean => {
+  const stable = toFinite(stableW);
+  const level = toFinite(levelW);
+
+  if (stable === null || level === null || level <= 0) {
+    return false;
+  }
+
+  const deadbandW = Math.max(
+    LOAD_STABLE_TOLERANCE_W,
+    level * LOAD_STABLE_TOLERANCE_PCT,
+  );
+
+  return stable > level + deadbandW;
 };
 
 export const medianOf = (

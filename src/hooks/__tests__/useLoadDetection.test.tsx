@@ -131,7 +131,7 @@ describe("useLoadDetection (stable, zero-based)", () => {
     expect(onConfirmed).toHaveBeenCalledTimes(1);
     harness.acknowledge(16);
 
-    // A rising jump that stabilizes above 2x should emit the stable median.
+    // A rising load that stabilizes should emit the stable median.
     harness.rerender({ loadW: 34 });
     harness.settle(2);
     harness.rerender({ loadW: 33 });
@@ -157,35 +157,30 @@ describe("useLoadDetection (stable, zero-based)", () => {
     harness.unmount();
   });
 
-  test("does not retrigger until stable load exceeds 2x the registered level", () => {
+  test("any stable rise above the registered level triggers a jump (20W -> 30W)", () => {
     const onConfirmed = jest.fn();
     const harness = createHarness(onConfirmed);
 
-    harness.render({ loadW: 16 });
-    harness.settle(8);
+    harness.render({ loadW: 20 });
     expect(onConfirmed).toHaveBeenCalledTimes(1);
-    harness.acknowledge(16);
+    harness.acknowledge(20);
 
+    // Within the deadband (max(1W, 5% of 20W) = 1W): no prompt.
+    harness.rerender({ loadW: 20.5 });
+    harness.settle(10);
+    expect(onConfirmed).toHaveBeenCalledTimes(1);
+
+    // A real rise well above the level: jump prompt event.
     harness.rerender({ loadW: 30 });
-    harness.settle(10);
-    expect(onConfirmed).toHaveBeenCalledTimes(1);
-
-    harness.rerender({ loadW: 32 });
-    harness.settle(10);
-    expect(onConfirmed).toHaveBeenCalledTimes(1);
-
-    harness.rerender({ loadW: 33 });
     harness.settle(10);
     expect(onConfirmed).toHaveBeenCalledTimes(2);
     const jump = onConfirmed.mock.calls[1][0];
     expect(jump).toMatchObject({
       trigger: "jump",
-      prevTotalW: 16,
+      prevTotalW: 20,
     });
-    // The stabilized median may still include the boundary
-    // sample of the 32 W step (32.5 W); the UI rounds it.
-    expect(Math.round(jump.newTotalW)).toBe(33);
-    expect(Math.round(jump.deltaWatts)).toBe(17);
+    expect(Math.round(jump.newTotalW)).toBe(30);
+    expect(Math.round(jump.deltaWatts)).toBe(10);
     harness.unmount();
   });
 
@@ -207,15 +202,23 @@ describe("useLoadDetection (stable, zero-based)", () => {
 
     harness.acknowledge(33);
     harness.settle(10);
-    expect(onConfirmed).toHaveBeenCalledTimes(2);
-
-    harness.rerender({ loadW: 70 });
-    harness.settle(10);
+    // Any stable rise above the acknowledged level is a new jump:
+    // load is still 40 W, above the acknowledged 33 W.
     expect(onConfirmed).toHaveBeenCalledTimes(3);
-    const jump = onConfirmed.mock.calls[2][0];
-    expect(jump).toMatchObject({
+    expect(onConfirmed.mock.calls[2][0]).toMatchObject({
       trigger: "jump",
       prevTotalW: 33,
+    });
+    expect(Math.round(onConfirmed.mock.calls[2][0].newTotalW)).toBe(40);
+
+    harness.acknowledge(40);
+    harness.rerender({ loadW: 70 });
+    harness.settle(10);
+    expect(onConfirmed).toHaveBeenCalledTimes(4);
+    const jump = onConfirmed.mock.calls[3][0];
+    expect(jump).toMatchObject({
+      trigger: "jump",
+      prevTotalW: 40,
     });
     expect(Math.round(jump.newTotalW)).toBe(70);
     harness.unmount();

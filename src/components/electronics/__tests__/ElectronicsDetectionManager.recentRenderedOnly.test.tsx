@@ -5,7 +5,10 @@ import { DeviceEventEmitter } from "react-native";
 import ElectronicsDetectionManager from "@/components/electronics/ElectronicsDetectionManager";
 import type { MandatoryRegisterPayload } from "@/components/forms/MandatoryRegisterPanel";
 import { ELECTRONICS_REGISTRATION_COMPLETED_EVENT } from "@/services/electronicsEvents";
-import { clearSelectedElectronics } from "@/services/electronicsService";
+import {
+  addWattsToFirstSelectedElectronics,
+  clearSelectedElectronics,
+} from "@/services/electronicsService";
 import { registerElectronics } from "@/services/electronicsRegistration";
 
 let mockOnSubmit: ((payload: MandatoryRegisterPayload) => Promise<void>) | null = null;
@@ -60,6 +63,7 @@ jest.mock("@/hooks/useLoadDetection", () => ({
 }));
 jest.mock("@/services/electronicsRegistration", () => ({ registerElectronics: jest.fn() }));
 jest.mock("@/services/electronicsService", () => ({
+  addWattsToFirstSelectedElectronics: jest.fn().mockResolvedValue(true),
   clearSelectedElectronics: jest.fn().mockResolvedValue(true),
 }));
 
@@ -197,23 +201,64 @@ describe("MandatoryRegisterPanel Recent rendered + persisted restoration", () =>
     await act(async () => { tree.unmount(); });
   });
 
-  test("a load jump opens the mandatory panel directly (no confirmation prompt)", async () => {
+  test("a stable rise asks before registering; Yes opens the mandatory panel", async () => {
     const tree = await renderManager();
 
     act(() => {
       mockCapturedOptions?.onConfirmed?.({
         id: "jump1",
         trigger: "jump",
-        prevTotalW: 16,
-        newTotalW: 40,
-        deltaWatts: 24,
-        currentLoadW: 40,
+        prevTotalW: 20,
+        newTotalW: 30,
+        deltaWatts: 10,
+        currentLoadW: 30,
         observedAt: 1,
       });
     });
 
+    expect(mockPromptProps?.visible).toBe(true);
+    expect(mockPanelVisible).toBe(false);
+
+    act(() => {
+      mockPromptProps?.onConfirm();
+    });
+
+    expect(mockPromptProps?.visible).toBe(false);
     expect(mockPanelVisible).toBe(true);
-    expect(mockPromptProps?.visible).not.toBe(true);
+
+    await act(async () => { tree.unmount(); });
+  });
+
+  test("No on the verification prompt adds the extra watts to the first electronics and acknowledges", async () => {
+    const tree = await renderManager();
+
+    act(() => {
+      mockCapturedOptions?.onConfirmed?.({
+        id: "jump2",
+        trigger: "jump",
+        prevTotalW: 20,
+        newTotalW: 30,
+        deltaWatts: 10,
+        currentLoadW: 30,
+        observedAt: 1,
+      });
+    });
+
+    expect(mockPromptProps?.visible).toBe(true);
+
+    await act(async () => {
+      mockPromptProps?.onDismiss();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(addWattsToFirstSelectedElectronics).toHaveBeenCalledTimes(1);
+    expect(addWattsToFirstSelectedElectronics).toHaveBeenCalledWith(10);
+    expect(mockAcknowledgeLoad).toHaveBeenCalledWith(30);
+    expect(mockPromptProps?.visible).toBe(false);
+    expect(mockPanelVisible).toBe(false);
+    expect(registerElectronics).not.toHaveBeenCalled();
 
     await act(async () => { tree.unmount(); });
   });
