@@ -552,18 +552,18 @@ export default function ElectronicsScreen() {
           <View style={styles.summaryGrid}>
             <View style={styles.summaryCell}>
               <AppText style={styles.summaryLabel}>🔋 Battery</AppText>
-              <AppText style={styles.summaryValue}>{formatWh(usableWh)}</AppText>
-              <AppText style={styles.summarySub}>{`of ${formatWh(BATTERY_CAPACITY_WH)} bank`}</AppText>
+              <AppText style={styles.summaryValue}>{isOnline ? formatWh(usableWh) : "-"}</AppText>
+              <AppText style={styles.summarySub}>{isOnline ? `of ${formatWh(BATTERY_CAPACITY_WH)} bank` : "offline"}</AppText>
             </View>
             <View style={styles.summaryCell}>
               <AppText style={styles.summaryLabel}>⏱ Time Left (all)</AppText>
               <AppText style={styles.summaryValue}>{sharedHours}</AppText>
-              <AppText style={styles.summarySub}>with current load</AppText>
+              <AppText style={styles.summarySub}>{isOnline ? "with current load" : "offline"}</AppText>
             </View>
             <View style={styles.summaryCell}>
               <AppText style={styles.summaryLabel}>⚡ Consumption</AppText>
-              <AppText style={styles.summaryValue}>{formatWatts(totalLoadW)}</AppText>
-              <AppText style={styles.summarySub}>live outlet reading</AppText>
+              <AppText style={styles.summaryValue}>{isOnline ? formatWatts(totalLoadW) : "-"}</AppText>
+              <AppText style={styles.summarySub}>{isOnline ? "live outlet reading" : "offline"}</AppText>
             </View>
             <View style={styles.summaryCell}>
               <AppText style={styles.summaryLabel}>🔌 Electronics</AppText>

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+﻿import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo } from "react";
 import {
   Image,
@@ -18,25 +18,16 @@ import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
 import AppText from "@/components/ui/AppText";
 import Copyright from "@/components/ui/Copyright";
 import { useScreenPadding } from "@/constants/sizing";
-import {
-  useAppColors,
-  type AppColors,
-} from "@/hooks/useAppColors";
+import { useAppColors, type AppColors } from "@/hooks/useAppColors";
 
 export default function AboutUsScreen() {
   const { t } = useTranslation();
   const colors = useAppColors();
   const { width } = useWindowDimensions();
-
-  // Match the Dashboard tablet breakpoint; phones always stack.
   const isTablet = width >= 640;
   const isCompact = width < 360;
   const screenPadding = useScreenPadding();
-
-  const styles = useMemo(
-    () => getStyles(colors),
-    [colors],
-  );
+  const styles = useMemo(() => getStyles(colors), [colors]);
 
   return (
     <ScreenContainer2>
@@ -56,26 +47,22 @@ export default function AboutUsScreen() {
         />
 
         <View style={styles.teamCard}>
-          <AppText
-            variant="heading"
-            style={styles.teamName}
-          >
-            {t("dashboard.about.teamName")}
-          </AppText>
-
-          <AppText
-            variant="caption"
-            style={styles.teamBio}
-          >
-            {t("dashboard.about.teamBio")}
-          </AppText>
+          <View style={styles.teamAccent} />
+          <View style={styles.teamBody}>
+            <AppText variant="caption" style={styles.eyebrow}>
+              {t("dashboard.about.title")}
+            </AppText>
+            <AppText variant="heading" style={styles.teamName}>
+              {t("dashboard.about.teamName")}
+            </AppText>
+            <AppText variant="caption" style={styles.teamBio}>
+              {t("dashboard.about.teamBio")}
+            </AppText>
+          </View>
         </View>
 
         <View style={styles.developersSection}>
-          <AppText
-            variant="body"
-            style={styles.sectionTitle}
-          >
+          <AppText variant="body" style={styles.sectionTitle}>
             {t("dashboard.about.developers")}
           </AppText>
 
@@ -92,11 +79,8 @@ export default function AboutUsScreen() {
               role={t("dashboard.about.roleProgrammer")}
               description={t("dashboard.about.dev1Bio")}
               compact={isCompact}
-              style={
-                isTablet
-                  ? styles.developerFeatured
-                  : undefined
-              }
+              featured={isTablet}
+              style={isTablet ? styles.developerFeatured : undefined}
             />
 
             <DeveloperProfile
@@ -105,11 +89,7 @@ export default function AboutUsScreen() {
               role={t("dashboard.about.roleDocumenter")}
               description={t("dashboard.about.dev2Bio")}
               compact={isCompact}
-              style={
-                isTablet
-                  ? styles.developerHalf
-                  : undefined
-              }
+              style={isTablet ? styles.developerHalf : undefined}
             />
 
             <DeveloperProfile
@@ -118,11 +98,7 @@ export default function AboutUsScreen() {
               role={t("dashboard.about.roleDataAnalyst")}
               description={t("dashboard.about.dev3Bio")}
               compact={isCompact}
-              style={
-                isTablet
-                  ? styles.developerHalf
-                  : undefined
-              }
+              style={isTablet ? styles.developerHalf : undefined}
             />
           </View>
         </View>
@@ -130,10 +106,7 @@ export default function AboutUsScreen() {
         <View style={styles.contactSection}>
           <AppText
             variant="body"
-            style={[
-              styles.sectionTitle,
-              styles.contactTitle,
-            ]}
+            style={[styles.sectionTitle, styles.contactTitle]}
           >
             {t("dashboard.about.contactDetails")}
           </AppText>
@@ -154,24 +127,14 @@ export default function AboutUsScreen() {
             >
               <View
                 testID="about-contact-icon-chip"
-                style={[
-                  styles.iconChip,
-                  { backgroundColor: colors.dashboard.pvIconBg },
-                ]}
+                style={[styles.iconChip, { backgroundColor: colors.dashboard.pvIconBg }]}
               >
-                <Ionicons
-                  name="call-outline"
-                  size={24}
-                  color={colors.dashboard.pvIcon}
-                />
+                <Ionicons name="call-outline" size={22} color={colors.dashboard.cardBorder} />
               </View>
-
-              <AppText
-                variant="caption"
-                style={styles.contactText}
-              >
-                +63 XXX XXX XXXX
-              </AppText>
+              <View style={styles.contactTextWrap}>
+                <AppText variant="caption" style={styles.contactLabel}>Phone</AppText>
+                <AppText variant="caption" style={styles.contactText}>+63 XXX XXX XXXX</AppText>
+              </View>
             </View>
 
             <View
@@ -182,24 +145,14 @@ export default function AboutUsScreen() {
               ]}
             >
               <View
-                style={[
-                  styles.iconChip,
-                  { backgroundColor: colors.dashboard.pvIconBg },
-                ]}
+                style={[styles.iconChip, { backgroundColor: colors.dashboard.pvIconBg }]}
               >
-                <Ionicons
-                  name="mail-outline"
-                  size={24}
-                  color={colors.dashboard.pvIcon}
-                />
+                <Ionicons name="mail-outline" size={22} color={colors.dashboard.cardBorder} />
               </View>
-
-              <AppText
-                variant="caption"
-                style={styles.contactText}
-              >
-                adlawatt@gmail.com
-              </AppText>
+              <View style={styles.contactTextWrap}>
+                <AppText variant="caption" style={styles.contactLabel}>Email</AppText>
+                <AppText variant="caption" style={styles.contactText}>adlawatt@gmail.com</AppText>
+              </View>
             </View>
           </View>
         </View>
@@ -210,16 +163,13 @@ export default function AboutUsScreen() {
   );
 }
 
-/* =========================================================
-   Developer Profile Component
-   ========================================================= */
-
 interface DeveloperProfileProps {
   image: ImageSourcePropType;
   name: string;
   role: string;
   description: string;
   compact?: boolean;
+  featured?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -229,77 +179,44 @@ function DeveloperProfile({
   role,
   description,
   compact = false,
+  featured = false,
   style,
 }: DeveloperProfileProps) {
   const colors = useAppColors();
-
-  const styles = useMemo(
-    () => getStyles(colors),
-    [colors],
-  );
-
-  const imageSize = compact ? 72 : 82;
+  const styles = useMemo(() => getStyles(colors), [colors]);
+  const imageSize = compact ? 72 : featured ? 88 : 72;
 
   return (
-    <View
-      testID="about-developer-profile"
-      style={[styles.developerRow, style]}
-    >
-      <View
-        style={[
-          styles.developerVisual,
-          { width: imageSize },
-        ]}
-      >
+    <View testID="about-developer-profile" style={[styles.developerRow, style]}>
+      <View style={styles.developerCard}>
         <Image
           source={image}
-          style={[
-            styles.developerImage,
-            {
-              width: imageSize,
-              height: imageSize,
-              borderRadius: imageSize / 2,
-            },
-          ]}
+          style={{
+            width: imageSize,
+            height: imageSize,
+            borderRadius: imageSize / 2,
+            backgroundColor: colors.placeholder,
+          }}
           resizeMode="cover"
           accessibilityLabel={`${name} profile photo`}
         />
-      </View>
-
-      <View
-        testID="about-developer-info"
-        style={styles.developerInfo}
-      >
-        <AppText
-          variant="body"
-          style={styles.developerName}
-        >
-          {name}
-        </AppText>
-
-        <View style={styles.roleBadge}>
-          <AppText
-            variant="caption"
-            style={styles.roleText}
-          >
-            {role}
+        <View testID="about-developer-info" style={styles.developerInfo}>
+          <AppText variant="body" style={styles.developerName}>
+            {name}
+          </AppText>
+          <View style={styles.roleBadge}>
+            <AppText variant="caption" style={styles.roleText}>
+              {role}
+            </AppText>
+          </View>
+          <AppText variant="caption" style={styles.developerDescription}>
+            {description}
           </AppText>
         </View>
-
-        <AppText
-          variant="caption"
-          style={styles.developerDescription}
-        >
-          {description}
-        </AppText>
       </View>
     </View>
   );
 }
-
-/* =========================================================
-   Styles
-   ========================================================= */
 
 const aboutDimensions = {
   sectionSpacing: 18,
@@ -309,134 +226,51 @@ const aboutDimensions = {
   innerRadius: 12,
   iconChipSize: 40,
   monitorGap: 10,
-  developerImageSize: 82,
   contentBottomPadding: 24,
 };
 
 const getStyles = (colors: AppColors) => {
   const d = colors.dashboard;
-
   return StyleSheet.create({
-    scrollView: {
-      flex: 1,
-      backgroundColor: colors.background,
-    },
-
-    content: {
-      paddingTop: 20,
-      paddingBottom: aboutDimensions.contentBottomPadding,
-    },
-
+    scrollView: { flex: 1, backgroundColor: colors.background },
+    content: { paddingTop: 20, paddingBottom: aboutDimensions.contentBottomPadding },
     teamCard: {
       width: "100%",
+      flexDirection: "row",
       backgroundColor: colors.surface,
       borderWidth: aboutDimensions.cardBorderWidth,
       borderColor: d.cardBorder,
       borderRadius: aboutDimensions.cardRadius,
-      padding: aboutDimensions.cardPadding,
-      gap: aboutDimensions.monitorGap,
+      overflow: "hidden",
       marginBottom: aboutDimensions.sectionSpacing,
     },
-
-    teamName: {
-      color: colors.text,
-      fontWeight: "800",
-      fontSize: 18,
-      lineHeight: 24,
-      flexShrink: 1,
-    },
-
-    teamBio: {
-      color: colors.textSecondary,
-      lineHeight: 22,
-      fontWeight: "400",
-      flexShrink: 1,
-    },
-
-    sectionTitle: {
-      color: colors.text,
-      fontWeight: "700",
-      marginBottom: 10,
-      flexShrink: 1,
-    },
-
-    developersSection: {
-      width: "100%",
-      marginBottom: aboutDimensions.sectionSpacing,
-    },
-
-    contactSection: {
-      width: "100%",
-    },
-
-    developerGrid: {
-      width: "100%",
-      gap: aboutDimensions.monitorGap,
-    },
-
-    developerGridTablet: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "stretch",
-    },
-
-    developerRow: {
+    teamAccent: { width: 6, backgroundColor: d.cardBorder },
+    teamBody: { flex: 1, padding: aboutDimensions.cardPadding, gap: 6, minWidth: 0 },
+    eyebrow: { color: d.cardBorder, fontWeight: "700", fontSize: 11, textTransform: "uppercase" },
+    teamName: { color: colors.text, fontWeight: "800", fontSize: 18, lineHeight: 24, flexShrink: 1 },
+    teamBio: { color: colors.textSecondary, lineHeight: 22, fontWeight: "400", flexShrink: 1 },
+    sectionTitle: { color: colors.text, fontWeight: "700", marginBottom: 10, flexShrink: 1 },
+    developersSection: { width: "100%", marginBottom: aboutDimensions.sectionSpacing },
+    contactSection: { width: "100%" },
+    developerGrid: { width: "100%", gap: aboutDimensions.monitorGap },
+    developerGridTablet: { flexDirection: "row", flexWrap: "wrap", alignItems: "stretch" },
+    developerRow: { width: "100%", minWidth: 0, flexShrink: 1 },
+    developerFeatured: { flexBasis: "100%", flexGrow: 1, flexShrink: 1, minWidth: 0 },
+    developerHalf: { flexBasis: "48%", flexGrow: 1, flexShrink: 1, minWidth: 0 },
+    developerCard: {
       width: "100%",
       minWidth: 0,
       flexDirection: "row",
-      flexShrink: 1,
       alignItems: "flex-start",
       gap: 12,
-    },
-
-    developerFeatured: {
-      flexBasis: "100%",
-      flexGrow: 1,
-      flexShrink: 1,
-      minWidth: 0,
-    },
-
-    developerHalf: {
-      flexBasis: "48%",
-      flexGrow: 1,
-      flexShrink: 1,
-      minWidth: 0,
-    },
-
-    developerVisual: {
-      width: aboutDimensions.developerImageSize,
-      alignItems: "center",
-      flexShrink: 0,
-    },
-
-    developerImage: {
-      width: aboutDimensions.developerImageSize,
-      height: aboutDimensions.developerImageSize,
-      borderRadius: aboutDimensions.developerImageSize / 2,
-    },
-
-    developerInfo: {
-      flex: 1,
-      minWidth: 0,
-      flexShrink: 1,
       backgroundColor: colors.surface,
       borderWidth: aboutDimensions.cardBorderWidth,
       borderColor: d.cardBorder,
       borderRadius: aboutDimensions.cardRadius,
       padding: aboutDimensions.cardPadding,
-      gap: 8,
-      minHeight: aboutDimensions.developerImageSize,
     },
-
-    developerName: {
-      color: colors.text,
-      fontWeight: "700",
-      fontSize: 16,
-      lineHeight: 21,
-      flexShrink: 1,
-      minWidth: 0,
-    },
-
+    developerInfo: { flex: 1, minWidth: 0, flexShrink: 1, gap: 6 },
+    developerName: { color: colors.text, fontWeight: "700", fontSize: 16, lineHeight: 21, flexShrink: 1 },
     roleBadge: {
       alignSelf: "flex-start",
       maxWidth: "100%",
@@ -444,46 +278,15 @@ const getStyles = (colors: AppColors) => {
       borderRadius: 999,
       paddingHorizontal: 10,
       paddingVertical: 4,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: d.pvPillBg,
-      flexShrink: 1,
+      backgroundColor: d.pvIconBg,
+      borderWidth: 1,
+      borderColor: d.cardBorder,
     },
-
-    roleText: {
-      color: d.pvPillText,
-      fontSize: 12,
-      fontWeight: "700",
-      flexShrink: 1,
-      minWidth: 0,
-    },
-
-    developerDescription: {
-      color: colors.textSecondary,
-      lineHeight: 18,
-      fontWeight: "400",
-      fontSize: 12,
-      flexShrink: 1,
-      minWidth: 0,
-    },
-
-    contactTitle: {
-      marginTop: 8,
-      marginBottom: 12,
-    },
-
-    contactList: {
-      width: "100%",
-      gap: aboutDimensions.monitorGap,
-      marginBottom: 20,
-    },
-
-    contactListTablet: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "stretch",
-    },
-
+    roleText: { color: d.cardBorder, fontSize: 12, fontWeight: "700", flexShrink: 1 },
+    developerDescription: { color: colors.textSecondary, lineHeight: 20, fontWeight: "400", fontSize: 12, flexShrink: 1 },
+    contactTitle: { marginTop: 8, marginBottom: 12 },
+    contactList: { width: "100%", gap: aboutDimensions.monitorGap, marginBottom: 20 },
+    contactListTablet: { flexDirection: "row", flexWrap: "wrap", alignItems: "stretch" },
     contactItem: {
       width: "100%",
       minWidth: 0,
@@ -498,14 +301,7 @@ const getStyles = (colors: AppColors) => {
       minHeight: 50,
       flexShrink: 1,
     },
-
-    contactItemTablet: {
-      flexBasis: "48%",
-      flexGrow: 1,
-      flexShrink: 1,
-      minWidth: 0,
-    },
-
+    contactItemTablet: { flexBasis: "48%", flexGrow: 1, flexShrink: 1, minWidth: 0 },
     iconChip: {
       width: aboutDimensions.iconChipSize,
       height: aboutDimensions.iconChipSize,
@@ -514,13 +310,8 @@ const getStyles = (colors: AppColors) => {
       justifyContent: "center",
       flexShrink: 0,
     },
-
-    contactText: {
-      color: colors.text,
-      fontWeight: "500",
-      flex: 1,
-      flexShrink: 1,
-      minWidth: 0,
-    },
+    contactTextWrap: { flex: 1, minWidth: 0 },
+    contactLabel: { color: colors.textSecondary, fontSize: 11, fontWeight: "600" },
+    contactText: { color: colors.text, fontWeight: "500", flexShrink: 1 },
   });
 };

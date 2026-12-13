@@ -22,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
 import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
+import DeviceOfflineCard from "@/components/dashboard/DeviceOfflineCard";
 import AppButton from "@/components/ui/AppButton";
 import AppInput from "@/components/ui/AppInput";
 import AppText from "@/components/ui/AppText";
@@ -32,12 +33,15 @@ import {
 } from "@/components/ui/DropdownModal";
 import EmptyState from "@/components/ui/EmptyState";
 import PasswordInput from "@/components/ui/PasswordInput";
-import { Card, Control, Touch, useScreenPadding } from "@/constants/sizing";
+import { Control, Touch, useScreenPadding } from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import { useAuth } from "@/context/AuthContext";
+import { useMonitoringContext } from "@/context/MonitoringContext";
 import {
   useAppColors,
   type AppColors,
 } from "@/hooks/useAppColors";
+import { formatLastSeen } from "@/utils/monitoringDisplay";
 import {
   DEVICE_NAME,
   PROVISIONING_TIMEOUT_MS,
@@ -282,6 +286,20 @@ export default function AddDeviceScreen() {
   const colors = useAppColors();
   const screenPadding = useScreenPadding();
   const { user, profileUsername, isLoaded } = useAuth();
+  const {
+    monitoring,
+    deviceOnline,
+    connectionStatus: monitorConnectionStatus,
+  } = useMonitoringContext();
+
+  const monitorOffline =
+    monitoring !== null && !deviceOnline;
+  const monitorStatusKnown =
+    monitorConnectionStatus === "online" ||
+    monitorConnectionStatus === "offline";
+  const monitorLastSeen = formatLastSeen(
+    monitoring?.last_seen,
+  );
 
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
@@ -979,6 +997,18 @@ export default function AddDeviceScreen() {
           subtitle={t("dashboard.addDevice.subtitle")}
         />
 
+        {monitorStatusKnown ? (
+          <DeviceOfflineCard
+            status={monitorOffline ? "offline" : "online"}
+            title={
+              monitorOffline
+                ? t("dashboard.addDevice.monitorOffline")
+                : t("dashboard.addDevice.monitorOnline")
+            }
+            rightLabel={monitorLastSeen ?? null}
+          />
+        ) : null}
+
         <View
           style={[
             styles.statusBanner,
@@ -1190,10 +1220,6 @@ export default function AddDeviceScreen() {
 
           <AppText variant="caption" style={styles.subtitle}>
             {t("dashboard.addDevice.scanSectionHint")}
-          </AppText>
-
-          <AppText variant="caption" style={styles.captionTop}>
-            {t("dashboard.addDevice.provisioningNote")}
           </AppText>
 
           <Pressable
@@ -1541,16 +1567,16 @@ const getStyles = (colors: AppColors) =>
       backgroundColor: colors.background,
     },
     content: {
-      paddingTop: 18,
+      paddingTop: 20,
       paddingBottom: 24,
     },
     card: {
-      backgroundColor: colors.glass.white,
-      borderWidth: 3,
-      borderColor: colors.cardBorder,
-      borderRadius: 16,
-      padding: 18,
-      marginBottom: Card.gap,
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderColor: colors.dashboard.cardBorder,
+      borderRadius: DashboardMedium.dashboard.cardRadius,
+      padding: DashboardMedium.dashboard.cardPadding,
+      marginBottom: DashboardMedium.dashboard.sectionSpacing,
     },
     cardTitle: {
       color: colors.text,
@@ -1640,9 +1666,9 @@ const getStyles = (colors: AppColors) =>
       flexDirection: "row",
       gap: 10,
       borderWidth: 2,
-      borderRadius: 16,
+      borderRadius: DashboardMedium.dashboard.cardRadius,
       padding: 12,
-      marginBottom: Card.gap,
+      marginBottom: DashboardMedium.dashboard.sectionSpacing,
     },
     statusBannerBody: {
       flex: 1,
@@ -1690,7 +1716,7 @@ const getStyles = (colors: AppColors) =>
       fontWeight: "600",
     },
     retryArea: {
-      marginBottom: Card.gap,
+      marginBottom: DashboardMedium.dashboard.sectionSpacing,
     },
     sendButton: {
       marginTop: 0,
@@ -1700,7 +1726,7 @@ const getStyles = (colors: AppColors) =>
       alignItems: "center",
       gap: 8,
       minHeight: Touch.target,
-      marginTop: Card.gap,
+      marginTop: DashboardMedium.dashboard.sectionSpacing,
     },
     emptyState: {
       height: 180,
@@ -1720,6 +1746,6 @@ const getStyles = (colors: AppColors) =>
       marginTop: 0,
     },
     copyright: {
-      marginTop: Card.gap,
+      marginTop: DashboardMedium.dashboard.sectionSpacing,
     },
   });

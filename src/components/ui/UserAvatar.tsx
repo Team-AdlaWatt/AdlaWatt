@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   StyleSheet,
   View,
@@ -36,8 +36,11 @@ export default function UserAvatar({
 
   const [failed, setFailed] = useState(false);
 
-  const showPhoto =
-    photoUrl !== null && !failed;
+  useEffect(() => {
+    setFailed(false);
+  }, [photoUrl]);
+
+  const showPhoto = photoUrl !== null && !failed;
 
   return (
     <View

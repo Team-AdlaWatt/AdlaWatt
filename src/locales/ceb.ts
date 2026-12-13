@@ -386,6 +386,8 @@ const ceb = {
     addDevice: {
       title: "Pagdugang ug Device",
       subtitle: "Ikonekta ug i-set up ang imong AdlaWatt monitoring device.",
+      monitorOnline: "Konektado ang device",
+      monitorOffline: "Offline ang device",
       provisioningNote:
         "Ang bisan kinsa nga naka-sign-in nga user mahimong magtakda sa Wi-Fi config ug monitoring account niini nga device.",
       deviceLabel: "AdlaWatt Device",

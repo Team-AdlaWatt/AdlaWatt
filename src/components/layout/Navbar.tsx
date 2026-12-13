@@ -363,7 +363,7 @@ export default function NavBar({
               <UserAvatar
                 username={username}
                 photoUrl={photoUrl}
-                size={40}
+                size={32}
               />
             </View>
           ) : null}

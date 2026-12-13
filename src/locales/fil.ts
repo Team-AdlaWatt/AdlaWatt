@@ -386,6 +386,8 @@ const fil = {
     addDevice: {
       title: "Magdagdag ng Device",
       subtitle: "Ikonekta at i-set up ang iyong AdlaWatt monitoring device.",
+      monitorOnline: "Konektado ang device",
+      monitorOffline: "Offline ang device",
       provisioningNote:
         "Ang anumang naka-sign-in na user ay maaaring magtakda ng Wi-Fi config at monitoring account ng device na ito.",
       deviceLabel: "AdlaWatt Device",

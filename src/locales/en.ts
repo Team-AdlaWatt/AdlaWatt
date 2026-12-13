@@ -366,6 +366,8 @@ const en = {
     addDevice: {
       title: "Add Device",
       subtitle: "Connect and set up your AdlaWatt monitoring device.",
+      monitorOnline: "Device connected",
+      monitorOffline: "Device offline",
       provisioningNote:
         "Any signed-in user can set this device's Wi-Fi config and monitoring account.",
       deviceLabel: "AdlaWatt Device",

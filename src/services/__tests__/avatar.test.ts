@@ -1,10 +1,4 @@
-// Avatar resolver unit tests (pure — no network, no auth).
-//
-// Locks the photo contract: Google metadata wins in order,
-// everything else maps to null, and the initial fallback is
-// never blank.
-
-import {
+﻿import {
   avatarInitialForName,
   resolveAvatarPhotoUrl,
 } from "@/services/avatar";
@@ -14,10 +8,8 @@ describe("resolveAvatarPhotoUrl", () => {
     expect(
       resolveAvatarPhotoUrl({
         user_metadata: {
-          avatar_url:
-            "https://example.com/a.png",
-          picture:
-            "https://example.com/b.png",
+          avatar_url: "https://example.com/a.png",
+          picture: "https://example.com/b.png",
         },
       } as never),
     ).toBe("https://example.com/a.png");
@@ -26,12 +18,24 @@ describe("resolveAvatarPhotoUrl", () => {
   test("picture is the fallback", () => {
     expect(
       resolveAvatarPhotoUrl({
-        user_metadata: {
-          picture:
-            "https://example.com/b.png",
-        },
+        user_metadata: { picture: "https://example.com/b.png" },
       } as never),
     ).toBe("https://example.com/b.png");
+  });
+
+  test("identity_data avatar is used when metadata is missing", () => {
+    expect(
+      resolveAvatarPhotoUrl({
+        user_metadata: {},
+        identities: [
+          {
+            identity_data: {
+              avatar_url: "https://example.com/google.png",
+            },
+          },
+        ],
+      } as never),
+    ).toBe("https://example.com/google.png");
   });
 
   test.each([
@@ -40,45 +44,21 @@ describe("resolveAvatarPhotoUrl", () => {
     ["null metadata", { user_metadata: null }],
     [
       "empty strings",
-      {
-        user_metadata: {
-          avatar_url: "   ",
-          picture: "",
-        },
-      },
+      { user_metadata: { avatar_url: "   ", picture: "" } },
     ],
     [
       "non-string values",
-      {
-        user_metadata: {
-          avatar_url: 42,
-          picture: false,
-        },
-      },
+      { user_metadata: { avatar_url: 42, picture: false } },
     ],
-    [
-      "unrelated metadata only",
-      {
-        user_metadata: {
-          username: "someone",
-        },
-      },
-    ],
+    ["unrelated metadata only", { user_metadata: { username: "someone" } }],
   ])("%s resolves null", (_label, user) => {
-    expect(
-      resolveAvatarPhotoUrl(
-        user as never,
-      ),
-    ).toBeNull();
+    expect(resolveAvatarPhotoUrl(user as never)).toBeNull();
   });
 
   test("trims surrounding whitespace", () => {
     expect(
       resolveAvatarPhotoUrl({
-        user_metadata: {
-          avatar_url:
-            "  https://example.com/a.png  ",
-        },
+        user_metadata: { avatar_url: "  https://example.com/a.png  " },
       } as never),
     ).toBe("https://example.com/a.png");
   });
@@ -86,18 +66,12 @@ describe("resolveAvatarPhotoUrl", () => {
 
 describe("avatarInitialForName", () => {
   test("first alphanumeric, uppercased", () => {
-    expect(
-      avatarInitialForName("francis"),
-    ).toBe("F");
-    expect(
-      avatarInitialForName("user_123"),
-    ).toBe("U");
+    expect(avatarInitialForName("francis")).toBe("F");
+    expect(avatarInitialForName("user_123")).toBe("U");
   });
 
   test("skips leading non-alphanumerics", () => {
-    expect(
-      avatarInitialForName("_ghost"),
-    ).toBe("G");
+    expect(avatarInitialForName("_ghost")).toBe("G");
   });
 
   test.each([
@@ -106,8 +80,6 @@ describe("avatarInitialForName", () => {
     ["blank", "   "],
     ["symbols only", "___"],
   ])("%s falls back to ?", (_label, name) => {
-    expect(
-      avatarInitialForName(name as never),
-    ).toBe("?");
+    expect(avatarInitialForName(name as never)).toBe("?");
   });
 });

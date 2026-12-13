@@ -27,35 +27,51 @@ export default function DeviceOfflineCard({
   const colors = useAppColors();
   const d = colors.dashboard;
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const isOnline = status === "online";
 
   return (
     <View
       style={[
         styles.card,
         {
-          backgroundColor: d.offlineBg,
-          borderColor: d.offlineBorder,
+          backgroundColor: isOnline ? d.batIconBg : d.offlineBg,
+          borderColor: isOnline ? d.cardBorder : d.offlineBorder,
         },
         style,
       ]}
-      accessibilityRole="alert"
+      accessibilityRole={isOnline ? "summary" : "alert"}
       accessibilityLabel={`${title}${subtitle ? `. ${subtitle}` : ""}`}
     >
       <View style={styles.left}>
         <View style={styles.titleRow}>
           <StatusDot status={status} size={10} style={styles.dot} />
-          <AppText style={[styles.title, { color: d.offlineText }]}>
+          <AppText
+            style={[
+              styles.title,
+              { color: isOnline ? d.cardBorder : d.offlineText },
+            ]}
+          >
             {title}
           </AppText>
         </View>
         {subtitle ? (
-          <AppText style={[styles.subtitle, { color: d.offlineText }]}>
+          <AppText
+            style={[
+              styles.subtitle,
+              { color: isOnline ? d.cardBorder : d.offlineText },
+            ]}
+          >
             {subtitle}
           </AppText>
         ) : null}
       </View>
       {rightLabel ? (
-        <AppText style={[styles.right, { color: d.offlineText }]}>
+        <AppText
+          style={[
+            styles.right,
+            { color: isOnline ? d.cardBorder : d.offlineText },
+          ]}
+        >
           {rightLabel}
         </AppText>
       ) : null}

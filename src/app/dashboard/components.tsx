@@ -14,9 +14,7 @@ import {
 } from "react-native";
 
 import ComponentStatusBox from "@/components/forms/ComponentStatusBox";
-import {
-  electronicsCardGrid,
-} from "@/components/forms/electronicsCard";
+// component cards are rendered as full-width rows (dashboard-style)
 import Copyright from "@/components/ui/Copyright";
 
 import NavBar from "@/components/layout/Navbar";
@@ -517,11 +515,9 @@ export default function ComponentsScreen() {
           ]}
         />
 
-        {/* COMPONENT GRID */}
+        {/* COMPONENT LIST */}
 
-        <View
-          style={[electronicsCardGrid, { marginTop: 20 }]}
-        >
+        <View style={styles.list}>
           {(() => {
             const filteredComponents =
               displayComponents.filter((component) => {
@@ -661,6 +657,12 @@ const getStyles = (colors: AppColors) => StyleSheet.create({
 
     marginTop: 6,
 
+  },
+
+  list: {
+    width: "100%",
+    gap: 10,
+    marginTop: 20,
   },
 
   statusToggleColors: {
