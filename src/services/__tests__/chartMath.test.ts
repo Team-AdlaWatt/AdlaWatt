@@ -28,6 +28,19 @@ describe("buildWattAxis", () => {
     expect(Number(axis.ticks[0])).toBe(axis.maxScale);
     expect(axis.ticks[axis.ticks.length - 1]).toBe("0");
   });
+
+  // Peak-chart axis examples: ceil to a clean top per graph.
+  test.each([
+    [4.2, 5],
+    [18, 20],
+    [50.21, 60],
+    [132, 150],
+  ])("%sW rounds up to a %sW axis top", (peak, top) => {
+    const axis = buildWattAxis(peak);
+    expect(axis.maxScale).toBe(top);
+    expect(Number(axis.ticks[0])).toBe(top);
+    expect(axis.ticks[axis.ticks.length - 1]).toBe("0");
+  });
 });
 
 describe("niceCeil", () => {

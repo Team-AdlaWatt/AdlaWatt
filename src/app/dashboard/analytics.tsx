@@ -22,7 +22,7 @@ import { useTranslation } from "react-i18next";
 import AnalyticsCard from "@/components/AnalyticsCard";
 import AnalyticsPrototypeCard from "@/components/AnalyticsPrototypeCard";
 import BatteryActivityDonut from "@/components/charts/BatteryActivityDonut";
-import ScaledAreaChart from "@/components/charts/ScaledAreaChart";
+import PeakWattLineChart from "@/components/charts/PeakWattLineChart";
 import SegmentedRange from "@/components/charts/SegmentedRange";
 import { ScrollVisibilityProvider, createScrollVisibility } from "@/components/LazyMount";
 import NavBar from "@/components/layout/Navbar";
@@ -55,6 +55,10 @@ import {
   type ReportScope,
   type ReportType,
 } from "@/services/analyticsService";
+import {
+  fetchAnalyticsPeakSeries,
+  type AnalyticsPeakPoint,
+} from "@/services/analyticsPeakService";
 import type { ReportFile } from "@/services/reportPrint";
 
 /* ============================================================
@@ -139,9 +143,55 @@ const QUICK_NAV_BOTTOM_PIN_MS = 900;
 
 // Prototype palette (exact)
 const SOLAR = "#0B7A4B";
-const SOLAR_FILL = "rgba(11, 122, 75, 0.14)";
 const LOAD = "#EA580C";
-const LOAD_FILL = "rgba(234, 88, 12, 0.14)";
+
+/* ============================================================
+   PEAK CHART STATE (Solar Yield / Load Consumption)
+
+   Each card loads its own series from the
+   `get_analytics_peak_series` RPC (grouped in Supabase),
+   keyed by that card's Daily/Weekly/Monthly/Yearly toggle.
+   `refreshNonce` bumps re-fetch both cards (pull-to-refresh
+   and the error-state Retry button).
+   ============================================================ */
+
+type PeakCardState = {
+  status: "loading" | "error" | "ready";
+  points: AnalyticsPeakPoint[];
+  message?: string;
+};
+
+function useAnalyticsPeakCard(
+  frequency: ChartFrequency,
+  refreshNonce: number,
+): PeakCardState {
+  const [state, setState] = useState<PeakCardState>({
+    status: "loading",
+    points: [],
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    setState((prev) => ({ ...prev, status: "loading" }));
+    void fetchAnalyticsPeakSeries(frequency).then((result) => {
+      if (cancelled) return;
+      if (result.status === "ok") {
+        setState({ status: "ready", points: result.points });
+      } else {
+        setState({
+          status: "error",
+          points: [],
+          message: result.message,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [frequency, refreshNonce]);
+
+  return state;
+}
 
 /* ============================================================
    SCREEN
@@ -183,6 +233,15 @@ export default function AnalyticsScreen() {
 
   const analyticsRequestRef = useRef(0);
   const [views, setViews] = useState<AnalyticsViews>(createAnalyticsViews());
+  const [peakRefreshNonce, setPeakRefreshNonce] = useState(0);
+  const retryPeakCharts = useCallback(() => {
+    setPeakRefreshNonce((n) => n + 1);
+  }, []);
+
+  // Solar Yield + Load Consumption peak charts come from the
+  // Supabase RPC (grouped server-side), one toggle per card.
+  const solarPeak = useAnalyticsPeakCard(views.solar.frequency, peakRefreshNonce);
+  const loadPeak = useAnalyticsPeakCard(views.load.frequency, peakRefreshNonce);
 
   // Analytics-card axis span: min->max `recorded_at` actually
   // loaded from `monitoring_history`, NOT a synthetic fixed
@@ -221,6 +280,8 @@ export default function AnalyticsScreen() {
   // span; `ANALYTICS_MAX_ROWS` cap + paginated + timed fetch.
   const loadAnalytics = useCallback(async () => {
     const requestId = ++analyticsRequestRef.current;
+    // Pull-to-refresh also re-fetches the two RPC peak charts.
+    setPeakRefreshNonce((n) => n + 1);
     const { monitoringHistory: monitoringRows } = await loadAnalyticsData({
       start: new Date(0),
       end: new Date(),
@@ -474,13 +535,6 @@ export default function AnalyticsScreen() {
     };
   }, [solarData.solar]);
 
-  const solarChart = useMemo(() => {
-    const pts = solarData.solar;
-    const values = pts.map((p) => p.solarInputW || 0);
-    const labels = pts.map((p) => p.label);
-    return { values, labels };
-  }, [solarData.solar]);
-
   const loadMetrics = useMemo(() => {
     const pts = loadData.load;
     const consumed = pts.reduce((s, p) => s + (p.energyWh || 0), 0);
@@ -491,13 +545,6 @@ export default function AnalyticsScreen() {
       average: pts.length ? `${formatNumber(avg)} W` : "—",
       peakLoad: pts.length ? `${formatNumber(peak)} W` : "—",
     };
-  }, [loadData.load]);
-
-  const loadChart = useMemo(() => {
-    const pts = loadData.load;
-    const values = pts.map((p) => p.value || 0);
-    const labels = pts.map((p) => p.label);
-    return { values, labels };
   }, [loadData.load]);
 
   const activityMetrics = useMemo(() => {
@@ -567,12 +614,17 @@ export default function AnalyticsScreen() {
               <MetricTile label="Peak PV" value={solarMetrics.peakPV} />
               <MetricTile label="Peak Sun" value={solarMetrics.peakSun} />
             </View>
-            <ScaledAreaChart
-              values={solarChart.values}
-              labels={solarChart.labels}
-              strokeColor={SOLAR}
-              fillColor={SOLAR_FILL}
+            <PeakWattLineChart
+              seriesKey={`solar-${views.solar.frequency}`}
+              points={solarPeak.points.map((p) => ({
+                label: p.label,
+                value: p.solarPeakW,
+              }))}
+              color={SOLAR}
               legendLabel={`Solar PV Output (${views.solar.frequency} • W)`}
+              status={solarPeak.status}
+              errorMessage={solarPeak.message}
+              onRetry={retryPeakCharts}
             />
           </AnalyticsPrototypeCard>
 
@@ -584,12 +636,17 @@ export default function AnalyticsScreen() {
               <MetricTile label="Average" value={loadMetrics.average} />
               <MetricTile label="Peak Load" value={loadMetrics.peakLoad} />
             </View>
-            <ScaledAreaChart
-              values={loadChart.values}
-              labels={loadChart.labels}
-              strokeColor={LOAD}
-              fillColor={LOAD_FILL}
+            <PeakWattLineChart
+              seriesKey={`load-${views.load.frequency}`}
+              points={loadPeak.points.map((p) => ({
+                label: p.label,
+                value: p.loadPeakW,
+              }))}
+              color={LOAD}
               legendLabel={`Load Demand (${views.load.frequency} • W)`}
+              status={loadPeak.status}
+              errorMessage={loadPeak.message}
+              onRetry={retryPeakCharts}
             />
           </AnalyticsPrototypeCard>
 
