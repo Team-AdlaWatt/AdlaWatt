@@ -22,8 +22,9 @@ import { getScale, useChartColors, type WattScale } from "@/services/chartMath";
    points + date labels scroll sideways, opening at the latest
    date. Spacing is a fixed 70px per point so labels/points can
    never overlap on a small screen. A null value (period with
-   no data) keeps its space but draws no point and no segment;
-   a real 0 draws at 0.
+   no data) keeps its space/label but draws no point marker;
+   neighboring real points stay connected by a straight line
+   across the gap (never via 0). A real 0 draws at 0.
 
    Do NOT wrap this component in a horizontal ScrollView: the
    gifted-charts ScrollView owns the horizontal scroll so the
@@ -44,8 +45,10 @@ export type PeakChartStatus = "loading" | "ready" | "error";
 
 /**
  * Map points to gifted-charts data, preserving gaps: null becomes
- * an undefined value with the data point hidden (and, with
- * `interpolateMissingValues={false}`, no line segment across it).
+ * an undefined value with the data point hidden. The chart then
+ * interpolates the straight line across the gap
+ * (`interpolateMissingValues`) — connected points, no marker and
+ * never a false 0 at gap positions.
  */
 export function toPeakChartData(points: PeakChartPoint[]) {
   return points.map((p) =>
@@ -187,7 +190,8 @@ export default function PeakWattLineChart({
             width={chartW}
             overflowTop={8}
             curved={false}
-            interpolateMissingValues={false}
+            interpolateMissingValues
+            showDataPointsForMissingValues={false}
             extrapolateMissingValues={false}
             color={color}
             thickness={2}

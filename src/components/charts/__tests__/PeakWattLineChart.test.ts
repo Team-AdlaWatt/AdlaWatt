@@ -9,7 +9,7 @@ describe("PeakWattLineChart data mapping", () => {
     expect(PEAK_POINT_SPACING).toBeGreaterThanOrEqual(70);
   });
 
-  test("null periods become hidden gaps, real 0 stays 0", () => {
+  test("null periods become gaps with no marker (line interpolates across), real 0 stays 0", () => {
     const data = toPeakChartData([
       { label: "Dec 11", value: 10 },
       { label: "Dec 12", value: null },
