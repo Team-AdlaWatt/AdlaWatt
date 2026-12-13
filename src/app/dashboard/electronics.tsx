@@ -44,7 +44,6 @@ import { evaluateSelection } from "@/services/recommendationSelection";
 import { getSystemFlowMetrics } from "@/services/systemFlow";
 import { formatHours } from "@/utils/formatHours";
 import { formatWatts, formatWh, roundWatts } from "@/utils/formatWatts";
-import { renderedSharedHours } from "@/utils/renderedSharedHours";
 
 type SelectedElectronics = {
   id: string;
@@ -314,13 +313,17 @@ export default function ElectronicsScreen() {
   );
 
   const totalLoadW = loadW;
-  const sharedHours = renderedSharedHours({
-    renderedElectronics: selectedElectronics,
-    solarW,
-    usableWh,
-    online: isOnline,
-    cutoff: flowMetrics.cutoff,
-  });
+  // Time Left mirrors the Battery Bank card: the firmware's own
+  // estimated time remaining (measured battery-side drain), verbatim.
+  // No plugged electronics keeps the "No load" state; offline/cutoff
+  // or a missing firmware value shows the em dash.
+  const batteryTimeRemaining = monitoring?.time_remaining?.trim() ?? "";
+  const sharedHours =
+    !isOnline || flowMetrics.cutoff
+      ? "—"
+      : selectedElectronics.length === 0
+        ? "No load"
+        : batteryTimeRemaining || "—";
 
   // Runtime shown in the UI uses measured load only; the
   // idle value stays inside capacity/safety math only.

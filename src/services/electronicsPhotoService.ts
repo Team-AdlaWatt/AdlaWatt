@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { Platform } from "react-native";
 
 import { supabase } from "@/lib/supabase";
 
@@ -140,6 +141,35 @@ export async function resolveElectronicsPhotoUrl(
 const isBucketNotFound = (message: string): boolean =>
   message.toLowerCase().includes("bucket not found");
 
+/**
+ * Read a picked photo's bytes for upload. Native: read the file
+ * directly via expo-file-system (fetch(file://).blob() is
+ * unreliable on some Android stacks and can yield empty blobs);
+ * fall back to fetch, and never accept an empty body.
+ */
+async function readPhotoBody(
+  uri: string,
+): Promise<Blob | ArrayBuffer> {
+  if (Platform.OS !== "web") {
+    try {
+      const { File: FsFile } = await import("expo-file-system");
+      const bytes = await new FsFile(uri).arrayBuffer();
+      if (bytes.byteLength > 0) {
+        return bytes;
+      }
+    } catch {
+      // fall through to fetch below
+    }
+  }
+
+  const response = await fetch(uri);
+  const blob = await response.blob();
+  if (blob.size === 0) {
+    throw new Error("Photo file is empty.");
+  }
+  return blob;
+}
+
 export async function uploadElectronicsPhoto(
   userId: string,
   localUri: string,
@@ -158,14 +188,21 @@ export async function uploadElectronicsPhoto(
 
     const path = `${userId}/${randomFileId()}.${extension}`;
 
-    const response = await fetch(localUri);
-    const blob = await response.blob();
+    let body: Blob | ArrayBuffer;
+    try {
+      body = await readPhotoBody(localUri);
+    } catch {
+      return {
+        success: false,
+        error: "Unable to read that photo. Please try another one.",
+      };
+    }
 
     let bucket = BUCKET;
     const uploadToBucket = (targetBucket: string) =>
       supabase.storage
         .from(targetBucket)
-        .upload(path, blob, {
+        .upload(path, body, {
           contentType,
           upsert: false,
         });

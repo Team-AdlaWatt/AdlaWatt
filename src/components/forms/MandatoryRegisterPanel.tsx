@@ -225,6 +225,21 @@ export default function MandatoryRegisterPanel({
   const [minimized, setMinimized] = useState(false);
   const reopenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Detected-form fields live HERE (outside the Modal) so a picked
+  // photo / typed name survives minimize + reopen and overload
+  // overlay hide/show cycles, which unmount the Modal children.
+  const [detectedName, setDetectedName] = useState("");
+  const [detectedImageUri, setDetectedImageUri] = useState<string | null>(null);
+  const [detectedImageMimeType, setDetectedImageMimeType] = useState<string | null>(null);
+
+  const detectionId = detection?.id ?? null;
+  useEffect(() => {
+    // New detection = fresh form (RegisterForm also remounts by key).
+    setDetectedName("");
+    setDetectedImageUri(null);
+    setDetectedImageMimeType(null);
+  }, [detectionId]);
+
   const clearReopen = useCallback(() => {
     if (reopenTimerRef.current) { clearTimeout(reopenTimerRef.current); reopenTimerRef.current = null; }
   }, []);
@@ -272,6 +287,14 @@ export default function MandatoryRegisterPanel({
           <RegisterForm
             key={detection.id}
             detection={detection}
+            name={detectedName}
+            onNameChange={setDetectedName}
+            imageUri={detectedImageUri}
+            imageMimeType={detectedImageMimeType}
+            onImageChange={(uri, mimeType) => {
+              setDetectedImageUri(uri);
+              setDetectedImageMimeType(mimeType);
+            }}
             capacityViolationFor={capacityViolationFor}
             adviceFor={adviceFor}
             onSubmit={async (p) => { clearReopen(); setMinimized(false); await onSubmit(p); }}
@@ -287,6 +310,11 @@ export default function MandatoryRegisterPanel({
 
 function RegisterForm({
   detection,
+  name,
+  onNameChange,
+  imageUri,
+  imageMimeType,
+  onImageChange,
   capacityViolationFor,
   adviceFor,
   onSubmit,
@@ -295,6 +323,12 @@ function RegisterForm({
   remainingWh,
 }: {
   detection: PlugInDetection;
+  /** Lifted above the Modal — survives minimize/overload hide cycles. */
+  name: string;
+  onNameChange: (value: string) => void;
+  imageUri: string | null;
+  imageMimeType: string | null;
+  onImageChange: (uri: string | null, mimeType: string | null) => void;
   capacityViolationFor: CapacityViolationCheck;
   adviceFor: (watts: number) => AdviceLevel;
   onSubmit: (payload: MandatoryRegisterPayload) => void | Promise<void>;
@@ -306,9 +340,9 @@ function RegisterForm({
   const styles = getStyles(colors);
 
   // DETECTED mode fields. Watts are hardware read-only.
-  const [name, setName] = useState(""); // empty when detected plugged electronics; user types
-  const [imageUri, setImageUri] = useState<string | null>(null);
-  const [imageMimeType, setImageMimeType] = useState<string | null>(null);
+  // (name/imageUri/imageMimeType are lifted to the parent panel —
+  // see MandatoryRegisterPanelProps usage above.)
+  const [imageError, setImageError] = useState<string | null>(null);
 
   // CATALOG mode.
   const [source, setSource] = useState<MandatoryRegisterSource>("detected");
@@ -398,11 +432,11 @@ function RegisterForm({
 
   // reset everything back to DETECTED baseline (when exiting catalog)
   const resetDetected = useCallback(() => {
-    setName("");
-    setImageUri(null);
-    setImageMimeType(null);
+    onNameChange("");
+    onImageChange(null, null);
+    setImageError(null);
     setCatalogKey(null);
-  }, []);
+  }, [onNameChange, onImageChange]);
 
   const selectDetected = useCallback(() => { setSource("detected"); resetDetected(); }, [resetDetected]);
   const selectCatalog = useCallback(() => { setSource("catalog"); }, []);
@@ -495,16 +529,27 @@ function RegisterForm({
 
   const handlePickImage = useCallback(async () => {
     try {
+      setImageError(null);
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) return;
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+      if (!perm.granted) {
+        setImageError("Photo permission denied. Allow photo access to add an image, or continue without one.");
+        return;
+      }
+      // No allowsEditing/aspect crop: some Android pickers fail to
+      // launch with the crop activity. The preview uses contain.
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
       if (result.canceled) return;
       const asset = result.assets?.[0];
-      if (!asset?.uri) return;
-      setImageUri(asset.uri);
-      setImageMimeType(asset.mimeType ?? null);
-    } catch { /* default `adlawatt-icon` used */ }
-  }, []);
+      if (!asset?.uri) {
+        setImageError("No photo was selected. Please try again.");
+        return;
+      }
+      onImageChange(asset.uri, asset.mimeType ?? null);
+    } catch (error) {
+      console.error("Photo picker failed", error);
+      setImageError("Couldn't open your photo library. Please try again.");
+    }
+  }, [onImageChange]);
 
   // Take a NEW photo with the device camera. Own button beside
   // Upload Photo. requestCameraPermissionsAsync (app.json
@@ -514,21 +559,28 @@ function RegisterForm({
   // -> image_url. (not gallery-only)
   const handleTakePhoto = useCallback(async () => {
     try {
+      setImageError(null);
       const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) return;
+      if (!perm.granted) {
+        setImageError("Camera permission denied. Allow camera access to take a photo, or continue without one.");
+        return;
+      }
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
         quality: 0.8,
       });
       if (result.canceled) return;
       const asset = result.assets?.[0];
-      if (!asset?.uri) return;
-      setImageUri(asset.uri);
-      setImageMimeType(asset.mimeType ?? null);
-    } catch { /* default adlawatt-icon used */ }
-  }, []);
+      if (!asset?.uri) {
+        setImageError("No photo was captured. Please try again.");
+        return;
+      }
+      onImageChange(asset.uri, asset.mimeType ?? null);
+    } catch (error) {
+      console.error("Camera capture failed", error);
+      setImageError("Couldn't open the camera. Please try again.");
+    }
+  }, [onImageChange]);
 
   const handleSubmitDetected = useCallback(() => {
     if (!canSubmitDetected || submitting) return;
@@ -735,7 +787,7 @@ function RegisterForm({
       {/* ELECTRONICS NAME (strict; empty when detected; user types) */}
       <View>
         <AppText style={styles.fieldLabel}>Electronics Name <AppText style={styles.required}>*</AppText></AppText>
-        <TextInput style={styles.input} value={name} onChangeText={(t) => setName(sanitizeName(t))} maxLength={NAME_MAX} placeholder="e.g., Stand Fan, Laptop, TV" placeholderTextColor={colors.textSecondary} accessibilityLabel="Electronics Name" autoCapitalize="words" />
+        <TextInput style={styles.input} value={name} onChangeText={(t) => onNameChange(sanitizeName(t))} maxLength={NAME_MAX} placeholder="e.g., Stand Fan, Laptop, TV" placeholderTextColor={colors.textSecondary} accessibilityLabel="Electronics Name" autoCapitalize="words" />
       </View>
 
       {/* HARDWARE WATTS — READ ONLY */}
@@ -767,6 +819,7 @@ function RegisterForm({
         </View>
       </View>
 
+      {imageError ? <AppText style={styles.notAdvisableTag} accessibilityRole="alert">{imageError}</AppText> : null}
       {submitError ? <AppText style={styles.notAdvisableTag} accessibilityRole="alert">{submitError}</AppText> : null}
       {submitting ? <AppText style={styles.savingText}>Saving electronics...</AppText> : null}
 

@@ -93,6 +93,7 @@ jest.mock("@/context/MonitoringContext", () => ({
       watt_hours: 600,
       voltage: 12,
       dod_status: null,
+      time_remaining: "2h 30m",
       last_seen: new Date().toISOString(),
     },
     stale: false,
@@ -175,15 +176,18 @@ describe("ElectronicsScreen summary + advisory guide (no Unplug)", () => {
 
     // Summary card replaces the old "Currently Plugged In" card.
     expect(text).toContain("Plugged-In Summary");
-    expect(text).toContain("600 Wh");
-    expect(text).toContain("71 W");
+    expect(text).toContain("600.00 Wh");
+    expect(text).toContain("71.00 W");
     expect(text).toContain("2 plugged");
+    // Time Left mirrors the Battery Bank firmware time_remaining.
+    expect(text).toContain("2h 30m");
+    expect(text).toContain("~2h 30m remaining");
     expect(text).not.toContain("Currently Plugged In");
 
     // Advisory guide: status + detected watts + runtime.
     expect(text).toContain("Electronics Advisory Guide");
     expect(text).toContain("Laptop");
-    expect(text).toContain("Detected 65 W");
+    expect(text).toContain("Detected 65.00 W");
     expect(text).toContain("Safe");
 
     // The plug-in lifecycle is zero-load driven; there is no
@@ -224,8 +228,8 @@ describe("ElectronicsScreen summary + advisory guide (no Unplug)", () => {
 
     const text = renderedText(tree);
     expect(text).toContain("SAFE");
-    expect(text).toContain("50 W");
-    expect(text).toContain("Battery remaining: 600 Wh");
+    expect(text).toContain("50.00 W");
+    expect(text).toContain("Battery remaining: 600.00 Wh");
     expect(text).toContain("If plugged:");
 
     await act(async () => { tree.unmount(); });
