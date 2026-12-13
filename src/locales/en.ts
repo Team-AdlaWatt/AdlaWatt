@@ -556,6 +556,10 @@ const en = {
       dev3Bio:
         "Studies the system's incoming sensor data, from solar generation and electronics power draw to battery performance, turning those readings into insights that improve system efficiency and keep the electronics recommendations accurate.",
       contactDetails: "Contact Details",
+      pillMonitor: "Monitor",
+      pillRecommend: "Recommend",
+      pillProtect: "Protect",
+      emailLabel: "Email",
     },
     manual: {
       title: "User Manual",

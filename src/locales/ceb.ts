@@ -575,6 +575,10 @@ const ceb = {
       dev3Bio:
         "Nagtuon sa mosulod nga sensor data sa system, gikan sa solar generation ug electronics power draw hangtod sa performance sa baterya, ug gihimong insights kini aron mapalambo ang efficiency sa system ug mapabiling tukma ang electronics recommendations.",
       contactDetails: "Contact Details",
+      pillMonitor: "Subay",
+      pillRecommend: "Rekomenda",
+      pillProtect: "Panalipdi",
+      emailLabel: "Email",
     },
     manual: {
       title: "User Manual",

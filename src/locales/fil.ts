@@ -575,6 +575,10 @@ const fil = {
       dev3Bio:
         "Pinag-aaralan ang pumapasok na sensor data ng system, mula sa solar generation at electronics power draw hanggang sa performance ng baterya, at ginagawang insights ang mga ito upang mapabuti ang efficiency ng system at mapanatiling tumpak ang electronics recommendations.",
       contactDetails: "Contact Details",
+      pillMonitor: "Subaybayan",
+      pillRecommend: "Rekomendasyon",
+      pillProtect: "Protektahan",
+      emailLabel: "Email",
     },
     manual: {
       title: "User Manual",
