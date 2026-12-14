@@ -311,8 +311,7 @@ Menu → **Add Device** connects and sets up your AdlaWatt monitoring device.
 1. Turn on **Bluetooth** and allow permission. Keep your AdlaWatt device **powered on and nearby**.
 2. Tap **Scan for Devices**, then select your AdlaWatt device. Tap **Scan Again** if it is not listed.
 3. Under **Wi-Fi Configuration**, enter **Network Name (SSID)** and **Wi-Fi Password**.
-4. Under **Account**, confirm **Monitoring assignment verified**.
-5. Tap **Send Configuration** and wait for **Configuration saved successfully**.
+4. Tap **Send Configuration** and wait for **Configuration saved successfully**.
 
 If setup fails, check your Wi-Fi details and Bluetooth, then tap **Retry** or **Send Configuration** again. See Section 13 for troubleshooting.
 
@@ -361,7 +360,7 @@ Confirm the email verification is done, check caps lock, and note that too many 
 Check Bluetooth is on and permission is allowed. Keep your AdlaWatt device powered on and nearby, then tap **Scan for Devices** or **Scan Again**. If it still does not appear, check the unit's power, then retry.
 
 **Wi-Fi setup or provisioning failed.**
-Confirm your **Network Name (SSID)** and **Wi-Fi Password**, Bluetooth is ready, the device is powered and nearby, and **Monitoring assignment verified**. Check your Wi-Fi connection, then tap **Retry** or **Send Configuration** again.
+Confirm your **Network Name (SSID)** and **Wi-Fi Password**, Bluetooth is ready, and the device is powered and nearby. Check your Wi-Fi connection, then tap **Retry** or **Send Configuration** again.
 
 **Who do I contact?**
 This manual covers app operation. For hardware faults (damaged panel, enclosure, outlet) or account issues you cannot resolve above, contact the AdlaWatt research team at Northern Bukidnon State College — see the **About Us** screen in the app.

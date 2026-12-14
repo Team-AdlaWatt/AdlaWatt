@@ -2,22 +2,20 @@
 
 This is the current AW-01 provisioning contract implemented in the AdlaWatt mobile app. Use this as the source of truth when generating or updating the ESP32 firmware (maintained outside this repository).
 
-The ESP32 must not call Supabase. Supabase authentication and `monitor_id` assignment are handled only by the mobile app. Any signed-in user can provision a nearby device with their own `monitor_id` over BLE.
+The ESP32 must not call Supabase. Supabase authentication and `monitor_id` assignment are handled only by the mobile app. Any signed-in user can provision a nearby device over BLE. When the account already has a monitoring assignment, the app includes its `monitor_id`; accounts without one provision with Wi-Fi credentials only.
 
 ## 1. Applied app-side flow
 
 The mobile app now does the following:
 
 1. Uses the existing authenticated session.
-2. Resolves `monitor_id` from `public.monitoring` for the currently authenticated `user_id`.
-3. Requires exactly one monitoring row for that user.
-4. Rejects missing sessions, missing rows, duplicate rows, query errors, and invalid IDs.
-5. Requires `monitor_id` to be an integer, greater than `0`, and less than or equal to `4294967295`.
-6. Opens BLE only after the monitoring ID is verified.
-7. Scans/filters for the exact advertised name `AdlaWatt-AW-01`.
-8. Connects, discovers services/characteristics, subscribes to TX notifications, then writes the provisioning payload to RX.
-9. Treats `wifi_lost` as a warning, not a failure.
-10. Validates the `configured` acknowledgment before showing success.
+2. Looks up the account's `monitor_id` on a best-effort basis when a monitoring row exists. It never blocks provisioning while looking it up.
+3. Scans/filters for the exact advertised name `AdlaWatt-AW-01`.
+4. Connects, discovers services/characteristics, subscribes to TX notifications, then writes the provisioning payload to RX.
+5. Treats `wifi_lost` as a warning, not a failure.
+6. Validates the `configured` acknowledgment before showing success.
+
+`monitor_id` is optional in the payload. The Add Device screen no longer requires a monitoring assignment before sending Wi-Fi configuration.
 
 ## 2. BLE contract
 
@@ -59,13 +57,13 @@ The app confirms connection accuracy using the real BLE lifecycle, not OS pairin
 2. `subscribed` is shown only after TX notification subscription resolves.
 3. `writing` is shown only after the payload is built and immediately before RX write.
 4. Firmware `received` confirms the complete JSON was accepted.
-5. Firmware `configured` with the matching `device_id` and `monitor_id` confirms provisioning success.
+5. Firmware `configured` with the matching `device_id` confirms provisioning success. If a `monitor_id` was sent, it must match too.
 
 `connected`, `subscribed`, and `writing` are app-only UI stages. Firmware must not send them as status tokens.
 
 ## 3. Provisioning payload sent by the app
 
-The app sends this exact JSON structure:
+The app sends this JSON structure:
 
 ```json
 {
@@ -79,12 +77,14 @@ The app sends this exact JSON structure:
 
 Rules:
 
-- `monitor_id` is a JSON number, never a string.
+- `monitor_id` is optional. It is included only when the account already has a monitoring assignment.
+- When the account has no monitoring assignment, the app sends the same object **without** the `monitor_id` key. The firmware must accept that payload and provision Wi-Fi only.
+- `monitor_id`, when present, is a JSON number, never a string.
 - `device_code` and `device_id` are fixed strings.
 - No Supabase URL, access token, service key, user ID, or other account data is sent over BLE.
 - The payload may arrive in multiple BLE write chunks. The firmware must accumulate chunks until a complete JSON object is received.
 - The firmware should ignore new provisioning writes while provisioning is already in progress.
-- For verification, ESP32 `Serial` output should show the received `device_id`, `monitor_id`, SSID, and password length, but never the password itself.
+- For verification, ESP32 `Serial` output should show the received `device_id`, `monitor_id` (or `none`), SSID, and password length, but never the password itself.
 
 ## 4. Firmware validation requirements
 
@@ -94,8 +94,8 @@ The ESP32 must validate:
 - `device_id == "AW-01"`
 - `wifi_ssid` length is 1 to 32 bytes
 - `wifi_password` length is 0 to 64 bytes
-- `monitor_id` is an integer greater than `0`
-- `monitor_id` is less than or equal to `4294967295`
+- `monitor_id` is optional; when the key is present it must be an integer greater than `0` and less than or equal to `4294967295`
+- A missing `monitor_id` is valid and must not fail validation
 
 If validation fails, notify:
 
@@ -128,7 +128,7 @@ monitor_id
 device_id
 ```
 
-Only save `monitor_id` after Wi-Fi succeeds and the configuration is verified. A later BLE provisioning write may replace the saved Wi-Fi config and `monitor_id`.
+Only save `monitor_id` when it was received. A later BLE provisioning write may replace the saved Wi-Fi config and `monitor_id`.
 
 If saving or verification fails, roll back to the previous configuration and notify:
 
@@ -201,15 +201,16 @@ For successful provisioning, the firmware should send:
 {
   "status": "configured",
   "device_id": "AW-01",
-  "monitor_id": <the same monitor_id that was received and saved>
+  "monitor_id": <the monitor_id that was received and saved, omit when none was sent>
 }
 ```
 
 The app validates:
 
-- If `monitor_id` is present, it must match the ID originally sent.
+- If the app sent a `monitor_id`, a returned `monitor_id` must match it.
+- If no `monitor_id` was sent, the app does not perform a monitor check.
 - If `device_id` is present, it must equal `AW-01`.
-- If either field mismatches, the app reports failure and does not show success.
+- If either checked field mismatches, the app reports failure and does not show success.
 - Plain-text `configured` is still accepted for compatibility, but JSON acknowledgment is preferred.
 
 ## 9. Failure handling
@@ -273,11 +274,11 @@ The firmware should keep Wi-Fi connection attempts short enough to finish within
 Development builds record a credential-safe trace for provisioning:
 
 - provisioning start and selected peripheral id;
-- authenticated monitor assignment lookup status and resolved monitor id;
+- `monitor_id` included in the payload, when the account has one;
 - discovered service, RX, and TX characteristic presence;
 - negotiated MTU, chunk size, and chunk count;
 - TX subscription completion;
-- payload byte length, `device_id`, `monitor_id`, SSID byte length, and password byte length;
+- payload byte length, `device_id`, `monitor_id` (or `none`), SSID byte length, and password byte length;
 - RX write invocation, completion, and native error code;
 - status notification token, length, and ack validity;
 - cleanup reason and disconnect attempt.
@@ -293,7 +294,7 @@ The app maps common BLE failures to actionable UI messages:
 - `DISCONNECTED`: GATT link dropped during setup.
 - `GATT_ERROR`: device rejected the write or another ATT/GATT error occurred.
 
-The monitor assignment lookup has a 12-second deadline. If retries are exhausted, the Add Device screen shows a manual assignment retry button instead of leaving the user blocked.
+Provisioning no longer waits on a monitor assignment lookup, so there is no assignment retry step in the Add Device screen.
 
 ## 12. What the ESP32 must not do
 
@@ -302,6 +303,7 @@ The monitor assignment lookup has a 12-second deadline. If retries are exhausted
 - Do not call Supabase REST directly.
 - Do not generate a random `monitor_id`.
 - Do not use a hardcoded `monitor_id`.
+- Do not reject a payload that omits `monitor_id`; provision Wi-Fi only.
 - Do not send user/account data over BLE.
 - Do not log the Wi-Fi password to Serial.
 - Do not send status tokens outside the accepted list.

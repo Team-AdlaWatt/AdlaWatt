@@ -401,26 +401,10 @@ const en = {
       wifiPasswordRequired: "Enter your Wi-Fi password.",
       accountSection: "Account",
       loggedInAs: "Logged in as",
-      assignmentCheckingUser: "Checking your account...",
-      assignmentChecking: "Retrieving your monitoring assignment...",
-      assignmentVerified: "Monitoring assignment verified",
-      assignmentMissing:
-        "No monitoring assignment found for this account.",
-      assignmentError:
-        "Unable to verify your monitoring assignment.",
-      assignmentSessionExpired:
-        "Your session is unavailable or has expired. Sign in again and try again.",
-      assignmentQueryFailed:
-        "Unable to retrieve your monitoring assignment. We'll retry automatically.",
-      assignmentAmbiguous:
-        "Your monitoring assignment could not be determined. Please contact support.",
-      assignmentInvalid:
-        "Your monitoring assignment is invalid. Please contact support.",
       loginRequired: "Sign in to configure a device.",
       send: "Send Configuration",
       sending: "Sending...",
       retry: "Retry",
-      assignmentRetry: "Retry assignment",
       routeErrorTitle:
         "This screen could not be displayed.",
       routeErrorBody:
@@ -478,7 +462,7 @@ const en = {
       status_connecting: "Connecting to device",
       status_connected: "Connected to AW-01 over Bluetooth",
       status_subscribed: "Device status notifications are ready",
-      status_writing: "Sending Wi-Fi configuration and monitor ID to AW-01",
+      status_writing: "Sending Wi-Fi configuration to AW-01",
       status_received: "Configuration received by device",
       status_busy: "Device is processing the request",
       status_wifi_connected: "Device connected to Wi-Fi",

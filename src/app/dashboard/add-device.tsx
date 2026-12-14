@@ -37,6 +37,7 @@ import { Control, Touch, useScreenPadding } from "@/constants/sizing";
 import { DashboardMedium } from "@/constants/dashboardMedium";
 import { useAuth } from "@/context/AuthContext";
 import { useMonitoringContext } from "@/context/MonitoringContext";
+import { getMonitorIdForUser } from "@/services/monitoringService";
 import {
   useAppColors,
   type AppColors,
@@ -64,21 +65,8 @@ import {
   type ScannedDevice,
   type UiStatus,
 } from "@/services/provisioningBleService";
-import {
-  resolveProvisioningMonitorIdForUser,
-  type ProvisioningMonitorAssignment,
-} from "@/services/monitoringService";
 import type { BlePermissions, BleState } from "expo-ble-kit";
 
-type AssignmentState =
-  | "checking_user"
-  | "session_expired"
-  | "retrieving"
-  | "found"
-  | "not_found"
-  | "query_failed"
-  | "ambiguous"
-  | "invalid";
 type ToneKey = "nominal" | "elevated" | "critical";
 type ScanPhase = "idle" | "scanning" | "completed_empty" | "devices_found";
 
@@ -212,35 +200,6 @@ function displayStatusKey(status: UiStatus): string {
   return `status_${status}`;
 }
 
-function assignmentDetailKey(
-  status: ProvisioningMonitorAssignment["status"],
-): string {
-  switch (status) {
-    case "session_expired":
-      return "dashboard.addDevice.assignmentSessionExpired";
-    case "not_found":
-      return "dashboard.addDevice.assignmentMissing";
-    case "query_failed":
-      return "dashboard.addDevice.assignmentQueryFailed";
-    case "ambiguous":
-      return "dashboard.addDevice.assignmentAmbiguous";
-    case "invalid":
-    case "found":
-    default:
-      return "dashboard.addDevice.assignmentInvalid";
-  }
-}
-
-function assignmentStateDetailKey(state: AssignmentState): string {
-  if (state === "checking_user") {
-    return "dashboard.addDevice.assignmentCheckingUser";
-  }
-  if (state === "retrieving") {
-    return "dashboard.addDevice.assignmentChecking";
-  }
-  return assignmentDetailKey(state);
-}
-
 function validationDetailKey(
   issue: ProvisioningValidationIssue,
 ): string {
@@ -285,7 +244,7 @@ export default function AddDeviceScreen() {
   const { t } = useTranslation();
   const colors = useAppColors();
   const screenPadding = useScreenPadding();
-  const { user, profileUsername, isLoaded } = useAuth();
+  const { user, profileUsername } = useAuth();
   const {
     monitoring,
     deviceOnline,
@@ -308,47 +267,46 @@ export default function AddDeviceScreen() {
     password?: string;
   }>({});
 
-  const [resolvedAssignment, setResolvedAssignment] = useState<{
-    userId: string;
-    retryKey: number;
-    result: ProvisioningMonitorAssignment;
-  } | null>(null);
-  const [assignmentRetryKey, setAssignmentRetryKey] = useState(0);
-  const [assignmentRetryExhaustedFor, setAssignmentRetryExhaustedFor] =
-    useState<{
-      userId: string;
-      retryKey: number;
-    } | null>(null);
-
-  const assignmentRequestSeqRef = useRef(0);
-  const assignmentFailureRetriesRef = useRef(0);
   const sendInFlightRef = useRef(false);
 
-  const currentUserId = user?.id ?? null;
-  const isAssignmentResolvedForCurrent =
-    !!currentUserId &&
-    resolvedAssignment?.userId === currentUserId &&
-    resolvedAssignment.retryKey === assignmentRetryKey;
-  const assignmentState: AssignmentState = !isLoaded
-    ? "checking_user"
-    : !currentUserId
-      ? "session_expired"
-      : isAssignmentResolvedForCurrent
-        ? resolvedAssignment.result.status
-        : "retrieving";
-  const effectiveMonitorId =
-    isAssignmentResolvedForCurrent &&
-    resolvedAssignment.result.status === "found"
-      ? resolvedAssignment.result.monitorId
+  // Optional: accounts that already have a monitoring row keep sending its
+  // monitor_id. Accounts without one provision with Wi-Fi credentials only.
+  // This lookup is best-effort and never blocks the send button.
+  const [monitorAssignment, setMonitorAssignment] = useState<{
+    userId: string;
+    monitorId: number | null;
+  } | null>(null);
+
+  useEffect(() => {
+    const userId = user?.id;
+
+    if (!userId) {
+      return;
+    }
+
+    let active = true;
+
+    void getMonitorIdForUser(userId)
+      .then((resolved) => {
+        if (active) {
+          setMonitorAssignment({ userId, monitorId: resolved });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setMonitorAssignment({ userId, monitorId: null });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
+  const monitorId =
+    monitorAssignment && monitorAssignment.userId === user?.id
+      ? monitorAssignment.monitorId
       : null;
-  const assignmentReady =
-    assignmentState === "found" && effectiveMonitorId != null;
-  const assignmentLoading =
-    assignmentState === "checking_user" || assignmentState === "retrieving";
-  const assignmentRetryExhausted =
-    !!currentUserId &&
-    assignmentRetryExhaustedFor?.userId === currentUserId &&
-    assignmentRetryExhaustedFor.retryKey === assignmentRetryKey;
 
   const [bleState, setBleState] = useState<BleState | "checking">("checking");
   const [blePermissions, setBlePermissions] =
@@ -513,101 +471,6 @@ export default function AddDeviceScreen() {
       // Keep selected device and inputs, but block actions.
     }
   }, [operationBusy, readiness, scanPhase, stopProvisioning, stopScan]);
-
-  useEffect(() => {
-    if (!isLoaded || !currentUserId) {
-      return;
-    }
-
-    if (resolvedAssignment && resolvedAssignment.userId !== currentUserId) {
-      assignmentFailureRetriesRef.current = 0;
-    }
-
-    if (
-      resolvedAssignment?.userId === currentUserId &&
-      resolvedAssignment.retryKey === assignmentRetryKey
-    ) {
-      return;
-    }
-
-    const requestSeq = ++assignmentRequestSeqRef.current;
-    const targetUserId = currentUserId;
-    const targetRetryKey = assignmentRetryKey;
-    let cancelled = false;
-
-    void (async () => {
-      const result = await resolveProvisioningMonitorIdForUser(targetUserId);
-      if (cancelled || assignmentRequestSeqRef.current !== requestSeq) {
-        return;
-      }
-      if (__DEV__) {
-        console.debug("[add-device] monitor_assignment", {
-          user_present: true,
-          status: result.status,
-          monitor_id: result.status === "found" ? result.monitorId : null,
-        });
-      }
-      if (result.status === "found") {
-        assignmentFailureRetriesRef.current = 0;
-        setAssignmentRetryExhaustedFor(null);
-      }
-      setResolvedAssignment({
-        userId: targetUserId,
-        retryKey: targetRetryKey,
-        result,
-      });
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [assignmentRetryKey, currentUserId, isLoaded, resolvedAssignment]);
-
-  useEffect(() => {
-    if (!isLoaded || !currentUserId || assignmentLoading || assignmentReady) {
-      return;
-    }
-
-    if (assignmentFailureRetriesRef.current >= 2) {
-      setAssignmentRetryExhaustedFor({
-        userId: currentUserId,
-        retryKey: assignmentRetryKey,
-      });
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      assignmentFailureRetriesRef.current += 1;
-      if (assignmentFailureRetriesRef.current >= 2) {
-        setAssignmentRetryExhaustedFor({
-          userId: currentUserId,
-          retryKey: assignmentRetryKey + 1,
-        });
-      }
-      setResolvedAssignment(null);
-      setAssignmentRetryKey((current) => current + 1);
-    }, 400 * (assignmentFailureRetriesRef.current + 1));
-
-    return () => clearTimeout(timer);
-  }, [
-    assignmentLoading,
-    assignmentReady,
-    assignmentRetryKey,
-    assignmentState,
-    currentUserId,
-    isLoaded,
-  ]);
-
-  const handleRetryAssignment = useCallback(() => {
-    if (!currentUserId) {
-      return;
-    }
-
-    assignmentFailureRetriesRef.current = 0;
-    setAssignmentRetryExhaustedFor(null);
-    setResolvedAssignment(null);
-    setAssignmentRetryKey((current) => current + 1);
-  }, [currentUserId]);
 
   const openBluetoothSettings = async () => {
     try {
@@ -800,23 +663,7 @@ export default function AddDeviceScreen() {
     }, PROVISIONING_TIMEOUT_MS);
 
     try {
-      const authUserId = user?.id ?? null;
-
-      if (!authUserId) {
-        setStatus("error");
-        setStatusDetail(t("dashboard.addDevice.assignmentSessionExpired"));
-        return;
-      }
-
       stopProvisioning();
-
-      if (!assignmentReady || effectiveMonitorId == null) {
-        setStatus("error");
-        setStatusDetail(t(assignmentStateDetailKey(assignmentState)));
-        return;
-      }
-
-      const monitorId = effectiveMonitorId;
 
       if (__DEV__) {
         console.debug("[add-device] send_start", {
@@ -938,45 +785,9 @@ export default function AddDeviceScreen() {
     !operationBusy &&
     !sendBusy &&
     !!selectedDevice &&
-    assignmentReady &&
     !!ssid.trim() &&
     !!password &&
     isReady;
-
-  const accountContent: React.ReactNode = assignmentLoading ? (
-    <View style={styles.inlineRow}>
-      <ActivityIndicator size="small" color={colors.accentContent} />
-      <AppText variant="caption" style={styles.inlineText}>
-        {t(
-          assignmentState === "checking_user"
-            ? "dashboard.addDevice.assignmentCheckingUser"
-            : "dashboard.addDevice.assignmentChecking",
-        )}
-      </AppText>
-    </View>
-  ) : assignmentReady ? (
-    <View style={styles.inlineRow}>
-      <Ionicons
-        name="checkmark-circle-outline"
-        size={Touch.iconInline}
-        color={colors.primary}
-      />
-      <AppText variant="caption" style={styles.inlineText}>
-        {t("dashboard.addDevice.assignmentVerified")}
-      </AppText>
-    </View>
-  ) : (
-    <View style={styles.inlineRow}>
-      <Ionicons
-        name="information-circle-outline"
-        size={Touch.iconInline}
-        color={colors.textSecondary}
-      />
-      <AppText variant="caption" style={styles.inlineText}>
-        {t(assignmentStateDetailKey(assignmentState))}
-      </AppText>
-    </View>
-  );
 
   const showTurnOn = readiness === "poweredOff" && Platform.OS === "android";
 
@@ -1363,19 +1174,6 @@ export default function AddDeviceScreen() {
           <AppText variant="body" style={styles.accountName}>
             {profileUsername ?? user?.email ?? "-"}
           </AppText>
-          {accountContent}
-          {!assignmentLoading &&
-          !assignmentReady &&
-          assignmentRetryExhausted &&
-          !!currentUserId &&
-          assignmentState !== "session_expired" ? (
-            <View style={styles.retryArea}>
-              <AppButton
-                title={t("dashboard.addDevice.assignmentRetry")}
-                onPress={handleRetryAssignment}
-              />
-            </View>
-          ) : null}
         </View>
 
         {showOperationStatus ? (
@@ -1432,9 +1230,7 @@ export default function AddDeviceScreen() {
               onPress={() => {
                 void handleSend();
               }}
-              disabled={
-                !selectedDevice || effectiveMonitorId == null || !isReady
-              }
+              disabled={!selectedDevice || !isReady}
             />
           </View>
         ) : null}

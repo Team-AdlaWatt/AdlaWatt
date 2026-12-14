@@ -421,26 +421,10 @@ const ceb = {
       wifiPasswordRequired: "Isulod ang password sa imong Wi-Fi.",
       accountSection: "Account",
       loggedInAs: "Naka-log in isip",
-      assignmentCheckingUser: "Gisusi ang imong account...",
-      assignmentChecking: "Gikuha ang imong monitoring assignment...",
-      assignmentVerified: "Na-verify ang monitoring assignment",
-      assignmentMissing:
-        "Walay monitoring assignment para sa account niini.",
-      assignmentError:
-        "Dili ma-verify ang imong monitoring assignment.",
-      assignmentSessionExpired:
-        "Dili magamit o nahuman na ang imong session. Pag-sign in pag-usab ug sulayi pag-usab.",
-      assignmentQueryFailed:
-        "Dili makuha ang imong monitoring assignment. Awtomatiko kami mosulay pag-usab.",
-      assignmentAmbiguous:
-        "Dili matino ang imong monitoring assignment. Palihug kontaka ang suporta.",
-      assignmentInvalid:
-        "Dili balido ang imong monitoring assignment. Palihug kontaka ang suporta.",
       loginRequired: "Mag-sign in aron mag-configure ug device.",
       send: "Ipadala ang Configuration",
       sending: "Gipapadala...",
       retry: "Sulayi Pag-usab",
-      assignmentRetry: "Sulayi pag-usab ang assignment",
       routeErrorTitle:
         "Dili maipakita kini nga screen.",
       routeErrorBody:
@@ -498,7 +482,7 @@ const ceb = {
       status_connecting: "Nagkonekta sa device",
       status_connected: "Konektado sa AW-01 pinaagi sa Bluetooth",
       status_subscribed: "Andam na ang status notifications sa device",
-      status_writing: "Gipapadala ang configuration sa Wi-Fi ug monitor ID sa AW-01",
+      status_writing: "Gipapadala ang configuration sa Wi-Fi sa AW-01",
       status_received: "Nadawat sa device ang configuration",
       status_busy: "Giproseso sa device ang request",
       status_wifi_connected: "Nakakonekta ang device sa Wi-Fi",

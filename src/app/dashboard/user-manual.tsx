@@ -925,8 +925,7 @@ export default function UserManualScreen() {
             <Step n="1" text="Turn on Bluetooth and allow permission; keep your AdlaWatt device powered on and nearby." />
             <Step n="2" text="Tap Scan for Devices, then select your AdlaWatt device. Tap Scan Again if it is not listed." />
             <Step n="3" text="Under Wi-Fi Configuration, enter Network Name (SSID) and Wi-Fi Password." />
-            <Step n="4" text="Under Account, confirm Monitoring assignment verified." />
-            <Step n="5" text="Tap Send Configuration and wait for Configuration saved successfully." />
+            <Step n="4" text="Tap Send Configuration and wait for Configuration saved successfully." />
             <ManualCallout kind="note">
               If setup fails, check your
               Wi-Fi details and Bluetooth,
@@ -1051,7 +1050,7 @@ export default function UserManualScreen() {
             <Faq
               id="q10"
               q="Wi-Fi setup or provisioning failed?"
-              a="Confirm the Network Name (SSID) and Wi-Fi Password, Bluetooth is ready, the device is powered and nearby, and Monitoring assignment verified. Check your Wi-Fi connection, then tap Retry or Send Configuration again."
+              a="Confirm the Network Name (SSID) and Wi-Fi Password, Bluetooth is ready, and the device is powered and nearby. Check your Wi-Fi connection, then tap Retry or Send Configuration again."
               openRow={openRow}
               onToggle={toggleRow}
             />
