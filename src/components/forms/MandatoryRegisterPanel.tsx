@@ -233,12 +233,17 @@ export default function MandatoryRegisterPanel({
   const [detectedImageMimeType, setDetectedImageMimeType] = useState<string | null>(null);
 
   const detectionId = detection?.id ?? null;
-  useEffect(() => {
-    // New detection = fresh form (RegisterForm also remounts by key).
+  const [lastDetectionId, setLastDetectionId] = useState(detectionId);
+
+  // New detection = fresh form (RegisterForm also remounts by key).
+  // Adjusted during render (React's "state reset on prop change"
+  // pattern) instead of synchronously inside an effect.
+  if (lastDetectionId !== detectionId) {
+    setLastDetectionId(detectionId);
     setDetectedName("");
     setDetectedImageUri(null);
     setDetectedImageMimeType(null);
-  }, [detectionId]);
+  }
 
   const clearReopen = useCallback(() => {
     if (reopenTimerRef.current) { clearTimeout(reopenTimerRef.current); reopenTimerRef.current = null; }

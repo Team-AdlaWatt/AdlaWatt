@@ -71,6 +71,10 @@ export function CriticalWarningProvider({
     recovering: false,
   });
 
+  // Hoisted so the memo dependency is exactly the value the callback
+  // reads (the compiler infers `monitoring` otherwise).
+  const batteryLevel = monitoring?.battery_level;
+
   // Percentage-only rule for the "Unplug unnecessary electronics"
   // panel: shown at or below the 20% reserve floor, gone above
   // it. Voltage/DoD protection banners are unaffected (they are
@@ -81,13 +85,13 @@ export function CriticalWarningProvider({
     }
 
     const soc =
-      typeof monitoring?.battery_level === "number" &&
-      Number.isFinite(monitoring.battery_level)
-        ? monitoring.battery_level
+      typeof batteryLevel === "number" &&
+      Number.isFinite(batteryLevel)
+        ? batteryLevel
         : null;
 
     return soc !== null && soc <= ENERGY_CUTOFF_SOC;
-  }, [dbReadingFresh, monitoring?.battery_level]);
+  }, [batteryLevel, dbReadingFresh]);
 
   useEffect(() => {
     if (!dbReadingFresh) {

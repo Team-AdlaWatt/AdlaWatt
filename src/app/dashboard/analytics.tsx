@@ -161,36 +161,53 @@ type PeakCardState = {
   message?: string;
 };
 
+// The fetched result is tagged with the `frequency#refreshNonce` key it
+// belongs to. "Loading" is then derived during render (result for this
+// key not here yet) instead of written synchronously from the effect.
+type PeakCardResult = {
+  key: string;
+  status: "error" | "ready";
+  points: AnalyticsPeakPoint[];
+  message?: string;
+};
+
 function useAnalyticsPeakCard(
   frequency: ChartFrequency,
   refreshNonce: number,
 ): PeakCardState {
-  const [state, setState] = useState<PeakCardState>({
-    status: "loading",
-    points: [],
-  });
+  const key = `${frequency}#${refreshNonce}`;
+  const [result, setResult] = useState<PeakCardResult | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setState((prev) => ({ ...prev, status: "loading" }));
-    void fetchAnalyticsPeakSeries(frequency).then((result) => {
+    void fetchAnalyticsPeakSeries(frequency).then((fetched) => {
       if (cancelled) return;
-      if (result.status === "ok") {
-        setState({ status: "ready", points: result.points });
+      if (fetched.status === "ok") {
+        setResult({ key, status: "ready", points: fetched.points });
       } else {
-        setState({
+        setResult({
+          key,
           status: "error",
           points: [],
-          message: result.message,
+          message: fetched.message,
         });
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [frequency, refreshNonce]);
+  }, [frequency, key]);
 
-  return state;
+  if (result === null || result.key !== key) {
+    // A refresh keeps the last series on screen while it reloads.
+    return { status: "loading", points: result?.points ?? [] };
+  }
+
+  return {
+    status: result.status,
+    points: result.points,
+    message: result.message,
+  };
 }
 
 /* ============================================================
@@ -280,8 +297,6 @@ export default function AnalyticsScreen() {
   // span; `ANALYTICS_MAX_ROWS` cap + paginated + timed fetch.
   const loadAnalytics = useCallback(async () => {
     const requestId = ++analyticsRequestRef.current;
-    // Pull-to-refresh also re-fetches the two RPC peak charts.
-    setPeakRefreshNonce((n) => n + 1);
     const { monitoringHistory: monitoringRows } = await loadAnalyticsData({
       start: new Date(0),
       end: new Date(),
@@ -291,11 +306,19 @@ export default function AnalyticsScreen() {
     }
   }, []);
 
+  // Pull-to-refresh also re-fetches the two RPC peak charts. The nonce
+  // bump lives here (not in `loadAnalytics`) so the mount effect only
+  // loads history, and mount does not fetch each peak series twice.
+  const refreshAll = useCallback(async () => {
+    setPeakRefreshNonce((n) => n + 1);
+    await loadAnalytics();
+  }, [loadAnalytics]);
+
   useEffect(() => {
     void loadAnalytics();
   }, [loadAnalytics]);
 
-  const { refreshing, onRefresh } = usePullToRefresh(loadAnalytics);
+  const { refreshing, onRefresh } = usePullToRefresh(refreshAll);
 
   useEffect(() => {
     const scrollListenerId = scrollOffset.addListener(({ value }) => {

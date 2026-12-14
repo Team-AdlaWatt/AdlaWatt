@@ -369,13 +369,13 @@ describe("recommendElectronics", () => {
   });
 
   test("moderate draw lands in care band", () => {
-    // usableWh 604.8; battery-side 72.7W -> ratio ~0.12 (10-25% band).
+    // usableWh 604.8; battery-side 125W -> ratio ~0.21 (10-25% band).
     const result = recommendElectronics(
       healthyBattery,
       {
-        id: "fan",
-        name: "Stand Fan",
-        wattage: "45-75W",
+        id: "mini-refrigerator",
+        name: "Mini Refrigerator",
+        wattage: "100-150W",
       },
     );
 

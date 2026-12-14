@@ -105,24 +105,32 @@ function AdvisoryImage({
   style: any;
 }) {
   const [failedUri, setFailedUri] = useState<string | null>(null);
-  const [resolvedUri, setResolvedUri] = useState<string | null>(null);
+  // Signed URL tagged with the raw value it belongs to, so switching
+  // items derives `resolvedUri` back to null without an effect reset.
+  const [resolved, setResolved] = useState<{
+    raw: string;
+    url: string | null;
+  } | null>(null);
+
+  const raw = item.imageUrl ?? null;
+  const needsResolve = !!raw && item.source !== "catalog";
 
   useEffect(() => {
-    let cancelled = false;
-    const raw = item.imageUrl ?? null;
-    if (!raw || item.source === "catalog") {
-      setResolvedUri(null);
-      return;
-    }
+    if (!needsResolve || raw === null) return;
 
-    void resolveElectronicsPhotoUrl(raw).then((url) => {
-      if (!cancelled) setResolvedUri(url);
+    const target = raw;
+    let cancelled = false;
+    void resolveElectronicsPhotoUrl(target).then((url) => {
+      if (!cancelled) setResolved({ raw: target, url });
     });
 
     return () => {
       cancelled = true;
     };
-  }, [item.imageUrl, item.source]);
+  }, [item.source, needsResolve, raw]);
+
+  const resolvedUri =
+    needsResolve && resolved?.raw === raw ? resolved.url : null;
 
   const fallback = CATALOG_IMAGES["default"];
   const base = imageSourceFor(item);
