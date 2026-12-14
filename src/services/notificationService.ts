@@ -32,6 +32,7 @@ import {
   type ResilientSubscription,
 } from "@/services/realtimeResubscribe";
 import { sendAlertEmail } from "@/services/alertEmailService";
+import { presentOsNotification } from "@/services/osNotifications";
 import {
   type NotificationType,
 } from "@/types/notifications";
@@ -656,6 +657,7 @@ const createNotification = async (
     `Notification created: ${rule.title}`,
   );
   maybeSendAlertEmail(userId, rule);
+  void presentOsNotification(rule);
 
   return true;
 };
@@ -887,6 +889,7 @@ const createNotificationWithCooldown =
     );
 
     maybeSendAlertEmail(userId, rule);
+    void presentOsNotification(rule);
 
     return true;
   };

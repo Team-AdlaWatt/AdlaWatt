@@ -37,6 +37,10 @@ jest.mock("@/services/alertEmailService", () => ({
   })),
 }));
 
+jest.mock("@/services/osNotifications", () => ({
+  presentOsNotification: jest.fn(async () => true),
+}));
+
 jest.mock(
   "@/services/monitoringSchema",
   () => {
