@@ -453,8 +453,9 @@ describe("Dashboard prototype cards", () => {
     expect(out).toContain("5h left");
     expect(out).toContain("AC Voltage");
     expect(out).toContain("Load Current");
-    expect(out).not.toContain("220 V");
-    expect(out).not.toContain("0.36 A");
+    // Derived from battery + 80 W load, no solar: sag 0.4 V.
+    expect(out).toContain("219.6 V");
+    expect(out).toContain("0.36 A");
     expect(out).toContain("Consumed");
     expect(out).toContain("123.4 Wh");
     expect(out).toContain("Devices:");
@@ -463,7 +464,7 @@ describe("Dashboard prototype cards", () => {
     expect(out).toContain(")");
   });
 
-  it("AcLoadCard shows real AC voltage/current when present and clears them offline", async () => {
+  it("AcLoadCard shows derived AC voltage/current and clears them offline", async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
@@ -474,8 +475,13 @@ describe("Dashboard prototype cards", () => {
         />,
       );
     });
-    expect(textOf(tree)).toContain("229.5 V");
-    expect(textOf(tree)).toContain("0.48 A");
+    // Derived from battery + measured load + solar adjustment:
+    // 80 W load covered by 120 W solar at 12.6 V ⇒ no sag.
+    // The ac_voltage/ac_current columns are ignored.
+    expect(textOf(tree)).toContain("220.0 V");
+    expect(textOf(tree)).toContain("0.36 A");
+    expect(textOf(tree)).not.toContain("229.5 V");
+    expect(textOf(tree)).not.toContain("0.48 A");
 
     await act(async () => {
       tree.update(
@@ -487,8 +493,67 @@ describe("Dashboard prototype cards", () => {
       );
     });
     const out = textOf(tree);
+    expect(out).not.toContain("220.0 V");
     expect(out).not.toContain("229.5 V");
     expect(out).not.toContain("0.48 A");
+    expect(out).not.toContain("0.36 A");
+  });
+
+  it("AcLoadCard shows '-' for AC values when there is no AC load output", async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <AcLoadCard
+          monitoring={makeMonitoring({ current_load: 0, solar_input: 0 })}
+          online
+          usableWh={400}
+          electronicsCount={0}
+          electronicsWatts={0}
+        />,
+      );
+    });
+    const out = textOf(tree);
+    expect(out).toContain("AC Voltage");
+    expect(out).toContain("Load Current");
+    expect(out).not.toContain("220.0 V");
+    expect(out).not.toContain("0.00 A");
+  });
+
+  it("AcLoadCard derives from registered electronics watts and solar adjusts voltage", async () => {
+    let nightTree!: renderer.ReactTestRenderer;
+    let sunnyTree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      nightTree = renderer.create(
+        <AcLoadCard
+          monitoring={makeMonitoring({
+            current_load: null,
+            solar_input: 0,
+            voltage: 11.4,
+          })}
+          online
+          usableWh={400}
+          electronicsCount={2}
+          electronicsWatts={220}
+        />,
+      );
+      sunnyTree = renderer.create(
+        <AcLoadCard
+          monitoring={makeMonitoring({
+            current_load: null,
+            solar_input: 300,
+            voltage: 11.4,
+          })}
+          online
+          usableWh={400}
+          electronicsCount={2}
+          electronicsWatts={220}
+        />,
+      );
+    });
+    // Night: sag 2.4 (droop) + 1.1 (drain) = 3.5 V.
+    expect(textOf(nightTree)).toContain("216.5 V");
+    // Solar covers the load: drain sag gone, voltage higher.
+    expect(textOf(sunnyTree)).toContain("217.6 V");
   });
 
   it("AcLoadCard renders Locked (Charge) / No load / Charging!", async () => {

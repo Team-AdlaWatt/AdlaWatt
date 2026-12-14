@@ -267,6 +267,18 @@ export default function DashboardScreen() {
     [monitoring, deviceOnline, dbReadingFresh],
   );
 
+  const electronicsWatts = useMemo(
+    () =>
+      dashboardElectronics.reduce((sum, item) => {
+        const w = item.watts;
+        return sum +
+          (typeof w === "number" && Number.isFinite(w) && w > 0
+            ? w
+            : 0);
+      }, 0),
+    [dashboardElectronics],
+  );
+
   const energyProjection = useMemo(
     () =>
       computeBatteryEnergyProjection({
@@ -1029,6 +1041,7 @@ export default function DashboardScreen() {
               usableWh={batteryEnergy.usableWh}
               cutoff={systemFlow.cutoff}
               electronicsCount={dashboardElectronics.length}
+              electronicsWatts={electronicsWatts}
               onView={() => {
                 router.push(Routes.ELECTRONICS);
               }}

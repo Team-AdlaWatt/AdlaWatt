@@ -18,7 +18,11 @@ import {
 } from "@/hooks/useAppColors";
 import type { MonitoringData } from "@/services/monitoringSchema";
 import { formatHours } from "@/utils/formatHours";
-import { formatMetric } from "@/utils/monitoringDisplay";
+import {
+  deriveAcOutput,
+  formatMetric,
+  smoothAcValue,
+} from "@/utils/monitoringDisplay";
 
 type AcLoadCardProps = {
   monitoring: MonitoringData | null;
@@ -27,6 +31,8 @@ type AcLoadCardProps = {
   usableWh?: number;
   cutoff?: boolean;
   electronicsCount?: number;
+  /** Sum of registered/connected electronics watts. */
+  electronicsWatts?: number;
   onView?: () => void;
   style?: StyleProp<ViewStyle>;
 };
@@ -47,6 +53,7 @@ export default function AcLoadCard({
   usableWh = 0,
   cutoff: cutoffProp,
   electronicsCount = 0,
+  electronicsWatts,
   onView,
   style,
 }: AcLoadCardProps) {
@@ -95,6 +102,41 @@ export default function AcLoadCard({
   const cutoff = !online
     ? false
     : cutoffProp ?? (hasBatteryLevel && pct <= 20);
+
+  // Estimated AC output from battery + connected electronics
+  // (solar-adjusted). The ac_voltage/ac_current database
+  // columns are not used; offline/cutoff/no-load stays "-".
+  const derivedAc = useMemo(
+    () =>
+      deriveAcOutput({
+        monitoring,
+        online,
+        electronicsWatts,
+        electronicsCount,
+        cutoff,
+      }),
+    [monitoring, online, electronicsWatts, electronicsCount, cutoff],
+  );
+
+  const [smoothedAc, setSmoothedAc] = useState<{
+    voltage: number | null;
+    current: number | null;
+  }>(() => ({
+    voltage: derivedAc.acVoltage,
+    current: derivedAc.acCurrent,
+  }));
+  const [prevDerivedAc, setPrevDerivedAc] = useState(derivedAc);
+
+  // Adjust the smoothed display values when the derived target
+  // changes (render-phase update, per React guidance): one
+  // capped EMA step per new reading, reset when target is null.
+  if (derivedAc !== prevDerivedAc) {
+    setPrevDerivedAc(derivedAc);
+    setSmoothedAc((prev) => ({
+      voltage: smoothAcValue(prev.voltage, derivedAc.acVoltage, 0.4, 1.5),
+      current: smoothAcValue(prev.current, derivedAc.acCurrent, 0.4, 0.2),
+    }));
+  }
 
   const shouldAnimate = online && loadW > 0 && !reduceMotion;
   useEffect(() => {
@@ -185,11 +227,11 @@ export default function AcLoadCard({
       <View style={[styles.grid, { borderTopColor: d.gridBorder }]}>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>AC Voltage</AppText>
-          <AppText style={styles.gridValue}>{m(live?.ac_voltage, " V", { decimals: 1 })}</AppText>
+          <AppText style={styles.gridValue}>{m(smoothedAc.voltage, " V", { decimals: 1 })}</AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Load Current</AppText>
-          <AppText style={styles.gridValue}>{m(live?.ac_current, " A", { decimals: 2 })}</AppText>
+          <AppText style={styles.gridValue}>{m(smoothedAc.current, " A", { decimals: 2 })}</AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Consumed</AppText>
