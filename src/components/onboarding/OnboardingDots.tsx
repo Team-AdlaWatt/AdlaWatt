@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Animated, StyleSheet } from "react-native";
 
+import { Radius } from "@/constants/theme";
+
 // ============================================================
 // ONBOARDING DOTS
 //
@@ -96,6 +98,6 @@ const styles = StyleSheet.create({
 
   dot: {
     height: 8,
-    borderRadius: 999,
+    borderRadius: Radius.round,
   },
 });
