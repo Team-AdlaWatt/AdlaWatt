@@ -436,7 +436,7 @@ const fil = {
       bluetoothNotReady: "Hindi handa ang Bluetooth. I-on ito at payagan ang permission, pagkatapos ay subukang muli.",
       turnOnBluetooth: "I-on ang Bluetooth",
       turningOnBluetooth: "Ini-on...",
-      openBluetoothSettings: "Buksan ang Bluetooth Settings",
+      turnOffBluetooth: "I-off ang Bluetooth",
       openSettings: "Buksan ang Settings",
       grantPermission: "Payagan ang Permission",
       checkingPermissions: "Sinusuri...",

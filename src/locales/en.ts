@@ -416,7 +416,7 @@ const en = {
       bluetoothNotReady: "Bluetooth is not ready. Turn it on and allow permission, then try again.",
       turnOnBluetooth: "Turn On Bluetooth",
       turningOnBluetooth: "Turning on...",
-      openBluetoothSettings: "Open Bluetooth Settings",
+      turnOffBluetooth: "Turn Off Bluetooth",
       openSettings: "Open Settings",
       grantPermission: "Grant Permission",
       checkingPermissions: "Checking...",

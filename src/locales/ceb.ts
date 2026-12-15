@@ -436,7 +436,7 @@ const ceb = {
       bluetoothNotReady: "Dili andam ang Bluetooth. I-on kini ug tugoti ang permiso, dayon sulayi pag-usab.",
       turnOnBluetooth: "I-on ang Bluetooth",
       turningOnBluetooth: "Gina-on...",
-      openBluetoothSettings: "Ablihi ang Bluetooth Settings",
+      turnOffBluetooth: "I-off ang Bluetooth",
       openSettings: "Ablihi ang Settings",
       grantPermission: "Tugoti ang Permiso",
       checkingPermissions: "Gisusi...",

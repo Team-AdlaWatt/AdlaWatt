@@ -821,85 +821,131 @@ export default function AddDeviceScreen() {
         ) : null}
 
         <View
-          style={[
-            styles.statusBanner,
-            {
-              backgroundColor: readinessTone.bg,
-              borderColor: readinessTone.border,
-            },
-          ]}
+          style={[styles.statusBanner, styles.bleStatusBanner]}
           accessibilityRole="text"
           accessibilityLiveRegion="polite"
         >
-          {bleChecking ||
-          readiness === "checking" ||
-          readiness === "unknown" ||
-          readiness === "resetting" ? (
-            <ActivityIndicator size="small" color={readinessTone.text} />
-          ) : (
-            <Ionicons
-              name={iconForReadiness(readiness)}
-              size={20}
-              color={readinessTone.text}
-            />
-          )}
-          <View style={styles.statusBannerBody}>
+          <View style={styles.bannerHeader}>
+            <View
+              style={[
+                styles.iconChip,
+                { backgroundColor: readinessTone.bg },
+              ]}
+            >
+              {bleChecking ||
+              readiness === "checking" ||
+              readiness === "unknown" ||
+              readiness === "resetting" ? (
+                <ActivityIndicator
+                  size="small"
+                  color={readinessTone.text}
+                />
+              ) : (
+                <Ionicons
+                  name={iconForReadiness(readiness)}
+                  size={22}
+                  color={readinessTone.text}
+                />
+              )}
+            </View>
+            <View style={styles.statusBannerBody}>
             <AppText
-              variant="body"
-              style={[styles.statusBannerTitle, { color: readinessTone.text }]}
+              variant="caption"
+              style={[styles.statusBannerTitle, { color: colors.text }]}
             >
               {readinessTitle}
             </AppText>
-            {readinessBody ? (
-              <AppText variant="caption" style={{ color: readinessTone.text }}>
-                {readinessBody}
-              </AppText>
-            ) : null}
-            {Platform.OS === "ios" && readiness === "poweredOff" ? (
-              <AppText variant="caption" style={{ color: readinessTone.text }}>
-                {t("dashboard.addDevice.bluetoothIosInstructions")}
-              </AppText>
-            ) : null}
-            {enableDeclined && readiness === "poweredOff" ? (
-              <AppText variant="caption" style={{ color: readinessTone.text }}>
-                {t("dashboard.addDevice.bluetoothEnableDeclined")}
-              </AppText>
+            <View style={styles.bannerBodySlot}>
+              {readinessBody ? (
+                <AppText
+                  variant="caption"
+                  style={styles.statusBannerText}
+                >
+                  {readinessBody}
+                </AppText>
+              ) : null}
+            </View>
+            <View style={styles.bannerExtraSlot}>
+              {Platform.OS === "ios" && readiness === "poweredOff" ? (
+                <AppText variant="caption" style={{ color: readinessTone.text }}>
+                  {t("dashboard.addDevice.bluetoothIosInstructions")}
+                </AppText>
+              ) : null}
+              {enableDeclined && readiness === "poweredOff" ? (
+                <AppText variant="caption" style={{ color: readinessTone.text }}>
+                  {t("dashboard.addDevice.bluetoothEnableDeclined")}
+                </AppText>
+              ) : null}
+            </View>
+            </View>
+          </View>
+
+          <View style={styles.bannerActionSlot}>
+            {readiness === "poweredOff" ? (
+              showTurnOn ? (
+                <AppButton
+                  title={
+                    enableBusy
+                      ? t("dashboard.addDevice.turningOnBluetooth")
+                      : t("dashboard.addDevice.turnOnBluetooth")
+                  }
+                  onPress={() => {
+                    void handleTurnOnBluetooth();
+                  }}
+                  disabled={enableBusy}
+                  style={[styles.inlineButton, styles.bannerActionButton]}
+                />
+              ) : (
+                // iOS has no in-app turn-on: the slot stays reserved
+                // so the card frame never jumps between states.
+                <View style={styles.actionSpacer} />
+              )
             ) : null}
 
-            {readiness === "poweredOff" ? (
-              <View style={styles.bannerActionRow}>
-                {showTurnOn ? (
-                  <AppButton
-                    title={
-                      enableBusy
-                        ? t("dashboard.addDevice.turningOnBluetooth")
-                        : t("dashboard.addDevice.turnOnBluetooth")
-                    }
-                    onPress={() => {
-                      void handleTurnOnBluetooth();
-                    }}
-                    disabled={enableBusy}
-                    style={[styles.inlineButton, styles.bannerActionButton]}
-                  />
-                ) : null}
-                <Pressable
-                  onPress={() => {
-                    void openBluetoothSettings();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("dashboard.addDevice.openBluetoothSettings")}
-                  style={({ pressed }) => [
-                    styles.secondaryActionButton,
-                    styles.inlineButton,
-                    styles.bannerActionButton,
-                    pressed && styles.pressed,
-                  ]}
+            {readiness === "ready" ? (
+              <Pressable
+                onPress={() => {
+                  void openBluetoothSettings();
+                }}
+                disabled={
+                  operationBusy ||
+                  scanPhase === "scanning" ||
+                  enableBusy
+                }
+                accessibilityRole="button"
+                accessibilityState={{
+                  disabled:
+                    operationBusy ||
+                    scanPhase === "scanning" ||
+                    enableBusy,
+                }}
+                accessibilityLabel={t(
+                  "dashboard.addDevice.turnOffBluetooth",
+                )}
+                style={({ pressed }) => [
+                  styles.secondaryActionButton,
+                  styles.inlineButton,
+                  styles.bannerActionButton,
+                  styles.turnOffButton,
+                  pressed && styles.pressed,
+                  (operationBusy ||
+                    scanPhase === "scanning" ||
+                    enableBusy) &&
+                    styles.disabled,
+                ]}
+              >
+                <Ionicons
+                  name="power-outline"
+                  size={16}
+                  color={colors.text}
+                />
+                <AppText
+                  variant="caption"
+                  style={styles.secondaryActionText}
                 >
-                  <AppText variant="caption" style={styles.secondaryActionText}>
-                    {t("dashboard.addDevice.openBluetoothSettings")}
-                  </AppText>
-                </Pressable>
-              </View>
+                  {t("dashboard.addDevice.turnOffBluetooth")}
+                </AppText>
+              </Pressable>
             ) : null}
 
             {readiness === "permission_required" ? (
@@ -1178,39 +1224,41 @@ export default function AddDeviceScreen() {
 
         {showOperationStatus ? (
           <View
-            style={[
-              styles.statusBanner,
-              {
-                backgroundColor: statusTone.bg,
-                borderColor: statusTone.border,
-              },
-            ]}
+            style={styles.statusBanner}
             accessibilityRole="text"
             accessibilityLiveRegion="polite"
           >
-            <Ionicons
-              name={iconForStatus(displayedStatus)}
-              size={20}
-              color={statusTone.text}
-            />
-            <View style={styles.statusBannerBody}>
+            <View style={styles.bannerHeader}>
+              <View
+                style={[
+                  styles.iconChip,
+                  { backgroundColor: statusTone.bg },
+                ]}
+              >
+                <Ionicons
+                  name={iconForStatus(displayedStatus)}
+                  size={22}
+                  color={statusTone.text}
+                />
+              </View>
+              <View style={styles.statusBannerBody}>
               <AppText
-                variant="body"
-                style={[styles.statusBannerTitle, { color: statusTone.text }]}
+                variant="caption"
+                style={[styles.statusBannerTitle, { color: colors.text }]}
               >
                 {t(`dashboard.addDevice.${displayStatusKey(displayedStatus)}`)}
               </AppText>
               {statusDetail &&
               (displayedStatus === "error" ||
                 FAILED_STATUSES.includes(displayedStatus)) ? (
-                <AppText variant="caption" style={{ color: statusTone.text }}>
+                <AppText variant="caption" style={styles.statusBannerText}>
                   {statusDetail}
                 </AppText>
               ) : null}
               {displayedStatus === "received" ||
               displayedStatus === "busy" ||
               displayedStatus === "wifi_connected" ? (
-                <AppText variant="caption" style={{ color: statusTone.text }}>
+                <AppText variant="caption" style={styles.statusBannerText}>
                   {t(`dashboard.addDevice.status_${displayedStatus}`)}
                 </AppText>
               ) : null}
@@ -1219,6 +1267,7 @@ export default function AddDeviceScreen() {
                   {t("dashboard.addDevice.previewNote")}
                 </AppText>
               ) : null}
+              </View>
             </View>
           </View>
         ) : null}
@@ -1458,20 +1507,73 @@ const getStyles = (colors: AppColors) =>
       color: colors.textSecondary,
       flexShrink: 1,
     },
+    // Dashboard-card geometry (BatteryStatusCard): neutral surface,
+    // cardBorder outline, 14px padding, 10px vertical rhythm. The
+    // tone lives in the icon chip, not the whole surface.
     statusBanner: {
-      flexDirection: "row",
-      gap: 10,
+      width: "100%",
+      maxWidth: 520,
+      alignSelf: "center",
+      backgroundColor: colors.surface,
       borderWidth: 2,
+      borderColor: colors.dashboard.cardBorder,
       borderRadius: DashboardMedium.dashboard.cardRadius,
-      padding: 12,
+      padding: DashboardMedium.dashboard.cardPadding,
+      gap: 10,
       marginBottom: DashboardMedium.dashboard.sectionSpacing,
+    },
+    // Bluetooth banner frame: fixed height at default font scale,
+    // implemented as minHeight so large accessibility fonts or long
+    // locales grow the card instead of clipping. Reserved body /
+    // extra / action slots keep the geometry identical across
+    // checking / ready / off states (no layout jump).
+    bleStatusBanner: {
+      minHeight: 172,
+    },
+    bannerHeader: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 10,
+    },
+    iconChip: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
     },
     statusBannerBody: {
       flex: 1,
+      minWidth: 0,
       gap: 4,
     },
     statusBannerTitle: {
-      fontWeight: "700",
+      fontSize: 12,
+      fontWeight: "800",
+    },
+    statusBannerText: {
+      color: colors.textSecondary,
+    },
+    bannerBodySlot: {
+      minHeight: 36,
+    },
+    bannerExtraSlot: {
+      minHeight: 18,
+    },
+    bannerActionSlot: {
+      minHeight: Control.button,
+      justifyContent: "center",
+    },
+    actionSpacer: {
+      height: Control.button,
+    },
+    turnOffButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      marginTop: 0,
     },
     actionRow: {
       flexDirection: "row",
@@ -1481,7 +1583,7 @@ const getStyles = (colors: AppColors) =>
     },
     bannerActionRow: {
       width: "100%",
-      marginTop: 12,
+      marginTop: 0,
       gap: 8,
       alignItems: "stretch",
     },
