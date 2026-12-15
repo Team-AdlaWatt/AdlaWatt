@@ -458,24 +458,16 @@ export default function AnalyticsScreen() {
             ? await buildReportCsvFile(reportData)
             : await buildReportPdfFile(reportData);
 
-        let shared = false;
-        try {
-          const Sharing = await import("expo-sharing");
-          const shareAsync = (Sharing as any).shareAsync ?? (Sharing as any).default?.shareAsync;
-          if (shareAsync) {
-            await shareAsync(reportFile.uri, { dialogTitle: `${scopeLabel} ${reportType} Report` });
-            shared = true;
-          }
-        } catch {
-          // fall back to direct open
-        }
-
-        if (!shared) {
-          await openReportDirectly(reportFile);
-        }
-
+        // No automatic handoff: generation stops at the saved
+        // panel. Opening launches the system viewer and Share
+        // opens the share sheet — both only when the user taps
+        // them inside the panel.
         setExportFile(reportFile);
-        setExportResult({ filename: reportFile.filename, folderLabel: "Device storage" });
+        setExportResult({
+          filename: reportFile.filename,
+          folderLabel: "Device storage",
+          shareTitle: `${scopeLabel} ${reportType} Report`,
+        });
         setExportSheetVisible(true);
         setExportStatus({ kind: "success", message: `${scopeLabel} ${reportType} report ready.` });
       } catch {
@@ -484,13 +476,39 @@ export default function AnalyticsScreen() {
         setExportingReport(null);
       }
     },
-    [monitoringHistory, reportRange, reportFrequency, exportingReport, openReportDirectly],
+    [monitoringHistory, reportRange, reportFrequency, exportingReport],
   );
 
   const openExportedReport = useCallback(async () => {
     if (!exportFile) return;
     await openReportDirectly(exportFile);
   }, [exportFile, openReportDirectly]);
+
+  // "Share file" inside the saved panel. The system share sheet
+  // appears only here, on tap; closing it returns to the panel
+  // (still visible behind the sheet), so Open/Done stay live.
+  const shareExportedReport = useCallback(async () => {
+    if (!exportFile) return;
+
+    try {
+      const Sharing = await import("expo-sharing");
+      const shareAsync =
+        (Sharing as any).shareAsync ??
+        (Sharing as any).default?.shareAsync;
+
+      if (shareAsync) {
+        await shareAsync(exportFile.uri, {
+          dialogTitle:
+            exportResult?.shareTitle ?? exportFile.filename,
+        });
+      }
+    } catch {
+      setExportStatus({
+        kind: "error",
+        message: "The report could not be shared. Please try again.",
+      });
+    }
+  }, [exportFile, exportResult]);
 
   const updateViewFrequency = useCallback((key: AnalyticsViewKey, next: ChartFrequency) => {
     setViews((current) => ({
@@ -626,6 +644,7 @@ export default function AnalyticsScreen() {
             exportResult={exportResult}
             exportSheetVisible={exportSheetVisible}
             onOpenExportedReport={() => void openExportedReport()}
+            onShareExportedReport={() => void shareExportedReport()}
             onDismissExportResult={() => setExportSheetVisible(false)}
           />
 

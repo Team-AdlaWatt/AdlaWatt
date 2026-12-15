@@ -624,6 +624,7 @@ const ceb = {
       reportSavedTo: "Na-save sa",
       reportPreviewTitle: "Preview sa report",
       reportOpenFile: "Ablihi ang file",
+      reportShareFile: "I-share ang file",
       reportDone: "Tapos na",
     },
     logs: {

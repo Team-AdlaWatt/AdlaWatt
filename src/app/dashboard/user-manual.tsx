@@ -716,7 +716,7 @@ export default function UserManualScreen() {
             <Step n="2" text="Choose Daily, Weekly, Monthly, or Yearly, or set From and To yourself." />
             <Step n="3" text="The buttons fill From and To for you; manual dates stay put until you change them." />
             <Step n="4" text="Tap Export CSV (spreadsheet data) or Export PDF (formatted report)." />
-            <Step n="5" text="On phones the system share sheet opens to send or save the file, then a panel shows the filename, Device storage, and Open file. On web the file downloads." />
+            <Step n="5" text="On phones a panel shows the filename, Device storage, and Open file, Share file, and Done buttons — tap Share file to send the report through the system share sheet. On web the file downloads." />
             <Step n="6" text="Buttons show Preparing... then Generating CSV or PDF and stay locked until done — no double taps." />
 
             <ManualCallout kind="note">
@@ -1022,7 +1022,7 @@ export default function UserManualScreen() {
             <Faq
               id="q5"
               q="Export fails or produces nothing?"
-              a="Widen the date range — empty ranges export nothing. On phones, the share sheet and generating step take a few seconds for large ranges; use Open file in the confirmation panel. On web, check downloads and the popup blocker."
+              a="Widen the date range — empty ranges export nothing. On phones, generating can take a few seconds for large ranges; use Open file in the confirmation panel, or Share file there to send the report. On web, check downloads and the popup blocker."
               openRow={openRow}
               onToggle={toggleRow}
             />

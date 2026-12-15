@@ -601,6 +601,7 @@ const en = {
       reportSavedTo: "Saved to",
       reportPreviewTitle: "Report preview",
       reportOpenFile: "Open file",
+      reportShareFile: "Share file",
       reportDone: "Done",
     },
     logs: {

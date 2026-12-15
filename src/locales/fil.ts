@@ -624,6 +624,7 @@ const fil = {
       reportSavedTo: "Nai-save sa",
       reportPreviewTitle: "Preview ng report",
       reportOpenFile: "Buksan ang file",
+      reportShareFile: "Ibahagi ang file",
       reportDone: "Tapos na",
     },
     logs: {
