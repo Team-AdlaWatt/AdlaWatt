@@ -311,6 +311,8 @@ const fil = {
     savePreferences: "I-save ang Preferences",
     logoutA11y: "Mag-log out",
     exitAppA11y: "Isara ang app",
+    appearance: "Hitsura",
+    alerts: "Mga Alerto",
     themes: "Themes",
     themesA11y: "Themes",
     themeSystem: "System",

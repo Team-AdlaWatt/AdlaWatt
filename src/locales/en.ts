@@ -288,6 +288,8 @@ const en = {
     savePreferences: "Save Preferences",
     logoutA11y: "Log out",
     exitAppA11y: "Exit app",
+    appearance: "Appearance",
+    alerts: "Alerts",
     themes: "Themes",
     themesA11y: "Themes",
     themeSystem: "System",

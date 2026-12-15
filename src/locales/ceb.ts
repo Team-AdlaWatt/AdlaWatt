@@ -311,6 +311,8 @@ const ceb = {
     savePreferences: "I-save ang Preferences",
     logoutA11y: "Pag-log out",
     exitAppA11y: "Isira ang app",
+    appearance: "Dagway",
+    alerts: "Mga Alerto",
     themes: "Themes",
     themesA11y: "Themes",
     themeSystem: "System",
