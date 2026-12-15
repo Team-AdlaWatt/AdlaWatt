@@ -749,13 +749,17 @@ const ceb = {
     about: {
       title: "Unsa ang AdlaWatt?",
       subtitle:
-        "Ang AdlaWatt usa ka off-grid solar backup power monitor. Gisubayan niya ang imong solar, baterya, temperatura, ug output nga adunay real-time data gikan sa imong device.",
+        "Ang AdlaWatt usa ka off-grid solar backup power monitor. Gisubayan niya ang imong solar, baterya, load, ug temperatura nga adunay real-time data gikan sa imong device.",
     },
     features: {
       title: "Pangunang Bahin",
       bulletDashboard: "Live dashboard nga adunay gauges",
-      bulletAlerts: "Smart alerts alang sa delikadong lebel",
-      bulletPlanner: "Electronics planner ug mga rekomendasyon",
+      bulletAlerts:
+        "Mga alerto nga mopop-up usab sa imong phone alang sa delikadong lebel",
+      bulletPlanner:
+        "Electronics tracking nga adunay mga litrato ug luwas-sa-baterya nga mga rekomendasyon",
+      bulletAnalytics:
+        "Analytics nga adunay CSV/PDF nga mga report nga maablihan o ma-share",
       bulletLog: "Activity log ug kasaysayan",
     },
     goals: {
@@ -763,7 +767,7 @@ const ceb = {
       bulletReliable:
         "Panatilihang kasaligan ang imong backup power",
       bulletBattery:
-        "Panalipdan ang baterya gikan sa kadaot",
+        "Gipanalipdan ang baterya nga adunay 20% nga charge reserve",
       bulletWise:
         "Tabang nga gamiton nga maayo ang kuryente",
       bulletLanguages:
@@ -771,7 +775,8 @@ const ceb = {
     },
     finish: {
       title: "Andam Na Tanan",
-      subtitle: "Ang imong kuryente, sa imong mga kamot.",
+      subtitle:
+        "Sunod: ikonekta ang imong device sa Add Device pinaagi sa Bluetooth, dayon tan-awa ang imong kuryente live.",
     },
   },
 

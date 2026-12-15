@@ -749,15 +749,17 @@ const fil = {
     about: {
       title: "Ano ang AdlaWatt?",
       subtitle:
-        "Ang AdlaWatt ay isang off-grid solar backup power monitor. Sinusubaybayan nito ang iyong solar, baterya, temperatura, at output nang may real-time na datos mula sa iyong device.",
+        "Ang AdlaWatt ay isang off-grid solar backup power monitor. Sinusubaybayan nito ang iyong solar, baterya, load, at temperatura nang may real-time na datos mula sa iyong device.",
     },
     features: {
       title: "Mga Pangunahing Tampok",
       bulletDashboard: "Live dashboard na may mga gauge",
       bulletAlerts:
-        "Matalinong alerto para sa mapanganib na antas",
+        "Mga alerto na lumalabas din bilang pop-up sa iyong phone para sa mapanganib na antas",
       bulletPlanner:
-        "Electronics planner at mga rekomendasyon",
+        "Pagsubaybay sa electronics na may mga larawan at ligtas-sa-baterya na mga rekomendasyon",
+      bulletAnalytics:
+        "Analytics na may mga CSV/PDF report na mabubuksan o maibabahagi",
       bulletLog: "Activity log at kasaysayan",
     },
     goals: {
@@ -765,7 +767,7 @@ const fil = {
       bulletReliable:
         "Panatilihing maaasahan ang iyong backup power",
       bulletBattery:
-        "Protektahan ang baterya laban sa pinsala",
+        "Pinoprotektahan ang baterya gamit ang 20% charge reserve",
       bulletWise:
         "Matulungan kang gamitin nang wasto ang enerhiya",
       bulletLanguages:
@@ -773,7 +775,8 @@ const fil = {
     },
     finish: {
       title: "Handa Ka Na",
-      subtitle: "Ang iyong power, nasa iyong mga kamay.",
+      subtitle:
+        "Susunod: ikonekta ang iyong device sa Add Device sa pamamagitan ng Bluetooth, pagkatapos ay panoorin nang live ang iyong power.",
     },
   },
 

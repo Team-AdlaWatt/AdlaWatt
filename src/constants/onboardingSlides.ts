@@ -63,6 +63,10 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
         labelKey: "onboarding.features.bulletPlanner",
       },
       {
+        icon: "document-text",
+        labelKey: "onboarding.features.bulletAnalytics",
+      },
+      {
         icon: "time",
         labelKey: "onboarding.features.bulletLog",
       },

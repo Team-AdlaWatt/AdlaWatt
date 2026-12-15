@@ -9,7 +9,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 
 import AppText from "@/components/ui/AppText";
-import { useAppColors } from "@/hooks/useAppColors";
+import {
+  useAppColors,
+  type AppColors,
+} from "@/hooks/useAppColors";
 import type {
   OnboardingSlide as SlideData,
 } from "@/constants/onboardingSlides";
@@ -44,8 +47,8 @@ export default function OnboardingSlide({
   const colors = useAppColors();
 
   const styles = React.useMemo(
-    () => getStyles(),
-    [],
+    () => getStyles(colors),
+    [colors],
   );
 
   const inputRange = [
@@ -118,11 +121,18 @@ export default function OnboardingSlide({
                 key={bullet.labelKey}
                 style={styles.bulletRow}
               >
-                <Ionicons
-                  name={bullet.icon}
-                  size={18}
-                  color={colors.primary}
-                />
+                <View
+                  style={[
+                    styles.bulletIconChip,
+                    { backgroundColor: colors.primaryWash },
+                  ]}
+                >
+                  <Ionicons
+                    name={bullet.icon}
+                    size={16}
+                    color={colors.primary}
+                  />
+                </View>
                 <AppText style={styles.bulletText}>
                   {t(bullet.labelKey)}
                 </AppText>
@@ -146,7 +156,7 @@ export default function OnboardingSlide({
   );
 }
 
-const getStyles = () =>
+const getStyles = (colors: AppColors) =>
   StyleSheet.create({
     page: {
       flex: 1,
@@ -170,8 +180,9 @@ const getStyles = () =>
       marginBottom: 24,
     },
 
+    // Rounded square echoing the dashboard icon chips.
     medallion: {
-      borderRadius: 74,
+      borderRadius: 28,
     },
 
     logo: {
@@ -199,10 +210,26 @@ const getStyles = () =>
       gap: 12,
     },
 
+    // Mini dashboard card: surface + cardBorder outline (compact
+    // padding so five rows still fit short/profile screens).
     bulletRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderColor: colors.dashboard.cardBorder,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    bulletIconChip: {
+      width: 32,
+      height: 32,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
     },
 
     bulletText: {

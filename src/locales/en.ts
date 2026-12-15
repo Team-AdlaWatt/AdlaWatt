@@ -734,26 +734,28 @@ const en = {
     about: {
       title: "What is AdlaWatt?",
       subtitle:
-        "AdlaWatt is an off-grid solar backup power monitor. It tracks your solar, battery, temperature, and output with real-time data from your device.",
+        "AdlaWatt is an off-grid solar backup power monitor. It tracks your solar, battery, load, and temperature with real-time data from your device.",
     },
     features: {
       title: "Key Features",
       bulletDashboard: "Live dashboard with gauges",
-      bulletAlerts: "Smart alerts for unsafe levels",
-      bulletPlanner: "Electronics planner and recommendations",
+      bulletAlerts: "Alerts that also pop up on your phone for unsafe levels",
+      bulletPlanner: "Electronics tracking with photos and battery-safe recommendations",
+      bulletAnalytics: "Analytics with CSV/PDF reports to open or share",
       bulletLog: "Activity log and history",
     },
     goals: {
       title: "Our Goals",
       bulletReliable: "Keep your backup power reliable",
-      bulletBattery: "Protect the battery from damage",
+      bulletBattery: "Protects the battery with a 20% charge reserve",
       bulletWise: "Help you use energy wisely",
       bulletLanguages:
         "Easy for everyone — English, Cebuano, Tagalog",
     },
     finish: {
       title: "You're All Set",
-      subtitle: "Your power, in your hands.",
+      subtitle:
+        "Next: connect your device in Add Device over Bluetooth, then watch your power live.",
     },
   },
 
