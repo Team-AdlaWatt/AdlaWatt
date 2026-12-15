@@ -78,7 +78,7 @@ export const getEasProjectId =
 // ANDROID CHANNEL
 // ============================================================
 
-const ensureAlertChannel =
+export const ensureAlertChannel =
   async (): Promise<void> => {
     if (Platform.OS !== "android") {
       return;

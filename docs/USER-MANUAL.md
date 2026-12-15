@@ -124,7 +124,7 @@ The Dashboard is the home screen. It updates in real time whenever the AdlaWatt 
 
 - **Solar input** — incoming power in watts right now.
 - **Solar status** — *Low*, *Moderate*, or *High*.
-- **Details** — solar voltage, current, charging timer, and total energy harvested.
+- **Details** - solar voltage, current, and total energy harvested (Solar Yield).
 - **Weather card** — current temperature, conditions, and location for your area (needs location permission), refreshing about every 10 minutes. Within 10 km of a configured Bukidnon point, the app uses that point's exact coordinates for both current weather and forecast and shows a local location label. Outside coverage, it shows a notice and uses your raw GPS location.
 - **5-day solar outlook** — groups the forecast into daily summaries with a solar outlook (High / Moderate / Low) and names the best sun day. Use it to plan high-draw electronics use on sunny days and conserve when a low-sun stretch is coming. The 4-day rows show condition, high temperature in Celsius, daily max feels-like temperature, and solar outlook without rain-chance percentages.
 
@@ -311,8 +311,7 @@ Menu → **Add Device** connects and sets up your AdlaWatt monitoring device.
 1. Turn on **Bluetooth** and allow permission. Keep your AdlaWatt device **powered on and nearby**.
 2. Tap **Scan for Devices**, then select your AdlaWatt device. Tap **Scan Again** if it is not listed.
 3. Under **Wi-Fi Configuration**, enter **Network Name (SSID)** and **Wi-Fi Password**.
-4. Under **Account**, confirm **Monitoring assignment verified**.
-5. Tap **Send Configuration** and wait for **Configuration saved successfully**.
+4. Tap **Send Configuration** and wait for **Configuration saved successfully**.
 
 If setup fails, check your Wi-Fi details and Bluetooth, then tap **Retry** or **Send Configuration** again. See Section 13 for troubleshooting.
 
@@ -361,7 +360,7 @@ Confirm the email verification is done, check caps lock, and note that too many 
 Check Bluetooth is on and permission is allowed. Keep your AdlaWatt device powered on and nearby, then tap **Scan for Devices** or **Scan Again**. If it still does not appear, check the unit's power, then retry.
 
 **Wi-Fi setup or provisioning failed.**
-Confirm your **Network Name (SSID)** and **Wi-Fi Password**, Bluetooth is ready, the device is powered and nearby, and **Monitoring assignment verified**. Check your Wi-Fi connection, then tap **Retry** or **Send Configuration** again.
+Confirm your **Network Name (SSID)** and **Wi-Fi Password**, Bluetooth is ready, and the device is powered and nearby. Check your Wi-Fi connection, then tap **Retry** or **Send Configuration** again.
 
 **Who do I contact?**
 This manual covers app operation. For hardware faults (damaged panel, enclosure, outlet) or account issues you cannot resolve above, contact the AdlaWatt research team at Northern Bukidnon State College — see the **About Us** screen in the app.

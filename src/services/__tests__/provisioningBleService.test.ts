@@ -91,6 +91,33 @@ describe("provisioning payload", () => {
       monitor_id: 1100,
     });
   });
+
+  test("omits monitor_id when the account has no assignment", () => {
+    const payload = JSON.parse(
+      buildProvisioningPayload({
+        wifiSsid: validConfig.wifiSsid,
+        wifiPassword: validConfig.wifiPassword,
+      }),
+    );
+
+    expect(payload).toEqual({
+      device_code: "482913",
+      device_id: "AW-01",
+      wifi_ssid: "AdlaWatt-Test",
+      wifi_password: "password123",
+    });
+    expect(payload).not.toHaveProperty("monitor_id");
+  });
+
+  test("omits invalid or null monitor_id values", () => {
+    for (const monitorId of [null, undefined, 0, -1, 1.5]) {
+      expect(
+        JSON.parse(
+          buildProvisioningPayload({ ...validConfig, monitorId }),
+        ),
+      ).not.toHaveProperty("monitor_id");
+    }
+  });
 });
 
 describe("device discovery", () => {
@@ -207,6 +234,18 @@ describe("provisioning config validation", () => {
         wifiPassword: "b".repeat(64),
         monitorId: 0xffffffff,
       }),
+    ).toBeNull();
+  });
+
+  test("accepts config without a monitor assignment", () => {
+    expect(
+      validateProvisioningConfig({
+        wifiSsid: validConfig.wifiSsid,
+        wifiPassword: validConfig.wifiPassword,
+      }),
+    ).toBeNull();
+    expect(
+      validateProvisioningConfig({ ...validConfig, monitorId: null }),
     ).toBeNull();
   });
 
@@ -437,6 +476,48 @@ describe("provisionDevice", () => {
     await session.dispose();
   });
 
+  test("provisions with Wi-Fi only when no monitor assignment exists", async () => {
+    const peripheral = createPeripheral();
+    let notify: ((value: Uint8Array) => void) | undefined;
+
+    peripheral.subscribe.mockImplementation(
+      async (_service, _characteristic, callback) => {
+        if (callback) {
+          notify = callback;
+        }
+        return { remove: jest.fn() };
+      },
+    );
+
+    (BleManager.getPeripheral as jest.Mock).mockReturnValue(peripheral);
+
+    const statuses: UiStatus[] = [];
+    const session = await provisionDevice(
+      "device-id",
+      {
+        wifiSsid: validConfig.wifiSsid,
+        wifiPassword: validConfig.wifiPassword,
+      },
+      (status) => statuses.push(status),
+      { timeoutMs: 1000 },
+    );
+
+    const writeCall = (peripheral.writeStream as jest.Mock).mock.calls[0];
+    const sentPayload = JSON.parse(
+      new TextDecoder().decode(writeCall[2] as Uint8Array),
+    );
+
+    expect(sentPayload).not.toHaveProperty("monitor_id");
+
+    notify?.(encode("configured"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(statuses).toContain("configured");
+    expect(peripheral.disconnect).toHaveBeenCalled();
+
+    await session.dispose();
+  });
+
   test("rejects a mismatched monitor_id acknowledgment", async () => {
     const peripheral = createPeripheral();
     let notify: ((value: Uint8Array) => void) | undefined;
@@ -469,7 +550,7 @@ describe("provisionDevice", () => {
         JSON.stringify({
           status: "configured",
           device_id: "AW-01",
-          monitor_id: validConfig.monitorId + 1,
+          monitor_id: 1101,
         }),
       ),
     );

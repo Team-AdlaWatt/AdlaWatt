@@ -37,8 +37,11 @@ import {
   type AppColors,
 } from "@/hooks/useAppColors";
 import { Radius } from "@/constants/theme";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import {
   Control,
+  Field,
+  Touch,
   useScreenPadding,
 } from "@/constants/sizing";
 import { Routes } from "@/constants/routes";
@@ -350,7 +353,8 @@ export default function PreferencesScreen() {
     ? params.focus[0]
     : params.focus;
 
-  const alertsCardYRef = useRef(0);
+  const settingsSheetYRef = useRef(0);
+  const alertsSectionYRef = useRef(0);
   const vibrationRowYRef = useRef(0);
   const focusScrolledRef = useRef(false);
   const highlightTimerRef = useRef<
@@ -363,7 +367,8 @@ export default function PreferencesScreen() {
     if (
       focusParam !== "vibration" ||
       focusScrolledRef.current ||
-      alertsCardYRef.current <= 0 ||
+      settingsSheetYRef.current <= 0 ||
+      alertsSectionYRef.current <= 0 ||
       vibrationRowYRef.current <= 0
     ) {
       return;
@@ -373,7 +378,8 @@ export default function PreferencesScreen() {
 
     scrollRef.current?.scrollTo({
       y: Math.max(
-        alertsCardYRef.current +
+        settingsSheetYRef.current +
+          alertsSectionYRef.current +
           vibrationRowYRef.current -
           12,
         0,
@@ -549,9 +555,23 @@ export default function PreferencesScreen() {
           subtitle={t("dashboard.preferences.subtitle")}
         />
 
-        {/* ================= APPEARANCE ================= */}
+        {/* ================= SETTINGS SHEET ================= */}
 
-        <View style={styles.card}>
+        <View
+          style={styles.settingsSheet}
+          onLayout={(event) => {
+            settingsSheetYRef.current =
+              event.nativeEvent.layout.y;
+            maybeScrollToVibration();
+          }}
+        >
+          <AppText
+            variant="caption"
+            style={styles.sectionLabel}
+          >
+            {t("menu.appearance")}
+          </AppText>
+
           <View
             style={styles.preferenceBlock}
             accessibilityRole="radiogroup"
@@ -689,16 +709,14 @@ export default function PreferencesScreen() {
 
               <Ionicons
                 name="chevron-down-outline"
-                size={22}
+                size={Touch.icon}
                 color={colors.text}
               />
             </Pressable>
           </View>
-        </View>
 
-        {/* ================= LANGUAGE ================= */}
+          <View style={styles.sectionDivider} />
 
-        <View style={styles.card}>
           <View style={styles.preferenceBlockLast}>
             <AppText
               variant="caption"
@@ -730,23 +748,29 @@ export default function PreferencesScreen() {
 
               <Ionicons
                 name="chevron-down-outline"
-                size={22}
+                size={Touch.icon}
                 color={colors.text}
               />
             </Pressable>
           </View>
-        </View>
 
-        {/* ================= ALERTS ================= */}
+          <View style={styles.sectionDivider} />
 
-        <View
-          style={styles.card}
-          onLayout={(event) => {
-            alertsCardYRef.current =
-              event.nativeEvent.layout.y;
-            maybeScrollToVibration();
-          }}
-        >
+          {/* ================= ALERTS ================= */}
+
+          <View
+            onLayout={(event) => {
+              alertsSectionYRef.current =
+                event.nativeEvent.layout.y;
+              maybeScrollToVibration();
+            }}
+          >
+            <AppText
+              variant="caption"
+              style={styles.sectionLabel}
+            >
+              {t("menu.alerts")}
+            </AppText>
           <View
             onLayout={(event) => {
               vibrationRowYRef.current =
@@ -863,11 +887,13 @@ export default function PreferencesScreen() {
               t("menu.emailNotifications"),
             )}
           </View>
-        </View>
+          </View>
 
-        {/* ================= SAVE / CANCEL ================= */}
+          <View style={styles.sectionDivider} />
 
-        <View style={styles.actionCard}>
+          {/* ================= SAVE / CANCEL ================= */}
+
+          <View style={styles.actionRow}>
           <Pressable
             onPress={handleCancelPreferences}
             disabled={isSavingPreferences}
@@ -915,6 +941,7 @@ export default function PreferencesScreen() {
                 : t("menu.save")}
             </AppText>
           </Pressable>
+          </View>
         </View>
 
         <Copyright />
@@ -962,10 +989,12 @@ export default function PreferencesScreen() {
   );
 }
 
+// Dashboard card geometry (BatteryStatusCard / ScreenHeaderCard):
+// 2px cardBorder outline, radius 16, 18px section rhythm.
 const preferenceDimensions = {
-  borderWidth: 3,
-  borderRadius: 16,
-  sectionGap: 16,
+  borderWidth: DashboardMedium.dashboard.borderWidth,
+  borderRadius: DashboardMedium.dashboard.cardRadius,
+  sectionGap: DashboardMedium.dashboard.sectionSpacing,
 };
 
 const getStyles = (colors: AppColors) =>
@@ -980,22 +1009,33 @@ const getStyles = (colors: AppColors) =>
       paddingBottom: 30,
     },
 
-    headerCard: {
-      backgroundColor: colors.glass.white,
+    // One settings sheet for the whole screen: dashboard card
+    // geometry, capped/centered like other geometric cards.
+    settingsSheet: {
+      width: "100%",
+      maxWidth: 520,
+      alignSelf: "center",
+      backgroundColor: colors.surface,
       borderWidth: preferenceDimensions.borderWidth,
-      borderColor: colors.cardBorder,
+      borderColor: colors.dashboard.cardBorder,
       borderRadius: preferenceDimensions.borderRadius,
-      padding: 18,
+      padding: DashboardMedium.dashboard.cardPadding,
       marginBottom: preferenceDimensions.sectionGap,
     },
 
-    card: {
-      backgroundColor: colors.glass.white,
-      borderWidth: preferenceDimensions.borderWidth,
-      borderColor: colors.cardBorder,
-      borderRadius: preferenceDimensions.borderRadius,
-      padding: 18,
-      marginBottom: preferenceDimensions.sectionGap,
+    sectionLabel: {
+      fontSize: DashboardMedium.type.caption,
+      fontWeight: "800",
+      letterSpacing: 0.3,
+      textTransform: "uppercase",
+      color: colors.textSecondary,
+      marginBottom: 8,
+    },
+
+    sectionDivider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginVertical: DashboardMedium.spacing.md,
     },
 
     preferenceBlock: {
@@ -1017,16 +1057,16 @@ const getStyles = (colors: AppColors) =>
 
     optionRow: {
       flexDirection: "row",
-      gap: 10,
+      gap: DashboardMedium.dashboard.monitorGap,
     },
 
     optionButton: {
       flex: 1,
-      minHeight: 48,
+      minHeight: Control.button,
       backgroundColor: colors.glass.white,
       borderWidth: 2,
       borderColor: colors.border,
-      borderRadius: 12,
+      borderRadius: Radius.md,
       alignItems: "center",
       justifyContent: "center",
       paddingHorizontal: 5,
@@ -1048,12 +1088,12 @@ const getStyles = (colors: AppColors) =>
     },
 
     dropdownInput: {
-      minHeight: 48,
+      minHeight: Control.button,
       backgroundColor: colors.glass.white,
       borderWidth: 2,
       borderColor: colors.border,
-      borderRadius: 12,
-      paddingHorizontal: 14,
+      borderRadius: Radius.md,
+      paddingHorizontal: Field.padding,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
@@ -1066,19 +1106,20 @@ const getStyles = (colors: AppColors) =>
 
     preferenceRow: {
       width: "100%",
+      minHeight: Control.button,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingVertical: 6,
-      marginBottom: 12,
+      paddingVertical: 10,
     },
 
     preferenceRowLast: {
       width: "100%",
+      minHeight: Control.button,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingVertical: 6,
+      paddingVertical: 10,
     },
 
     preferenceRowHighlight: {
@@ -1095,7 +1136,7 @@ const getStyles = (colors: AppColors) =>
 
     preferenceTitle: {
       color: colors.text,
-      fontWeight: "600",
+      fontWeight: "700",
     },
 
     preferenceDescription: {
@@ -1104,15 +1145,9 @@ const getStyles = (colors: AppColors) =>
       lineHeight: 18,
     },
 
-    actionCard: {
+    actionRow: {
       flexDirection: "row",
-      gap: 10,
-      backgroundColor: colors.glass.white,
-      borderWidth: preferenceDimensions.borderWidth,
-      borderColor: colors.cardBorder,
-      borderRadius: preferenceDimensions.borderRadius,
-      padding: 18,
-      marginBottom: preferenceDimensions.sectionGap,
+      gap: DashboardMedium.dashboard.monitorGap,
     },
 
     actionButton: {

@@ -5,6 +5,7 @@ import {
 
 import {
   getMonitoringData,
+  getMonitoringDataResult,
 } from "@/services/monitoringService";
 import {
   isBatteryCharging,
@@ -31,14 +32,16 @@ import {
   type ResilientSubscription,
 } from "@/services/realtimeResubscribe";
 import { sendAlertEmail } from "@/services/alertEmailService";
+import { presentOsNotification } from "@/services/osNotifications";
+import {
+  type NotificationType,
+} from "@/types/notifications";
+
+export type { NotificationType };
 
 // ============================================================
 // TYPES
 // ============================================================
-
-export type NotificationType =
-  "normal" |
-  "alert";
 
 export interface NotificationData {
   notif_id: string;
@@ -54,6 +57,8 @@ export interface NotificationRule {
   title: string;
   description: string;
   type: NotificationType;
+  /** Stable per-event key; prevents one component suppressing another. */
+  dedupeKey?: string;
 }
 
 // ============================================================
@@ -153,6 +158,7 @@ const DEFAULT_RULE_DATA: MonitoringRuleData = {
   solar_voltage: 0,
   solar_current: 0,
   total_energy: 0,
+  cumulative_energy_input_wh: 0,
 
   dod_status: "Safe",
 
@@ -161,6 +167,9 @@ const DEFAULT_RULE_DATA: MonitoringRuleData = {
 
   interior_temp: 25,
   interior_temp_status: "Nominal",
+
+  ac_voltage: 0,
+  ac_current: 0,
 
   last_seen: "",
   heartbeat_expires_at: "",
@@ -223,6 +232,10 @@ const toMonitoringRuleData = (
     data.total_energy ??
     fallback?.total_energy ??
     DEFAULT_RULE_DATA.total_energy,
+  cumulative_energy_input_wh:
+    data.cumulative_energy_input_wh ??
+    fallback?.cumulative_energy_input_wh ??
+    DEFAULT_RULE_DATA.cumulative_energy_input_wh,
 
   dod_status:
     data.dod_status ??
@@ -246,6 +259,15 @@ const toMonitoringRuleData = (
     data.interior_temp_status ??
     fallback?.interior_temp_status ??
     DEFAULT_RULE_DATA.interior_temp_status,
+
+  ac_voltage:
+    data.ac_voltage ??
+    fallback?.ac_voltage ??
+    DEFAULT_RULE_DATA.ac_voltage,
+  ac_current:
+    data.ac_current ??
+    fallback?.ac_current ??
+    DEFAULT_RULE_DATA.ac_current,
 
   last_seen:
     data.last_seen ??
@@ -298,6 +320,23 @@ let notificationServiceStarted =
 
 let notificationProcessing =
   false;
+
+type PendingMonitoringEvent =
+  | {
+      kind: "updated";
+      userId: string;
+      data: MonitoringData;
+    }
+  | {
+      kind: "missing";
+      userId: string;
+    };
+
+// Realtime can outpace slow notification inserts. Keep every
+// event in receipt order instead of dropping transitions while
+// another event is being evaluated.
+let pendingMonitoringEvents:
+  PendingMonitoringEvent[] = [];
 
 const notificationCooldowns =
   new Map<string, number>();
@@ -379,9 +418,18 @@ const isStaleLogoutWrite =
 // ============================================================
 
 const getCurrentMonitoringNotificationData =
-  async (): Promise<MonitoringData | null> => {
+  async (
+    forceFresh = false,
+  ): Promise<MonitoringData | null> => {
 
-    return getMonitoringData();
+    return getMonitoringData(
+      forceFresh
+        ? {
+            forceRefresh: true,
+            bypassCache: true,
+          }
+        : {},
+    );
   };
 
 
@@ -452,7 +500,9 @@ const createNotification = async (
   const now = Date.now();
 
   const cooldownKey =
-    `${userId}:${rule.type}:${rule.title}`;
+    `${userId}:${rule.type}:${rule.title}${
+      rule.dedupeKey ? `:${rule.dedupeKey}` : ""
+    }`;
 
   const previousNotificationTime =
     notificationCooldowns.get(
@@ -469,10 +519,7 @@ const createNotification = async (
     return false;
   }
 
-  const {
-    data: existingNotification,
-    error: existingError,
-  } = await supabase
+  let existingNotificationQuery = supabase
     .from("notifications")
     .select(
       "notif_id, created_at",
@@ -488,7 +535,20 @@ const createNotification = async (
     .eq(
       "type",
       rule.type,
-    )
+    );
+
+  if (rule.dedupeKey) {
+    existingNotificationQuery =
+      existingNotificationQuery.eq(
+        "description",
+        rule.description,
+      );
+  }
+
+  const {
+    data: existingNotification,
+    error: existingError,
+  } = await existingNotificationQuery
     .order(
       "created_at",
       {
@@ -597,6 +657,7 @@ const createNotification = async (
     `Notification created: ${rule.title}`,
   );
   maybeSendAlertEmail(userId, rule);
+  void presentOsNotification(rule);
 
   return true;
 };
@@ -828,6 +889,7 @@ const createNotificationWithCooldown =
     );
 
     maybeSendAlertEmail(userId, rule);
+    void presentOsNotification(rule);
 
     return true;
   };
@@ -863,6 +925,9 @@ const checkDeviceOnline = async (
         type: "normal",
       },
     );
+
+    // Report components already inactive when device becomes online.
+    await reportInactiveComponentsOnline(userId);
   }
 };
 
@@ -2723,19 +2788,6 @@ const processMonitoringNotifications =
     previous: MonitoringRuleData | null,
   ) => {
 
-    if (
-      notificationProcessing
-    ) {
-      console.warn(
-        "Notification processing already in progress. Skipping overlapping monitoring event.",
-      );
-
-      return;
-    }
-
-    notificationProcessing =
-      true;
-
     try {
 
       // --------------------------------------------------------
@@ -2976,10 +3028,6 @@ const processMonitoringNotifications =
         error,
       );
 
-    } finally {
-
-      notificationProcessing =
-        false;
     }
   };
 
@@ -2988,14 +3036,11 @@ const processMonitoringNotifications =
 // HANDLE MONITORING UPDATE
 // ============================================================
 
-const handleMonitoringUpdate =
+const processOneMonitoringUpdate =
   async (
+    userId: string,
     monitoringData: MonitoringData,
   ) => {
-
-    if (!currentUserId) {
-      return;
-    }
 
     const previousMonitoringState =
       previousMonitoring;
@@ -3006,22 +3051,16 @@ const handleMonitoringUpdate =
         previousMonitoringState,
       );
 
-    // ----------------------------------------------------------
-    // UPDATE THE BASELINE BEFORE PROCESSING
-    // ----------------------------------------------------------
-    //
-    // This ensures that the newest Realtime event becomes the
-    // known monitoring state immediately.
-    // ----------------------------------------------------------
-
+    // Events are serialized in receipt order. Keep the
+    // captured `previousMonitoringState`; no newer realtime
+    // event can overwrite it while this event is evaluated.
     previousMonitoring =
       currentMonitoring;
 
     console.log(
       "Monitoring update received by notification service:",
       {
-        userId:
-          currentUserId,
+        userId,
         batteryLevel:
           currentMonitoring.battery_level,
         batteryStatus:
@@ -3036,10 +3075,162 @@ const handleMonitoringUpdate =
     );
 
     await processMonitoringNotifications(
-      currentUserId,
+      userId,
       currentMonitoring,
       previousMonitoringState,
     );
+  };
+
+
+const processOneMonitoringRemoval =
+  async (
+    userId: string,
+  ) => {
+
+    previousMonitoring =
+      null;
+
+    await createNotificationWithCooldown(
+      userId,
+      {
+        title:
+          "Monitoring Record Missing",
+        description:
+          "No monitoring record is available for the user.",
+        type:
+          "alert",
+      },
+      NOTIFICATION_COOLDOWN_MS,
+    );
+  };
+
+
+const drainPendingMonitoringEvents =
+  async () => {
+
+    if (notificationProcessing) {
+      return;
+    }
+
+    notificationProcessing =
+      true;
+
+    try {
+
+      while (
+        pendingMonitoringEvents.length >
+          0
+      ) {
+
+        const next =
+          pendingMonitoringEvents.shift();
+
+        if (!next) {
+          continue;
+        }
+
+        // Sign-out / user-change resets invalidate anything
+        // still queued for a previous account.
+        if (
+          currentUserId !==
+            next.userId
+        ) {
+          continue;
+        }
+
+        try {
+
+          if (
+            next.kind ===
+              "missing"
+          ) {
+
+            await processOneMonitoringRemoval(
+              next.userId,
+            );
+
+          } else {
+
+            await processOneMonitoringUpdate(
+              next.userId,
+              next.data,
+            );
+
+          }
+
+        } catch (error) {
+
+          // One malformed event must not prevent later Normal
+          // or Alert transitions from being processed.
+          console.error(
+            "Unexpected monitoring event processing error:",
+            error,
+          );
+
+        }
+      }
+
+    } finally {
+
+      notificationProcessing =
+        false;
+    }
+  };
+
+
+const enqueueMonitoringEvent =
+  async (
+    event: PendingMonitoringEvent,
+  ) => {
+
+    if (
+      currentUserId !==
+        event.userId
+    ) {
+      return;
+    }
+
+    pendingMonitoringEvents.push(
+      event,
+    );
+
+    await drainPendingMonitoringEvents();
+  };
+
+
+const handleMonitoringUpdate =
+  async (
+    monitoringData: MonitoringData,
+  ) => {
+
+    if (!currentUserId) {
+      return;
+    }
+
+    await enqueueMonitoringEvent({
+      kind:
+        "updated",
+      userId:
+        currentUserId,
+      data:
+        monitoringData,
+    });
+  };
+
+
+const handleMonitoringRemoved =
+  async () => {
+
+    if (!currentUserId) {
+      return;
+    }
+
+    await enqueueMonitoringEvent({
+      kind:
+        "missing",
+      userId:
+        currentUserId,
+    });
   };
 
 
@@ -3052,10 +3243,15 @@ const checkMonitoringRecordMissing =
     userId: string,
   ) => {
 
-    const data =
-      await getCurrentMonitoringNotificationData();
+    const result =
+      await getMonitoringDataResult({
+        forceRefresh: true,
+        bypassCache: true,
+      });
 
-    if (data !== null) {
+    // Only a verified empty result proves the record is
+    // missing. Query errors / unauthenticated reads do not.
+    if (result.status !== "empty") {
       return;
     }
 
@@ -3083,7 +3279,9 @@ const checkLastSeenStatus =
   ) => {
 
     const data =
-      await getCurrentMonitoringNotificationData();
+      await getCurrentMonitoringNotificationData(
+        true,
+      );
 
     if (data === null) {
 
@@ -3262,8 +3460,8 @@ const resetNotificationState =
     currentUserId =
       null;
 
-    notificationProcessing =
-      false;
+    pendingMonitoringEvents =
+      [];
 
     notificationCooldowns.clear();
 
@@ -3318,43 +3516,163 @@ export const unsubscribeFromNotificationMonitoring =
 // ============================================================
 
 interface ComponentStatusPayload {
+  component_id?: string;
   component_name?: string;
-  status?: string;
+  status?: boolean;
+  user_id?: string;
 }
+
+const isComponentDeviceOnline = async (
+  userId: string,
+): Promise<boolean> => {
+  try {
+    const { data, error } = await supabase
+      .from("monitoring")
+      .select('"ESP32 Status"')
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) return false;
+
+    const monitoring = data as
+      | { "ESP32 Status"?: string | null }
+      | null;
+
+    return monitoring?.["ESP32 Status"] === "Online";
+  } catch {
+    return false;
+  }
+};
+
+const isComponentInactive = async (
+  userId: string,
+  componentName: string,
+): Promise<boolean> => {
+  try {
+    const { data, error } = await supabase
+      .from("components")
+      .select("status")
+      .eq("user_id", userId)
+      .eq("component_name", componentName)
+      .maybeSingle();
+
+    if (error) return false;
+
+    return (
+      (data as { status?: boolean } | null)
+        ?.status === false
+    );
+  } catch {
+    return false;
+  }
+};
+
+const isComponentActive = async (
+  userId: string,
+  componentName: string,
+): Promise<boolean> => {
+  try {
+    const { data, error } = await supabase
+      .from("components")
+      .select("status")
+      .eq("user_id", userId)
+      .eq("component_name", componentName)
+      .maybeSingle();
+
+    if (error) return false;
+
+    return (
+      (data as { status?: boolean } | null)
+        ?.status === true
+    );
+  } catch {
+    return false;
+  }
+};
+
+const createComponentInactiveNotification = async (
+  userId: string,
+  componentNameInput: string,
+): Promise<void> => {
+  const componentName =
+    componentNameInput.trim() || "Component";
+
+  if (!(await isComponentDeviceOnline(userId))) {
+    return;
+  }
+
+  if (
+    !(await isComponentInactive(
+      userId,
+      componentName,
+    ))
+  ) {
+    return;
+  }
+
+  // Recheck online immediately before creating an alert.
+  if (!(await isComponentDeviceOnline(userId))) {
+    return;
+  }
+
+  await createNotification(
+    userId,
+    {
+      title: "Component Went Inactive",
+      description:
+        `${componentName} changed from Active to Inactive.`,
+      type: "alert",
+      dedupeKey: componentName,
+    },
+  );
+};
 
 const checkComponentStatusTransition = async (
   userId: string,
   previous: ComponentStatusPayload | null,
   current: ComponentStatusPayload,
 ): Promise<void> => {
-
   const previousStatus = previous?.status;
   const currentStatus = current.status;
   const componentName =
     current.component_name ?? "Component";
 
-  if (
-    previousStatus === "Active" &&
-    currentStatus === "Inactive"
-  ) {
+  if (currentStatus !== true && currentStatus !== false) {
+    return;
+  }
 
-    await createNotification(
+  if (!(await isComponentDeviceOnline(userId))) {
+    return;
+  }
+
+  if (
+    previousStatus === true &&
+    currentStatus === false
+  ) {
+    await createComponentInactiveNotification(
       userId,
-      {
-        title: "Component Went Inactive",
-        description:
-          `${componentName} changed from Active to Inactive.`,
-        type: "alert",
-      },
+      componentName,
     );
 
     return;
   }
 
   if (
-    previousStatus === "Inactive" &&
-    currentStatus === "Active"
+    previousStatus === false &&
+    currentStatus === true
   ) {
+    if (
+      !(await isComponentActive(
+        userId,
+        componentName,
+      ))
+    ) {
+      return;
+    }
+
+    if (!(await isComponentDeviceOnline(userId))) {
+      return;
+    }
 
     await createNotification(
       userId,
@@ -3363,7 +3681,52 @@ const checkComponentStatusTransition = async (
         description:
           `${componentName} changed from Inactive to Active.`,
         type: "normal",
+        dedupeKey: componentName,
       },
+    );
+  }
+};
+
+const reportInactiveComponentsOnline = async (
+  userId: string,
+): Promise<void> => {
+  if (!(await isComponentDeviceOnline(userId))) {
+    return;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("components")
+      .select("component_name, status")
+      .eq("user_id", userId)
+      .eq("status", false)
+      .order("component_name", { ascending: true });
+
+    if (error || !Array.isArray(data)) return;
+
+    for (const component of data as {
+      component_name?: string;
+      status?: boolean;
+    }[]) {
+      if (
+        component.status !== false ||
+        typeof component.component_name !== "string" ||
+        !component.component_name.trim()
+      ) {
+        continue;
+      }
+
+      await createComponentInactiveNotification(
+        userId,
+        component.component_name,
+      );
+    }
+  } catch (error) {
+    console.error(
+      "Error reporting inactive components:",
+      error instanceof Error
+        ? error.message
+        : error,
     );
   }
 };
@@ -3390,23 +3753,42 @@ const startComponentsNotificationWatcher =
         base.on(
           "postgres_changes",
           {
-            event: "UPDATE",
+            event: "*",
             schema: "public",
             table: "components",
             filter:
               `user_id=eq.${userId}`,
           },
           async (payload) => {
-
-            const previous =
-              payload.old as ComponentStatusPayload | null;
+            if (payload.eventType === "DELETE") {
+              return;
+            }
 
             const current =
-              payload.new as ComponentStatusPayload;
+              payload.new as ComponentStatusPayload | null;
 
             if (!current) {
               return;
             }
+
+            if (payload.eventType === "INSERT") {
+              if (
+                current.status === false &&
+                typeof current.component_name ===
+                  "string" &&
+                current.component_name.trim()
+              ) {
+                await createComponentInactiveNotification(
+                  userId,
+                  current.component_name,
+                );
+              }
+
+              return;
+            }
+
+            const previous =
+              payload.old as ComponentStatusPayload | null;
 
             await checkComponentStatusTransition(
               userId,
@@ -3452,6 +3834,50 @@ const stopComponentsNotificationWatcher =
 // ============================================================
 // START MONITORING NOTIFICATION WATCHER
 // ============================================================
+
+const reconcileMonitoringOnReconnect =
+  async (
+    userId: string,
+  ): Promise<void> => {
+
+    if (currentUserId !== userId) {
+      return;
+    }
+
+    const result =
+      await getMonitoringDataResult({
+        forceRefresh: true,
+        bypassCache: true,
+      });
+
+    if (currentUserId !== userId) {
+      return;
+    }
+
+    if (result.status === "ok") {
+      await handleMonitoringUpdate(
+        result.data,
+      );
+      return;
+    }
+
+    if (result.status === "empty") {
+      await handleMonitoringRemoved();
+      return;
+    }
+
+    // A failed re-read is not proof that hardware changed.
+    // Keep the last known baseline and let realtime / retry
+    // reconnect reconcile again.
+    console.warn(
+      "Monitoring reconnect reconciliation failed:",
+      result.status === "error"
+        ? (result.message ??
+          "Query failed")
+        : result.status,
+    );
+  };
+
 
 export const startMonitoringNotificationWatcher =
   async () => {
@@ -3507,7 +3933,9 @@ export const startMonitoringNotificationWatcher =
     // ----------------------------------------------------------
 
     const initialMonitoring =
-      await getCurrentMonitoringNotificationData();
+      await getCurrentMonitoringNotificationData(
+        true,
+      );
 
     if (
       initialMonitoring ===
@@ -3572,6 +4000,15 @@ export const startMonitoringNotificationWatcher =
         initialRuleMonitoring,
         null,
       );
+
+      if (
+        initialRuleMonitoring.device_status ===
+        "Online"
+      ) {
+        await reportInactiveComponentsOnline(
+          user.id,
+        );
+      }
     }
 
     // ----------------------------------------------------------
@@ -3593,7 +4030,7 @@ export const startMonitoringNotificationWatcher =
         base.on(
           "postgres_changes",
           {
-            event: "UPDATE",
+            event: "*",
             schema: "public",
             table: "monitoring",
             filter:
@@ -3601,20 +4038,33 @@ export const startMonitoringNotificationWatcher =
           },
           async (payload) => {
 
+            if (payload.eventType === "DELETE") {
+              console.log(
+                "Notification service received monitoring Realtime DELETE.",
+              );
+
+              await handleMonitoringRemoved();
+              return;
+            }
+
             const updatedData =
               isMonitoringRow(payload.new)
                 ? normalizeMonitoringRow(
                     payload.new,
                   )
-                : await getCurrentMonitoringNotificationData();
+                : await getCurrentMonitoringNotificationData(
+                    true,
+                  );
 
             if (!updatedData) {
               return;
             }
 
             console.log(
-              "Notification service received monitoring Realtime UPDATE:",
+              "Notification service received monitoring Realtime event:",
               {
+                eventType:
+                  payload.eventType,
                 batteryLevel:
                   updatedData.battery_level,
                 batteryStatus:
@@ -3637,6 +4087,16 @@ export const startMonitoringNotificationWatcher =
         console.log(
           "Notification service monitoring watcher subscribed.",
         );
+
+        // Catch up on changes missed while disconnected.
+        void reconcileMonitoringOnReconnect(
+          user.id,
+        ).catch((error) => {
+          console.error(
+            "Monitoring reconnect reconciliation error:",
+            error,
+          );
+        });
       },
     });
 

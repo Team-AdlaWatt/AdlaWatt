@@ -46,9 +46,9 @@ export interface BatteryEnergyProjection {
   exceedsUsableEnergy: boolean;
 }
 
-export const ENERGY_WARNING_RATIO = 0.25;
-export const ENERGY_CRITICAL_RATIO = 0.1;
-export const ENERGY_RECOVERY_RATIO = 0.15;
+// SOC-based thresholds: >20% is normal; <=20% is reserve/cutoff.
+export const ENERGY_CUTOFF_SOC = 20;
+export const ENERGY_RECOVERY_SOC = 21;
 
 const clamp = (
   value: number,
@@ -66,13 +66,24 @@ const toFinite = (
 
 export const deriveEnergyStatus = (
   usablePercent: number,
+  socPercent?: number | null,
 ): Exclude<BatteryEnergyStatus, "waiting"> => {
-  if (usablePercent <= ENERGY_CRITICAL_RATIO * 100) {
-    return "critical";
+  const soc =
+    typeof socPercent === "number" &&
+    Number.isFinite(socPercent)
+      ? socPercent
+      : null;
+
+  // Primary rule: 20% SOC reserve floor.
+  if (soc !== null) {
+    return soc <= ENERGY_CUTOFF_SOC
+      ? "critical"
+      : "normal";
   }
 
-  if (usablePercent <= ENERGY_WARNING_RATIO * 100) {
-    return "warning";
+  // Fallback when SOC is unavailable: no usable energy above reserve = cutoff.
+  if (usablePercent <= 0) {
+    return "critical";
   }
 
   return "normal";
@@ -138,7 +149,7 @@ export const computeBatteryEnergy = (
   );
 
   return {
-    status: deriveEnergyStatus(usablePercent),
+    status: deriveEnergyStatus(usablePercent, batteryLevel),
     totalWh,
     reserveWh: BATTERY_RESERVE_WH,
     usableWh,

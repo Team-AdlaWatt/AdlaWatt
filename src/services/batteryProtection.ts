@@ -1,5 +1,4 @@
 import {
-  CAUTION_VOLTAGE,
   MAX_SAFE_LOAD_W,
   UNSAFE_VOLTAGE,
 } from "@/services/recommendation";
@@ -100,10 +99,6 @@ export const deriveProtectionState = (
     input.energy.status === "critical"
   ) {
     reasons.push("reserveCritical");
-  } else if (
-    input.energy.status === "warning"
-  ) {
-    reasons.push("reserveWarning");
   }
 
   if (
@@ -111,11 +106,6 @@ export const deriveProtectionState = (
     voltage <= UNSAFE_VOLTAGE
   ) {
     reasons.push("unsafeVoltage");
-  } else if (
-    voltage !== null &&
-    voltage <= CAUTION_VOLTAGE
-  ) {
-    reasons.push("lowVoltage");
   }
 
   if (
@@ -141,8 +131,6 @@ export const deriveProtectionState = (
 
   const warning = reasons.some(
     (reason) =>
-      reason === "reserveWarning" ||
-      reason === "lowVoltage" ||
       reason === "highLiveLoad",
   );
 

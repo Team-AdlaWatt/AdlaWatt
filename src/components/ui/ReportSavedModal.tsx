@@ -47,6 +47,9 @@ const MODAL_RADIUS = 18;
 export type SavedReport = {
   filename: string;
   folderLabel: string;
+  /** Share-sheet dialog title ("All CSV Report"), set when the
+      caller builds the file so the Share button needs no context. */
+  shareTitle?: string;
 };
 
 interface ReportSavedModalProps {
@@ -56,6 +59,9 @@ interface ReportSavedModalProps {
    * the modal still has content while it fades away. */
   result: SavedReport | null;
   onOpen: () => void;
+  /** Optional: when supplied, a Share button sits between Open
+      file and Done. Absent hides it (callers without a file). */
+  onShare?: () => void;
   onClose: () => void;
 }
 
@@ -63,6 +69,7 @@ export default function ReportSavedModal({
   visible,
   result,
   onOpen,
+  onShare,
   onClose,
 }: ReportSavedModalProps) {
   const { t } = useTranslation();
@@ -211,6 +218,38 @@ export default function ReportSavedModal({
               </AppText>
             </Pressable>
 
+            {onShare ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  styles.doneButton,
+                  styles.shareButton,
+                  pressed &&
+                    styles.buttonPressed,
+                ]}
+                onPress={onShare}
+                accessibilityRole="button"
+                accessibilityLabel={t(
+                  "dashboard.analytics.reportShareFile",
+                )}
+              >
+                <Ionicons
+                  name="share-outline"
+                  size={17}
+                  color={colors.text}
+                />
+
+                <AppText
+                  variant="caption"
+                  style={styles.doneButtonText}
+                >
+                  {t(
+                    "dashboard.analytics.reportShareFile",
+                  )}
+                </AppText>
+              </Pressable>
+            ) : null}
+
             <Pressable
               style={({ pressed }) => [
                 styles.actionButton,
@@ -340,6 +379,11 @@ const getStyles = (colors: AppColors) =>
     openButtonText: {
       color: colors.onPrimary,
       fontWeight: "700",
+    },
+
+    // Share sits directly under Open file; Done keeps the gap.
+    shareButton: {
+      marginTop: 9,
     },
 
     doneButton: {

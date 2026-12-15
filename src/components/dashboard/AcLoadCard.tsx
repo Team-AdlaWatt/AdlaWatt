@@ -12,14 +12,17 @@ import {
 } from "react-native";
 
 import AppText from "@/components/ui/AppText";
-import { INVERTER_IDLE_W } from "@/constants/battery";
 import {
   useAppColors,
   type AppColors,
 } from "@/hooks/useAppColors";
 import type { MonitoringData } from "@/services/monitoringSchema";
 import { formatHours } from "@/utils/formatHours";
-import { formatMetric } from "@/utils/monitoringDisplay";
+import {
+  deriveAcOutput,
+  formatMetric,
+  smoothAcValue,
+} from "@/utils/monitoringDisplay";
 
 type AcLoadCardProps = {
   monitoring: MonitoringData | null;
@@ -28,6 +31,8 @@ type AcLoadCardProps = {
   usableWh?: number;
   cutoff?: boolean;
   electronicsCount?: number;
+  /** Sum of registered/connected electronics watts. */
+  electronicsWatts?: number;
   onView?: () => void;
   style?: StyleProp<ViewStyle>;
 };
@@ -38,7 +43,7 @@ const m = (
   options?: { decimals?: number },
 ): string => {
   const s = formatMetric(value, unit, options);
-  return s === "--" ? "—" : s;
+  return s === "--" ? "-" : s;
 };
 
 export default function AcLoadCard({
@@ -48,6 +53,7 @@ export default function AcLoadCard({
   usableWh = 0,
   cutoff: cutoffProp,
   electronicsCount = 0,
+  electronicsWatts,
   onView,
   style,
 }: AcLoadCardProps) {
@@ -72,28 +78,65 @@ export default function AcLoadCard({
     };
   }, []);
 
+  const live = online ? monitoring : null;
   const hasCurrentLoad =
-    typeof monitoring?.current_load === "number" &&
-    Number.isFinite(monitoring.current_load);
+    online &&
+    typeof live?.current_load === "number" &&
+    Number.isFinite(live.current_load);
   const hasSolarInput =
-    typeof monitoring?.solar_input === "number" &&
-    Number.isFinite(monitoring.solar_input);
+    online &&
+    typeof live?.solar_input === "number" &&
+    Number.isFinite(live.solar_input);
   const hasBatteryLevel =
-    typeof monitoring?.battery_level === "number" &&
-    Number.isFinite(monitoring.battery_level);
+    online &&
+    typeof live?.battery_level === "number" &&
+    Number.isFinite(live.battery_level);
 
   const loadW = hasCurrentLoad
-    ? Math.max(0, monitoring.current_load ?? 0)
+    ? Math.max(0, live.current_load ?? 0)
     : 0;
   const solarW = hasSolarInput
-    ? Math.max(0, monitoring.solar_input ?? 0)
+    ? Math.max(0, live.solar_input ?? 0)
     : 0;
-  const pct = hasBatteryLevel
-    ? monitoring.battery_level ?? 0
-    : 0;
-  const cutoff =
-    cutoffProp ??
-    (online && hasBatteryLevel && pct <= 20);
+  const pct = hasBatteryLevel ? live.battery_level ?? 0 : 0;
+  const cutoff = !online
+    ? false
+    : cutoffProp ?? (hasBatteryLevel && pct <= 20);
+
+  // Estimated AC output from battery + connected electronics
+  // (solar-adjusted). The ac_voltage/ac_current database
+  // columns are not used; offline/cutoff/no-load stays "-".
+  const derivedAc = useMemo(
+    () =>
+      deriveAcOutput({
+        monitoring,
+        online,
+        electronicsWatts,
+        electronicsCount,
+        cutoff,
+      }),
+    [monitoring, online, electronicsWatts, electronicsCount, cutoff],
+  );
+
+  const [smoothedAc, setSmoothedAc] = useState<{
+    voltage: number | null;
+    current: number | null;
+  }>(() => ({
+    voltage: derivedAc.acVoltage,
+    current: derivedAc.acCurrent,
+  }));
+  const [prevDerivedAc, setPrevDerivedAc] = useState(derivedAc);
+
+  // Adjust the smoothed display values when the derived target
+  // changes (render-phase update, per React guidance): one
+  // capped EMA step per new reading, reset when target is null.
+  if (derivedAc !== prevDerivedAc) {
+    setPrevDerivedAc(derivedAc);
+    setSmoothedAc((prev) => ({
+      voltage: smoothAcValue(prev.voltage, derivedAc.acVoltage, 0.4, 1.5),
+      current: smoothAcValue(prev.current, derivedAc.acCurrent, 0.4, 0.2),
+    }));
+  }
 
   const shouldAnimate = online && loadW > 0 && !reduceMotion;
   useEffect(() => {
@@ -113,25 +156,18 @@ export default function AcLoadCard({
 
   const netDrain = Math.max(0, loadW - solarW);
   const estHoursLeft = !online
-    ? hasCurrentLoad
-      ? "Last known"
-      : "—"
+    ? "-"
     : cutoff
       ? "Locked (Charge)"
       : !hasCurrentLoad
-        ? "—"
+        ? "-"
         : loadW === 0
           ? "No load"
           : !hasSolarInput
-            ? "—"
+            ? "-"
             : netDrain === 0
               ? "Charging!"
               : `${formatHours(usableWh / netDrain)} left`;
-
-  const loadV = cutoff ? 0 : 220;
-  const loadA = loadV > 0 ? loadW / loadV : 0;
-  const inverterW = !cutoff ? INVERTER_IDLE_W : 0;
-  const electronicsW = Math.max(0, Math.round(loadW - inverterW));
 
   const borderColor = highlighted ? d.cardBorderLoad : d.cardBorder;
   const hlStyle = highlighted
@@ -149,12 +185,8 @@ export default function AcLoadCard({
     <View
       style={[styles.card, { borderColor }, hlStyle, style]}
       accessibilityLabel={`AC Load Output. ${
-        hasCurrentLoad
-          ? Math.round(loadW) + " watts" + (online ? "" : ". Last known; offline")
-          : online
-            ? "unknown watts"
-            : "Offline"
-      }`}
+        hasCurrentLoad ? `${Math.round(loadW)} watts` : "-"
+      }${online ? "" : ". Offline."}`}
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -176,12 +208,14 @@ export default function AcLoadCard({
             </View>
             <View style={styles.valueRow}>
               <AppText style={styles.value}>
-                {hasCurrentLoad
-                  ? `${Math.round(loadW)}`
-                  : "—"}
+                {hasCurrentLoad ? `${Math.round(loadW)}` : "-"}
               </AppText>
-              <AppText style={[styles.unit, { color: d.metricLabel }]}> W </AppText>
-              <AppText style={[styles.rate, { color: d.metricLabel }]}>• {estHoursLeft}</AppText>
+              {hasCurrentLoad ? (
+                <AppText style={[styles.unit, { color: d.metricLabel }]}> W </AppText>
+              ) : null}
+              <AppText style={[styles.rate, { color: d.metricLabel }]}>
+                {estHoursLeft === "-" ? "-" : `• ${estHoursLeft}`}
+              </AppText>
             </View>
           </View>
         </View>
@@ -193,29 +227,20 @@ export default function AcLoadCard({
       <View style={[styles.grid, { borderTopColor: d.gridBorder }]}>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>AC Voltage</AppText>
-          <AppText style={styles.gridValue}>{hasCurrentLoad ? `${loadV} V` : "—"}</AppText>
+          <AppText style={styles.gridValue}>{m(smoothedAc.voltage, " V", { decimals: 1 })}</AppText>
         </View>
         <View style={styles.gridCell}>
           <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Load Current</AppText>
-          <AppText style={styles.gridValue}>
-                  {hasCurrentLoad
-                    ? `${loadA.toFixed(2)} A`
-                    : "—"}
-                </AppText>
+          <AppText style={styles.gridValue}>{m(smoothedAc.current, " A", { decimals: 2 })}</AppText>
         </View>
         <View style={styles.gridCell}>
-          <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>{online ? "Consumed" : "Last Used"}</AppText>
-          <AppText style={styles.gridValue}>{m(monitoring?.total_energy, " Wh", { decimals: 1 })}</AppText>
+          <AppText style={[styles.gridLabel, { color: d.metricLabel }]}>Consumed</AppText>
+          <AppText style={styles.gridValue}>{m(live?.total_energy, " Wh", { decimals: 1 })}</AppText>
         </View>
       </View>
 
       <View style={[styles.footer, { backgroundColor: d.loadFooterBg, borderColor: d.loadFooterBorder }]}>
-        <AppText style={[styles.footerText, { color: colors.text }]}>
-          Inverter: <AppText style={styles.footerBold}>{hasCurrentLoad ? `${inverterW}W` : "—"}</AppText> (Exempt idle) • Devices:{" "}
-          <AppText style={styles.footerBold}>
-            {hasCurrentLoad ? `${electronicsW}W` : "—"}
-          </AppText>
-        </AppText>
+        <AppText style={[styles.footerText, { color: colors.text }]}>          Devices: <AppText style={styles.footerBold}>{electronicsCount}</AppText>        </AppText>
         {onView ? (
           <Pressable onPress={onView} hitSlop={8} style={styles.viewBtn} accessibilityRole="button" accessibilityLabel={`View ${electronicsCount} electronics`}>
             <AppText style={[styles.viewText, { color: d.cardBorder }]}>View ({electronicsCount})</AppText>

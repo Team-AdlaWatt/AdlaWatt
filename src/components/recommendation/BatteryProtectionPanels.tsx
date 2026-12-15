@@ -1,7 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, {
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -23,6 +25,8 @@ import {
 } from "@/hooks/useAppColors";
 import { Touch } from "@/constants/sizing";
 import type { ProtectionState } from "@/services/batteryProtection";
+
+const CRITICAL_MINIMIZE_REOPEN_MS = 20_000;
 
 type BatteryProtectionPanelsProps = {
   protection: ProtectionState;
@@ -136,6 +140,43 @@ export default function BatteryProtectionPanels({
   );
   const [dismissedKey, setDismissedKey] =
     useState<string | null>(null);
+  const [criticalMinimized, setCriticalMinimized] =
+    useState(false);
+  const criticalReopenTimerRef = useRef<
+    ReturnType<typeof setTimeout> | null
+  >(null);
+
+  const clearCriticalReopen = useCallback(() => {
+    if (criticalReopenTimerRef.current) {
+      clearTimeout(criticalReopenTimerRef.current);
+      criticalReopenTimerRef.current = null;
+    }
+  }, []);
+
+  const handleCriticalMinimize = useCallback(() => {
+    clearCriticalReopen();
+
+    setCriticalMinimized(true);
+
+    criticalReopenTimerRef.current = setTimeout(
+      () => {
+        criticalReopenTimerRef.current = null;
+        setCriticalMinimized(false);
+      },
+      CRITICAL_MINIMIZE_REOPEN_MS,
+    );
+  }, [clearCriticalReopen]);
+
+  useEffect(() => {
+    if (criticalActive) return;
+
+    clearCriticalReopen();
+  }, [criticalActive, clearCriticalReopen]);
+
+  useEffect(
+    () => () => clearCriticalReopen(),
+    [clearCriticalReopen],
+  );
 
   const critical =
     protection.level === "critical";
@@ -195,6 +236,11 @@ export default function BatteryProtectionPanels({
     "batteryProtection.review",
   );
 
+  // Reset temporary hiding once cutoff condition clears.
+  if (!criticalActive && criticalMinimized) {
+    setCriticalMinimized(false);
+  }
+
   return (
     <>
       {warning &&
@@ -235,10 +281,10 @@ export default function BatteryProtectionPanels({
       ) : null}
 
       <Modal
-        visible={criticalActive}
+        visible={criticalActive && !criticalMinimized}
         transparent
         animationType="fade"
-        onRequestClose={() => {}}
+        onRequestClose={handleCriticalMinimize}
       >
         <View style={styles.overlay}>
           <View
@@ -307,6 +353,21 @@ export default function BatteryProtectionPanels({
                 </AppText>
               </Pressable>
             ) : null}
+
+            <Pressable
+              onPress={handleCriticalMinimize}
+              style={({ pressed }) => [
+                styles.alertMinimizeButton,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Minimize, auto-returns in 20 seconds"
+              accessibilityHint="Cutoff remains active; panel returns after 20 seconds if still needed"
+            >
+              <AppText style={styles.alertMinimizeText}>
+                Minimize (Auto-returns in 20s)
+              </AppText>
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -396,6 +457,22 @@ const createStyles = (colors: AppColors) =>
     alertButtonText: {
       color: colors.onPrimary,
       fontWeight: "700",
+    },
+    alertMinimizeButton: {
+      alignItems: "center",
+      backgroundColor: colors.warning + "22",
+      borderColor: colors.warning,
+      borderRadius: 12,
+      borderWidth: 1,
+      justifyContent: "center",
+      minHeight: Touch.target,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    alertMinimizeText: {
+      color: colors.warning,
+      fontSize: 12,
+      fontWeight: "600",
     },
     alertDismiss: {
       alignItems: "center",

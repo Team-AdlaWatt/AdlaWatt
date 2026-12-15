@@ -60,7 +60,7 @@ export default function UnpluggedPopupModal({
           <AppText style={styles.message}>
             {t("dashboard.unpluggedModal.message", {
               defaultValue:
-                "{{name}} was removed from Currently Plugged In and can be re-added from Recent. Nothing was permanently deleted or physically disconnected.",
+                "{{name}} was removed from the plugged-in list and can be re-added from Recent. Nothing was permanently deleted or physically disconnected.",
               name: electronicsName,
             })}
           </AppText>

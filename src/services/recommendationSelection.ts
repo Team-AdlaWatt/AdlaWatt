@@ -1,8 +1,6 @@
 import {
   BATTERY_RESERVE_WH,
   BATTERY_USABLE_WH,
-  INVERTER_EFFICIENCY,
-  INVERTER_IDLE_W,
 } from "@/constants/battery";
 import { GIVEN_CATALOG } from "@/constants/electronicsCatalog";
 import type {
@@ -94,8 +92,6 @@ export interface SelectionEvaluation {
   reserveWh: number;
   selectedAcW: number;
   selectedBatterySideW: number;
-  inverterIdleW: number;
-  inverterEfficiency: number;
   alternatives: SelectionAlternative[];
   recommendations: ElectronicsRecommendation[];
 }
@@ -317,8 +313,6 @@ const emptyEvaluation = (
   selectedBatterySideW: toBatterySideWatts(
     totals.totalMidWatts,
   ),
-  inverterIdleW: INVERTER_IDLE_W,
-  inverterEfficiency: INVERTER_EFFICIENCY,
   alternatives: [],
   recommendations: [],
 });
@@ -525,8 +519,6 @@ export const evaluateSelection = (
     reserveWh: config.reserveWh,
     selectedAcW: stack.totalMidWatts,
     selectedBatterySideW,
-    inverterIdleW: config.inverterIdleW,
-    inverterEfficiency: config.inverterEfficiency,
     alternatives,
     recommendations,
   };

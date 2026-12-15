@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef } from "react";
-import { ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
+﻿import React, { useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import Svg, {
   Circle,
   Line,
@@ -10,37 +10,28 @@ import Svg, {
 
 import AppText from "@/components/ui/AppText";
 import { useAppColors } from "@/hooks/useAppColors";
-import { niceCeil } from "@/services/chartMath";
+import { buildWattAxis } from "@/services/chartMath";
 
 // ============================================================
-// SCALED AREA CHART (prototype `buildScaledAreaChart` port)
+// SCALED AREA CHART
 //
-// React Native SVG version of the HTML prototype chart:
-//   white rounded-xl p-2 border (#E5DFC8)
-//   viewBox 0 0 310 144, padL38 padR12 padT12 padB26
-//   dashed #E5E7EB grid + #636E66 9px ticks
-//   #CBD5E1 axes, <polygon> fill, <polyline> 2.4, r=3 dots
-//   centered 10px legend + swatch
-// Sizing follows dashboard cards (react-native-svg, no gifted-charts).
+// Dashboard-styled area chart. The vertical W axis scales to the
+// highest observed value (nice step, padded top) so real peaks are
+// never clipped by a fixed ceiling. The full series fits inside the
+// card width (no horizontal scroll); x labels are thinned when dense.
 // ============================================================
 
-const SVG_W = 310;
 const SVG_H = 144;
-const PAD_L = 38;
-const PAD_R = PAD_L; // same right extra space as left
+const PAD_R = 12;
 const PAD_T = 12;
 const PAD_B = 26;
-const MIN_PLOT_W = SVG_W - PAD_L - PAD_R;
 const PLOT_H = SVG_H - PAD_T - PAD_B;
-// Min horizontal space per data point so gapless labels don't overlap.
-const MIN_POINT_SPACING = 44;
-
-const BORDER = "#E5DFC8";
+const MIN_LABEL_GAP = 52;
 
 export type ScaledAreaChartProps = {
   values: number[];
   labels: string[];
-  /** Y-axis tick labels (top→bottom). Auto-computed when omitted. */
+  /** Y-axis tick labels (top->bottom). Auto-computed when omitted. */
   ticks?: string[];
   /** Y-axis maximum. Auto-computed when omitted. */
   maxScale?: number;
@@ -61,113 +52,219 @@ export default function ScaledAreaChart({
   const colors = useAppColors();
   const grid = colors.dashboard.gridBorder;
   const axis = colors.border;
-  const tick = colors.textSecondary;
+  const tickColor = colors.textSecondary;
   const surface = colors.surface;
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const model = useMemo(() => {
-    const safe = values.map((v) => (Number.isFinite(v) ? Math.max(0, v) : 0));
-    const computedMax = maxScale ?? niceCeil(Math.max(1, ...safe, 1));
-    const safeMax = computedMax > 0 ? computedMax : 1;
-    const computedTicks =
-      ticks ??
-      [safeMax, safeMax * 0.75, safeMax * 0.5, safeMax * 0.25, 0].map((n) => trimNum(n));
+  const [chartW, setChartW] = useState(0);
 
+  const model = useMemo(() => {
+    const safe = values.map((v) =>
+      Number.isFinite(v) ? Math.max(0, v) : 0,
+    );
+    const observedMax = safe.reduce(
+      (m, v) => (v > m ? v : m),
+      0,
+    );
+
+    const auto = buildWattAxis(observedMax);
+    const computedMax =
+      typeof maxScale === "number" && maxScale > 0
+        ? maxScale
+        : auto.maxScale;
+    const safeMax = computedMax > 0 ? computedMax : 1;
+    const computedTicks = ticks ?? auto.ticks;
+
+    const padL = Math.max(
+      38,
+      Math.max(
+        ...computedTicks.map((t) => `${t} W`.length),
+        1,
+      ) *
+        7 +
+        10,
+    );
+    const plotW = Math.max(1, chartW - padL - PAD_R);
     const count = safe.length;
-    const plotW = Math.max(MIN_PLOT_W, (count - 1) * MIN_POINT_SPACING);
-    const chartW = plotW + PAD_L + PAD_R;
+
     const coords = safe.map((v, i) => {
-      const x = count === 1 ? PAD_L + plotW / 2 : PAD_L + (i / (count - 1)) * plotW;
+      const x =
+        count === 1
+          ? padL + plotW / 2
+          : padL + (i / (count - 1)) * plotW;
       const clamped = Math.min(safeMax, v);
-      const y = PAD_T + PLOT_H - (clamped / safeMax) * PLOT_H;
+      const y =
+        PAD_T + PLOT_H - (clamped / safeMax) * PLOT_H;
       return { x, y };
     });
 
-    const linePts = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+    const linePts = coords
+      .map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`)
+      .join(" ");
     const baseY = PAD_T + PLOT_H;
-    const lastX = coords.length ? coords[coords.length - 1].x.toFixed(1) : (PAD_L + plotW).toFixed(1);
-    const areaPts = `${PAD_L},${baseY} ${linePts} ${lastX},${baseY}`;
+    const lastX = coords.length
+      ? coords[coords.length - 1].x.toFixed(1)
+      : (padL + plotW).toFixed(1);
+    const areaPts = `${padL},${baseY} ${linePts} ${lastX},${baseY}`;
 
     const gridLines = computedTicks.map((tLabel, idx) => {
-      const y = PAD_T + (idx / Math.max(computedTicks.length - 1, 1)) * PLOT_H;
-      // Vertical axis in Watts: append unit.
-      return { y, label: `${tLabel} W`, key: `g-${idx}` };
+      const y =
+        PAD_T +
+        (idx / Math.max(computedTicks.length - 1, 1)) *
+          PLOT_H;
+      return {
+        y,
+        label: `${tLabel} W`,
+        key: `g-${idx}-${tLabel}`,
+      };
     });
 
-    const xCount = labels.length;
-    const xLabels = labels.map((lbl, i) => ({
-      x: xCount === 1 ? PAD_L + plotW / 2 : PAD_L + (i / (xCount - 1)) * plotW,
-      label: lbl,
-      key: `x-${i}`,
-    }));
+    const labelEvery =
+      count <= 1
+        ? 1
+        : Math.max(
+            1,
+            Math.ceil((count * MIN_LABEL_GAP) / plotW),
+          );
+    const xLabels = labels
+      .map((lbl, i) => {
+        const show =
+          i === 0 || i === count - 1 || i % labelEvery === 0;
+        if (!show) return null;
+        const x =
+          count === 1
+            ? padL + plotW / 2
+            : padL + (i / (count - 1)) * plotW;
+        const anchor: "start" | "middle" | "end" =
+          count === 1
+            ? "middle"
+            : i === 0
+              ? "start"
+              : i === count - 1
+                ? "end"
+                : "middle";
+        return { x, label: lbl, key: `x-${i}`, anchor };
+      })
+      .filter(
+        (
+          v,
+        ): v is {
+          x: number;
+          label: string;
+          key: string;
+          anchor: "start" | "middle" | "end";
+        } => v !== null,
+      );
 
-    return { coords, linePts, areaPts, gridLines, xLabels, baseY, chartW };
-  }, [values, labels, ticks, maxScale]);
-
-  // default scroll position = END (right side, newest); not left
-  useEffect(() => { scrollRef.current?.scrollToEnd({ animated: false }); }, [model.chartW, model.xLabels.length]);
+    return { coords, linePts, areaPts, gridLines, xLabels, padL };
+  }, [values, labels, ticks, maxScale, chartW]);
 
   return (
-    <View style={[styles.wrap, { backgroundColor: surface, borderColor: grid }]}>
-      <View style={styles.row}>
-      <YAxis gridLines={model.gridLines} axis={axis} tick={tick} surface={surface} />
-      {/* pinned vertical W axis on the LEFT; only X + graph scroll */}
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        nestedScrollEnabled
-        showsHorizontalScrollIndicator
-        onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
-        // newest date/day on the RIGHT; show latest (scroll to end), scroll LEFT for older
-        style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 2 }}
+    <View
+      style={[
+        styles.wrap,
+        { backgroundColor: surface, borderColor: grid },
+      ]}
+    >
+      <View
+        style={styles.plot}
+        onLayout={(e) => {
+          const w = Math.floor(e.nativeEvent.layout.width);
+          if (w > 0 && w !== chartW) setChartW(w);
+        }}
       >
-      <Svg width={model.chartW} height={SVG_H} viewBox={`0 0 ${model.chartW} ${SVG_H}`}>
-        {/* dashed grid + y ticks */}
-        {model.gridLines.map((g) => (
-          <React.Fragment key={g.key}>
+        {chartW > 0 ? (
+          <Svg
+            width={chartW}
+            height={SVG_H}
+            viewBox={`0 0 ${chartW} ${SVG_H}`}
+          >
+            {model.gridLines.map((g) => (
+              <React.Fragment key={g.key}>
+                <Line
+                  x1={model.padL}
+                  y1={g.y}
+                  x2={chartW - PAD_R}
+                  y2={g.y}
+                  stroke={grid}
+                  strokeWidth={1}
+                  strokeDasharray="3,3"
+                />
+                <SvgText
+                  x={model.padL - 6}
+                  y={g.y + 3}
+                  textAnchor="end"
+                  fontSize={12}
+                  fontWeight="600"
+                  fill={tickColor}
+                >
+                  {g.label}
+                </SvgText>
+              </React.Fragment>
+            ))}
+
             <Line
-              x1={PAD_L}
-              y1={g.y}
-              x2={model.chartW - PAD_R}
-              y2={g.y}
-              stroke={grid}
+              x1={model.padL}
+              y1={PAD_T}
+              x2={model.padL}
+              y2={PAD_T + PLOT_H}
+              stroke={axis}
               strokeWidth={1}
-              strokeDasharray="3,3"
-            />
-          </React.Fragment>
-        ))}
+            />
+            <Line
+              x1={model.padL}
+              y1={PAD_T + PLOT_H}
+              x2={chartW - PAD_R}
+              y2={PAD_T + PLOT_H}
+              stroke={axis}
+              strokeWidth={1}
+            />
 
-        {/* axes */}
-        <Line x1={PAD_L} y1={PAD_T + PLOT_H} x2={model.chartW - PAD_R} y2={PAD_T + PLOT_H} stroke={axis} strokeWidth={1} />
+            <Polygon points={model.areaPts} fill={fillColor} />
+            <Polyline
+              points={model.linePts}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth={2.4}
+              strokeLinejoin="round"
+            />
+            {model.coords.map((c, i) => (
+              <Circle
+                key={`d-${i}`}
+                cx={c.x}
+                cy={c.y}
+                r={3}
+                fill={strokeColor}
+                stroke={surface}
+                strokeWidth={1.2}
+              />
+            ))}
 
-        {/* area + line + dots */}
-        <Polygon points={model.areaPts} fill={fillColor} />
-        <Polyline
-          points={model.linePts}
-          fill="none"
-          stroke={strokeColor}
-          strokeWidth={2.4}
-          strokeLinejoin="round"
-        />
-        {model.coords.map((c, i) => (
-          <Circle key={`d-${i}`} cx={c.x} cy={c.y} r={3} fill={strokeColor} stroke={surface} strokeWidth={1.2} />
-        ))}
-
-        {/* x labels */}
-        {model.xLabels.map((x) => (
-          <SvgText key={x.key} x={x.x} y={SVG_H - 7} textAnchor="middle" fontSize={12} fontWeight="600" fill={tick}>
-            {x.label}
-          </SvgText>
-        ))}
-      </Svg>
-      </ScrollView>
-      {/* pinned vertical W axis; only X + graph scroll */}
+            {model.xLabels.map((x) => (
+              <SvgText
+                key={x.key}
+                x={x.x}
+                y={SVG_H - 7}
+                textAnchor={x.anchor}
+                fontSize={12}
+                fontWeight="600"
+                fill={tickColor}
+              >
+                {x.label}
+              </SvgText>
+            ))}
+          </Svg>
+        ) : (
+          <View style={{ height: SVG_H }} />
+        )}
       </View>
 
-      {/* legend */}
       <View style={styles.legend}>
-        <View style={[styles.swatch, { backgroundColor: strokeColor }]} />
-        <AppText style={[styles.legendText, { color: strokeColor }]} numberOfLines={1}>
+        <View
+          style={[styles.swatch, { backgroundColor: strokeColor }]}
+        />
+        <AppText
+          style={[styles.legendText, { color: strokeColor }]}
+          numberOfLines={1}
+        >
           {legendLabel}
         </AppText>
       </View>
@@ -175,46 +272,25 @@ export default function ScaledAreaChart({
   );
 }
 
-
-// Pinned vertical W axis (does NOT scroll horizontally).
-function YAxis({ gridLines, axis, tick, surface }: {
-  gridLines: { y: number; label: string; key: string }[];
-  axis: string;
-  tick: string;
-  surface: string;
-}) {
-  return (
-    <Svg width={PAD_L} height={SVG_H} viewBox={`0 0 ${PAD_L} ${SVG_H}`} style={styles.yAxis}>
-      {gridLines.map((g) => (
-        <React.Fragment key={g.key}>
-          <SvgText x={PAD_L - 5} y={g.y + 3} textAnchor="end" fontSize={12} fontWeight="600" fill={tick}>
-            {g.label}
-          </SvgText>
-        </React.Fragment>
-      ))}
-      <Line x1={PAD_L - 1} y1={PAD_T} x2={PAD_L - 1} y2={PAD_T + PLOT_H} stroke={axis} strokeWidth={1} />
-    </Svg>
-  );
-}
-
-function trimNum(n: number): string {
-  if (!Number.isFinite(n)) return "0";
-  const r = Math.round(n * 100) / 100;
-  return `${r}`;
-}
-
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "flex-start" },
-  yAxis: { flexShrink: 0, backgroundColor: "transparent" },
-  scroll: { flex: 1 },
   wrap: {
     backgroundColor: "#FFFFFF",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: "#E5DFC8",
     padding: 8,
+    overflow: "hidden",
   },
-  legend: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 2 },
+  plot: {
+    width: "100%",
+  },
+  legend: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 2,
+  },
   swatch: { width: 10, height: 10, borderRadius: 2 },
   legendText: { fontSize: 12, fontWeight: "600" },
 });

@@ -164,3 +164,82 @@ export async function fetchSelectedElectronics(): Promise<
       (item): item is ResolvedElectronics => item !== null,
     );
 }
+
+// Zero-load auto-clear: the outlet reads nothing, so every
+// plugged row is unselected. Rows stay in the table
+// (`archive = false`) and remain available in Recent.
+export async function clearSelectedElectronics(): Promise<boolean> {
+  const user = await getAuthenticatedUserSafe();
+
+  if (!user) {
+    return false;
+  }
+
+  const { error } = await supabase
+    .from("electronics")
+    .update({ selection: false })
+    .eq("user_id", user.id)
+    .eq("selection", true);
+
+  return !error;
+}
+
+// Second-load verification answered "No": the rise belongs to
+// the FIRST registered (earliest created, still selected)
+// electronics, so its detected watts grow by the extra amount.
+// Cumulative across repeated rises. Watts clamp to the DB
+// check range (1..720). Returns false when there is no selected
+// row to add to or the update fails.
+export async function addWattsToFirstSelectedElectronics(
+  deltaW: number,
+): Promise<boolean> {
+  const user = await getAuthenticatedUserSafe();
+
+  if (!user) {
+    return false;
+  }
+
+  const delta =
+    typeof deltaW === "number" && Number.isFinite(deltaW)
+      ? Math.round(deltaW * 100) / 100
+      : 0;
+
+  if (delta <= 0) {
+    return false;
+  }
+
+  const { data, error } = await supabase
+    .from("electronics")
+    .select("app_id, watts")
+    .eq("user_id", user.id)
+    .eq("selection", true)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (error || !data) {
+    return false;
+  }
+
+  const current =
+    typeof data.watts === "number" && Number.isFinite(data.watts)
+      ? data.watts
+      : Number(data.watts);
+
+  if (!Number.isFinite(current)) {
+    return false;
+  }
+
+  const nextWatts = Math.min(
+    720,
+    Math.max(1, Math.round((current + delta) * 100) / 100),
+  );
+
+  const { error: updateError } = await supabase
+    .from("electronics")
+    .update({ watts: nextWatts })
+    .eq("user_id", user.id)
+    .eq("app_id", data.app_id);
+
+  return !updateError;
+}

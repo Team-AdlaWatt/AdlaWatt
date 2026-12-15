@@ -83,7 +83,7 @@ describe("custom electronics table insertion", () => {
       electronics_name: "Kitchen Light",
       type: "custom",
       watts: 20,
-      area: "Kitchen",
+      area: "Custom",
       image_url: null,
       selection: true,
       archive: false,
@@ -192,7 +192,9 @@ describe("rendered custom electronics", () => {
       source: "custom",
       name: "Kitchen Light",
       watts: 20,
-      area: "Kitchen",
+      // Custom rows are never room-tagged; legacy free-text
+      // areas render as "Custom".
+      area: "Custom",
       imageUrl: "https://example.test/photo.jpg",
       selected: true,
     });

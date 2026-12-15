@@ -3,13 +3,19 @@ import {
   Animated,
   Image,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 
 import AppText from "@/components/ui/AppText";
-import { useAppColors } from "@/hooks/useAppColors";
+import { DashboardMedium } from "@/constants/dashboardMedium";
+import { getScreenPadding } from "@/constants/sizing";
+import {
+  useAppColors,
+  type AppColors,
+} from "@/hooks/useAppColors";
 import type {
   OnboardingSlide as SlideData,
 } from "@/constants/onboardingSlides";
@@ -43,9 +49,20 @@ export default function OnboardingSlide({
   const { t } = useTranslation();
   const colors = useAppColors();
 
+  // Dashboard-canonical sizing: breakpoints, shapes, and type all
+  // come from DashboardMedium/sizing tokens. Short screens get the
+  // compact hero so five bullet cards never clip.
+  const { height: windowHeight } = useWindowDimensions();
+  const isCompactHeight = windowHeight > 0 && windowHeight < 640;
+
   const styles = React.useMemo(
-    () => getStyles(),
-    [],
+    () =>
+      getStyles(
+        colors,
+        getScreenPadding(width),
+        isCompactHeight,
+      ),
+    [colors, width, isCompactHeight],
   );
 
   const inputRange = [
@@ -92,7 +109,7 @@ export default function OnboardingSlide({
           ) : (
             <Ionicons
               name={slide.icon ?? "sunny"}
-              size={56}
+              size={48}
               color={colors.primary}
             />
           )}
@@ -118,11 +135,18 @@ export default function OnboardingSlide({
                 key={bullet.labelKey}
                 style={styles.bulletRow}
               >
-                <Ionicons
-                  name={bullet.icon}
-                  size={18}
-                  color={colors.primary}
-                />
+                <View
+                  style={[
+                    styles.bulletIconChip,
+                    { backgroundColor: colors.primaryWash },
+                  ]}
+                >
+                  <Ionicons
+                    name={bullet.icon}
+                    size={DashboardMedium.touch.iconInline}
+                    color={colors.primary}
+                  />
+                </View>
                 <AppText style={styles.bulletText}>
                   {t(bullet.labelKey)}
                 </AppText>
@@ -146,74 +170,105 @@ export default function OnboardingSlide({
   );
 }
 
-const getStyles = () =>
+// All sizes/shapes/text below are DashboardMedium tokens (the
+// dashboard at FontSizeOption.Medium is canonical) — no ad-hoc
+// numbers. `compact` shrinks only the hero on short screens.
+const getStyles = (
+  colors: AppColors,
+  screenPadding: number,
+  compact: boolean,
+) =>
   StyleSheet.create({
     page: {
       flex: 1,
-      paddingHorizontal: 24,
+      paddingHorizontal: screenPadding,
       justifyContent: "center",
       alignItems: "stretch",
     },
 
     content: {
       flex: 1,
+      width: "100%",
+      maxWidth: 520,
       justifyContent: "center",
       alignItems: "center",
-      alignSelf: "stretch",
+      alignSelf: "center",
     },
 
     illustration: {
-      height: 148,
-      width: 148,
+      height: compact ? 96 : 120,
+      width: compact ? 96 : 120,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: 24,
+      marginBottom: compact
+        ? DashboardMedium.spacing.sm
+        : DashboardMedium.spacing.md,
     },
 
+    // Rounded square echoing the dashboard icon chips.
     medallion: {
-      borderRadius: 74,
+      borderRadius: DashboardMedium.radius.xl,
     },
 
     logo: {
-      width: 196,
-      height: 120,
+      width: compact ? 168 : 196,
+      height: compact ? 104 : 120,
     },
 
     title: {
-      fontSize: 26,
-      lineHeight: 34,
+      fontSize: DashboardMedium.typography.heading,
+      lineHeight: 28,
       fontWeight: "700",
+      color: colors.text,
       textAlign: "center",
     },
 
     subtitle: {
-      marginTop: 12,
-      fontSize: 16,
+      marginTop: DashboardMedium.spacing.sm,
+      fontSize: DashboardMedium.type.body,
       lineHeight: 24,
+      color: colors.textSecondary,
       textAlign: "center",
     },
 
     bullets: {
       alignSelf: "stretch",
-      marginTop: 20,
-      gap: 12,
+      marginTop: DashboardMedium.dashboard.sectionSpacing,
+      gap: DashboardMedium.dashboard.monitorGap,
     },
 
+    // Mini dashboard card (BatteryStatusCard geometry): surface +
+    // 2px cardBorder outline, dashboard card radius, compact padding.
     bulletRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
+      gap: DashboardMedium.dashboard.monitorGap,
+      backgroundColor: colors.surface,
+      borderWidth: DashboardMedium.dashboard.borderWidth,
+      borderColor: colors.dashboard.cardBorder,
+      borderRadius: DashboardMedium.dashboard.cardRadius,
+      paddingHorizontal: DashboardMedium.card.paddingCompact,
+      paddingVertical: 10,
+    },
+    bulletIconChip: {
+      width: 32,
+      height: 32,
+      borderRadius: DashboardMedium.radius.md,
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
     },
 
     bulletText: {
       flex: 1,
-      fontSize: 15,
-      lineHeight: 22,
+      fontSize: DashboardMedium.type.compact,
+      lineHeight: 20,
+      color: colors.text,
     },
 
     hint: {
-      marginTop: 20,
-      fontSize: 14,
+      marginTop: DashboardMedium.dashboard.sectionSpacing,
+      fontSize: DashboardMedium.type.compact,
       fontWeight: "600",
       textAlign: "center",
     },

@@ -23,5 +23,7 @@
   "cumulative_energy_input_wh",
   "cumulative_energy_output_wh",
   "heartbeat_expires_at",
-  "ESP32 Sampled at"
+  "ESP32 Sampled at",
+  "ac_voltage",
+  "ac_current"
 ]

@@ -52,6 +52,7 @@ describe("useTableRealtimeRefresh", () => {
     label: string;
     build: (base: unknown) => unknown;
     isAlive: () => boolean;
+    onSubscribed?: () => void;
   };
 
   beforeEach(() => {
@@ -141,5 +142,82 @@ describe("useTableRealtimeRefresh", () => {
       root?.unmount();
     });
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  test("schedules a trailing refresh for changes during an in-flight read", async () => {
+    let finishFirst!: () => void;
+    const firstRead = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
+    let calls = 0;
+    const onRefresh = jest.fn(() => {
+      calls += 1;
+      return calls === 1
+        ? firstRead
+        : Promise.resolve();
+    });
+    let root: ReturnType<typeof create> | null = null;
+
+    await act(async () => {
+      root = create(
+        React.createElement(Probe, { onRefresh }),
+      );
+    });
+
+    await act(async () => {
+      listener();
+      jest.advanceTimersByTime(100);
+      await Promise.resolve();
+    });
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    // Several changes while query one is running coalesce
+    // into one final query, never disappear.
+    await act(async () => {
+      listener();
+      listener();
+      listener();
+    });
+
+    await act(async () => {
+      finishFirst();
+      await firstRead;
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+      await Promise.resolve();
+    });
+
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+
+    act(() => {
+      root?.unmount();
+    });
+  });
+
+  test("reconciles on realtime reconnect", async () => {
+    const onRefresh = jest.fn();
+    let root: ReturnType<typeof create> | null = null;
+
+    await act(async () => {
+      root = create(
+        React.createElement(Probe, { onRefresh }),
+      );
+    });
+
+    await act(async () => {
+      config.onSubscribed?.();
+      jest.advanceTimersByTime(100);
+      await Promise.resolve();
+    });
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      root?.unmount();
+    });
   });
 });

@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { Platform } from "react-native";
 
 import { supabase } from "@/lib/supabase";
 
@@ -7,7 +8,7 @@ import { supabase } from "@/lib/supabase";
 // ============================================================
 //
 // Custom electronics photos live in the public
-// `appliance-images` bucket under <user_id>/ filenames, so
+// `electronics-images` bucket under <user_id>/ filenames, so
 // box/list images load via plain public URLs. Filenames are
 // client-generated (uuid-style), so an upload never depends
 // on the row existing first: Add uploads, then inserts the
@@ -15,7 +16,8 @@ import { supabase } from "@/lib/supabase";
 // the row, then deletes the old object best-effort.
 // ============================================================
 
-const BUCKET = "appliance-images";
+const BUCKET = "electronics-images";
+const LEGACY_BUCKET = "appliance-images";
 
 const prefetchedPhotoUrls = new Set<string>();
 
@@ -79,23 +81,94 @@ const isNetworkMessage = (message: string): boolean => {
   );
 };
 
-// Public URL → bucket-relative path (<user_id>/<file>).
+// Public URL → bucket + bucket-relative path (<user_id>/<file>).
 // Null when the URL is not one of ours (e.g. a remote
 // placeholder): deletion is a no-op in that case.
-const pathForPublicUrl = (url: string): string | null => {
-  const marker = `/${BUCKET}/`;
-  const index = url.indexOf(marker);
+const pathForPublicUrl = (url: string): { bucket: string; path: string } | null => {
+  for (const bucket of [BUCKET, LEGACY_BUCKET]) {
+    const marker = `/${bucket}/`;
+    const index = url.indexOf(marker);
+    if (index < 0) continue;
 
-  if (index < 0) {
+    const rawPath = url
+      .slice(index + marker.length)
+      .split("?")[0];
+
+    return rawPath ? { bucket, path: decodeURIComponent(rawPath) } : null;
+  }
+
+  return null;
+};
+
+const resolvedPhotoUrlCache = new Map<string, string>();
+
+// Resolves a stored electronics photo URL for display.
+// Public URLs are returned as-is; if the object is in a private
+// bucket we fall back to a signed URL.
+export async function resolveElectronicsPhotoUrl(
+  url: string | null | undefined,
+): Promise<string | null> {
+  if (typeof url !== "string" || url.length === 0) {
     return null;
   }
 
-  const path = url
-    .slice(index + marker.length)
-    .split("?")[0];
+  const cached = resolvedPhotoUrlCache.get(url);
+  if (cached) {
+    return cached;
+  }
 
-  return path || null;
+  const source = pathForPublicUrl(url);
+  if (!source) {
+    return url;
+  }
+
+  try {
+    const { data, error } = await supabase.storage
+      .from(source.bucket)
+      .createSignedUrl(source.path, 60 * 60);
+
+    if (!error && data?.signedUrl) {
+      resolvedPhotoUrlCache.set(url, data.signedUrl);
+      return data.signedUrl;
+    }
+  } catch {
+    // fall back to the original URL
+  }
+
+  return url;
 };
+
+const isBucketNotFound = (message: string): boolean =>
+  message.toLowerCase().includes("bucket not found");
+
+/**
+ * Read a picked photo's bytes for upload. Native: read the file
+ * directly via expo-file-system (fetch(file://).blob() is
+ * unreliable on some Android stacks and can yield empty blobs);
+ * fall back to fetch, and never accept an empty body.
+ */
+async function readPhotoBody(
+  uri: string,
+): Promise<Blob | ArrayBuffer> {
+  if (Platform.OS !== "web") {
+    try {
+      const { File: FsFile } = await import("expo-file-system");
+      const bytes = await new FsFile(uri).arrayBuffer();
+      if (bytes.byteLength > 0) {
+        return bytes;
+      }
+    } catch {
+      // fall through to fetch below
+    }
+  }
+
+  const response = await fetch(uri);
+  const blob = await response.blob();
+  if (blob.size === 0) {
+    throw new Error("Photo file is empty.");
+  }
+  return blob;
+}
 
 export async function uploadElectronicsPhoto(
   userId: string,
@@ -115,15 +188,32 @@ export async function uploadElectronicsPhoto(
 
     const path = `${userId}/${randomFileId()}.${extension}`;
 
-    const response = await fetch(localUri);
-    const blob = await response.blob();
+    let body: Blob | ArrayBuffer;
+    try {
+      body = await readPhotoBody(localUri);
+    } catch {
+      return {
+        success: false,
+        error: "Unable to read that photo. Please try another one.",
+      };
+    }
 
-    const { error } = await supabase.storage
-      .from(BUCKET)
-      .upload(path, blob, {
-        contentType,
-        upsert: false,
-      });
+    let bucket = BUCKET;
+    const uploadToBucket = (targetBucket: string) =>
+      supabase.storage
+        .from(targetBucket)
+        .upload(path, body, {
+          contentType,
+          upsert: false,
+        });
+
+    let { error } = await uploadToBucket(bucket);
+    if (error && isBucketNotFound(error.message)) {
+      // Older production projects may not have completed appliance-images -> electronics-images.
+      bucket = LEGACY_BUCKET;
+      const retry = await uploadToBucket(bucket);
+      error = retry.error;
+    }
 
     if (error) {
       if (isNetworkMessage(error.message)) {
@@ -140,7 +230,7 @@ export async function uploadElectronicsPhoto(
     }
 
     const { data } = supabase.storage
-      .from(BUCKET)
+      .from(bucket)
       .getPublicUrl(path);
 
     if (!data?.publicUrl) {
@@ -163,15 +253,15 @@ export async function deleteElectronicsPhotoByUrl(
   url: string,
 ) {
   try {
-    const path = pathForPublicUrl(url);
+    const source = pathForPublicUrl(url);
 
-    if (!path) {
+    if (!source) {
       return { success: true };
     }
 
     const { error } = await supabase.storage
-      .from(BUCKET)
-      .remove([path]);
+      .from(source.bucket)
+      .remove([source.path]);
 
     if (error) {
       return { success: false, error: error.message };

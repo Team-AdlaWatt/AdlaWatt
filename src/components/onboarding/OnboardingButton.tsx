@@ -10,7 +10,12 @@ import { Ionicons } from "@expo/vector-icons";
 
 import AppText from "@/components/ui/AppText";
 import { useAppColors } from "@/hooks/useAppColors";
-import { Control } from "@/constants/sizing";
+import {
+  Control,
+  Touch,
+  Type,
+} from "@/constants/sizing";
+import { Radius } from "@/constants/theme";
 
 // ============================================================
 // ONBOARDING CTA (final screen)
@@ -145,7 +150,7 @@ export default function OnboardingButton({
         >
           <Ionicons
             name="arrow-forward"
-            size={20}
+            size={Touch.iconCompact}
             color={colors.onPrimary}
           />
         </Animated.View>
@@ -157,16 +162,17 @@ export default function OnboardingButton({
 const styles = StyleSheet.create({
   pressable: {
     width: "100%",
-    borderRadius: 12,
+    borderRadius: Radius.md,
   },
 
   pressed: {
     opacity: 0.85,
   },
 
+  // Dashboard primary-action sizing tokens.
   button: {
-    minHeight: 52,
-    borderRadius: 12,
+    minHeight: Control.buttonLarge,
+    borderRadius: Radius.md,
     paddingHorizontal: Control.buttonLargePadding,
     flexDirection: "row",
     alignItems: "center",
@@ -175,7 +181,7 @@ const styles = StyleSheet.create({
   },
 
   label: {
-    fontSize: 16,
+    fontSize: Type.body,
     fontWeight: "600",
   },
 });

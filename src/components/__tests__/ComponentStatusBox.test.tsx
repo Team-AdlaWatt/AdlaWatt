@@ -1,59 +1,53 @@
-import React from "react";
-import {
-  Image,
-  type ImageProps,
-} from "react-native";
+﻿import React from "react";
+import { Image, type ImageProps } from "react-native";
 import renderer, { act } from "react-test-renderer";
 
 import ComponentStatusBox from "@/components/forms/ComponentStatusBox";
 
 jest.mock("@/components/ui/AppText", () => ({
-  children,
-}: {
-  children: React.ReactNode;
-}) => children);
+  __esModule: true,
+  default: ({ children }: { children: React.ReactNode }) => {
+    const ReactModule = jest.requireActual<typeof import("react")>("react");
+    return ReactModule.createElement("AppText", null, children);
+  },
+}));
 
 jest.mock("@/hooks/useAppColors", () => ({
   useAppColors: () => ({
     bar: { capsule: "#ddd" },
     error: "#f00",
     primary: "#0f0",
+    primaryDark: "#060",
+    textSecondary: "#666",
+    text: "#111",
+    surface: "#fff",
+    surfaceVariant: "#f5f5f5",
+    placeholder: "#eee",
+    errorWash: "#fee",
+    dashboard: { batPillBg: "#dff", cardBorder: "#0a0", cardRadius: 16 },
   }),
 }));
 
-jest.mock("@/components/forms/electronicsCard", () => ({
-  useElectronicsCardStyles: () => ({
-    boxSlim: {},
-    imageContainer: {},
-    image: { width: 100, height: 100 },
-    name: {},
-  }),
-}));
-
-describe("ComponentStatusBox image rendering", () => {
-  it("renders supplied INA226 source with contain sizing and load/error diagnostics", async () => {
-    const warn = jest
-      .spyOn(console, "warn")
-      .mockImplementation(() => {});
-    const source = 123; // Metro returns a numeric asset id.
+describe("ComponentStatusBox", () => {
+  it("renders image, name, status pill, and load/error diagnostics", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    const source = 123;
     let tree!: renderer.ReactTestRenderer;
 
     await act(async () => {
       tree = renderer.create(
-        <ComponentStatusBox
-          name="INA226 Solar"
-          status="Active"
-          imageSource={source}
-        />,
+        <ComponentStatusBox name="INA226 Solar" status="Active" imageSource={source} />,
       );
     });
 
     let image = tree.root.findByType(Image);
     expect(image.props.source).toBe(source);
     expect(image.props.resizeMode).toBe("contain");
-    expect(image.props.accessibilityLabel).toBe(
-      "INA226 Solar",
-    );
+    expect(image.props.accessibilityLabel).toBe("INA226 Solar");
+
+    const output = JSON.stringify(tree.toJSON());
+    expect(output).toContain("INA226 Solar");
+    expect(output).toContain("Active");
 
     const props = image.props as ImageProps;
     await act(async () => {
@@ -65,9 +59,7 @@ describe("ComponentStatusBox image rendering", () => {
       | ((event: { nativeEvent: { error: string } }) => void)
       | undefined;
     await act(async () => {
-      errorHandler?.({
-        nativeEvent: { error: "decode failed" },
-      });
+      errorHandler?.({ nativeEvent: { error: "decode failed" } });
     });
 
     expect(warn).toHaveBeenCalledWith(
@@ -75,7 +67,6 @@ describe("ComponentStatusBox image rendering", () => {
       "INA226 Solar",
       "decode failed",
     );
-
     warn.mockRestore();
   });
 });

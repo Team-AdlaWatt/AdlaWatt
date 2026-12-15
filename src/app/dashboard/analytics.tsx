@@ -22,7 +22,7 @@ import { useTranslation } from "react-i18next";
 import AnalyticsCard from "@/components/AnalyticsCard";
 import AnalyticsPrototypeCard from "@/components/AnalyticsPrototypeCard";
 import BatteryActivityDonut from "@/components/charts/BatteryActivityDonut";
-import ScaledAreaChart from "@/components/charts/ScaledAreaChart";
+import PeakWattLineChart from "@/components/charts/PeakWattLineChart";
 import SegmentedRange from "@/components/charts/SegmentedRange";
 import { ScrollVisibilityProvider, createScrollVisibility } from "@/components/LazyMount";
 import NavBar from "@/components/layout/Navbar";
@@ -55,6 +55,10 @@ import {
   type ReportScope,
   type ReportType,
 } from "@/services/analyticsService";
+import {
+  fetchAnalyticsPeakSeries,
+  type AnalyticsPeakPoint,
+} from "@/services/analyticsPeakService";
 import type { ReportFile } from "@/services/reportPrint";
 
 /* ============================================================
@@ -131,9 +135,7 @@ function createAnalyticsViews(anchor = new Date()): AnalyticsViews {
   };
 }
 
-// Fixed W vertical scale for Solar Yield + Load Consumption.
-const SOLAR_LOAD_W_MAX = 160;
-const SOLAR_LOAD_W_TICKS = ["160", "120", "80", "40", "0"] as const;
+// W charts scale to the highest observed value (no fixed ceiling).
 
 const QUICK_NAV_SCROLL_BOTTOM_MS = 650;
 const QUICK_NAV_CATCH_UP_MS = 420;
@@ -141,9 +143,72 @@ const QUICK_NAV_BOTTOM_PIN_MS = 900;
 
 // Prototype palette (exact)
 const SOLAR = "#0B7A4B";
-const SOLAR_FILL = "rgba(11, 122, 75, 0.14)";
 const LOAD = "#EA580C";
-const LOAD_FILL = "rgba(234, 88, 12, 0.14)";
+
+/* ============================================================
+   PEAK CHART STATE (Solar Yield / Load Consumption)
+
+   Each card loads its own series from the
+   `get_analytics_peak_series` RPC (grouped in Supabase),
+   keyed by that card's Daily/Weekly/Monthly/Yearly toggle.
+   `refreshNonce` bumps re-fetch both cards (pull-to-refresh
+   and the error-state Retry button).
+   ============================================================ */
+
+type PeakCardState = {
+  status: "loading" | "error" | "ready";
+  points: AnalyticsPeakPoint[];
+  message?: string;
+};
+
+// The fetched result is tagged with the `frequency#refreshNonce` key it
+// belongs to. "Loading" is then derived during render (result for this
+// key not here yet) instead of written synchronously from the effect.
+type PeakCardResult = {
+  key: string;
+  status: "error" | "ready";
+  points: AnalyticsPeakPoint[];
+  message?: string;
+};
+
+function useAnalyticsPeakCard(
+  frequency: ChartFrequency,
+  refreshNonce: number,
+): PeakCardState {
+  const key = `${frequency}#${refreshNonce}`;
+  const [result, setResult] = useState<PeakCardResult | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchAnalyticsPeakSeries(frequency).then((fetched) => {
+      if (cancelled) return;
+      if (fetched.status === "ok") {
+        setResult({ key, status: "ready", points: fetched.points });
+      } else {
+        setResult({
+          key,
+          status: "error",
+          points: [],
+          message: fetched.message,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [frequency, key]);
+
+  if (result === null || result.key !== key) {
+    // A refresh keeps the last series on screen while it reloads.
+    return { status: "loading", points: result?.points ?? [] };
+  }
+
+  return {
+    status: result.status,
+    points: result.points,
+    message: result.message,
+  };
+}
 
 /* ============================================================
    SCREEN
@@ -185,6 +250,15 @@ export default function AnalyticsScreen() {
 
   const analyticsRequestRef = useRef(0);
   const [views, setViews] = useState<AnalyticsViews>(createAnalyticsViews());
+  const [peakRefreshNonce, setPeakRefreshNonce] = useState(0);
+  const retryPeakCharts = useCallback(() => {
+    setPeakRefreshNonce((n) => n + 1);
+  }, []);
+
+  // Solar Yield + Load Consumption peak charts come from the
+  // Supabase RPC (grouped server-side), one toggle per card.
+  const solarPeak = useAnalyticsPeakCard(views.solar.frequency, peakRefreshNonce);
+  const loadPeak = useAnalyticsPeakCard(views.load.frequency, peakRefreshNonce);
 
   // Analytics-card axis span: min->max `recorded_at` actually
   // loaded from `monitoring_history`, NOT a synthetic fixed
@@ -232,11 +306,19 @@ export default function AnalyticsScreen() {
     }
   }, []);
 
+  // Pull-to-refresh also re-fetches the two RPC peak charts. The nonce
+  // bump lives here (not in `loadAnalytics`) so the mount effect only
+  // loads history, and mount does not fetch each peak series twice.
+  const refreshAll = useCallback(async () => {
+    setPeakRefreshNonce((n) => n + 1);
+    await loadAnalytics();
+  }, [loadAnalytics]);
+
   useEffect(() => {
     void loadAnalytics();
   }, [loadAnalytics]);
 
-  const { refreshing, onRefresh } = usePullToRefresh(loadAnalytics);
+  const { refreshing, onRefresh } = usePullToRefresh(refreshAll);
 
   useEffect(() => {
     const scrollListenerId = scrollOffset.addListener(({ value }) => {
@@ -376,24 +458,16 @@ export default function AnalyticsScreen() {
             ? await buildReportCsvFile(reportData)
             : await buildReportPdfFile(reportData);
 
-        let shared = false;
-        try {
-          const Sharing = await import("expo-sharing");
-          const shareAsync = (Sharing as any).shareAsync ?? (Sharing as any).default?.shareAsync;
-          if (shareAsync) {
-            await shareAsync(reportFile.uri, { dialogTitle: `${scopeLabel} ${reportType} Report` });
-            shared = true;
-          }
-        } catch {
-          // fall back to direct open
-        }
-
-        if (!shared) {
-          await openReportDirectly(reportFile);
-        }
-
+        // No automatic handoff: generation stops at the saved
+        // panel. Opening launches the system viewer and Share
+        // opens the share sheet — both only when the user taps
+        // them inside the panel.
         setExportFile(reportFile);
-        setExportResult({ filename: reportFile.filename, folderLabel: "Device storage" });
+        setExportResult({
+          filename: reportFile.filename,
+          folderLabel: "Device storage",
+          shareTitle: `${scopeLabel} ${reportType} Report`,
+        });
         setExportSheetVisible(true);
         setExportStatus({ kind: "success", message: `${scopeLabel} ${reportType} report ready.` });
       } catch {
@@ -402,13 +476,39 @@ export default function AnalyticsScreen() {
         setExportingReport(null);
       }
     },
-    [monitoringHistory, reportRange, reportFrequency, exportingReport, openReportDirectly],
+    [monitoringHistory, reportRange, reportFrequency, exportingReport],
   );
 
   const openExportedReport = useCallback(async () => {
     if (!exportFile) return;
     await openReportDirectly(exportFile);
   }, [exportFile, openReportDirectly]);
+
+  // "Share file" inside the saved panel. The system share sheet
+  // appears only here, on tap; closing it returns to the panel
+  // (still visible behind the sheet), so Open/Done stay live.
+  const shareExportedReport = useCallback(async () => {
+    if (!exportFile) return;
+
+    try {
+      const Sharing = await import("expo-sharing");
+      const shareAsync =
+        (Sharing as any).shareAsync ??
+        (Sharing as any).default?.shareAsync;
+
+      if (shareAsync) {
+        await shareAsync(exportFile.uri, {
+          dialogTitle:
+            exportResult?.shareTitle ?? exportFile.filename,
+        });
+      }
+    } catch {
+      setExportStatus({
+        kind: "error",
+        message: "The report could not be shared. Please try again.",
+      });
+    }
+  }, [exportFile, exportResult]);
 
   const updateViewFrequency = useCallback((key: AnalyticsViewKey, next: ChartFrequency) => {
     setViews((current) => ({
@@ -476,15 +576,6 @@ export default function AnalyticsScreen() {
     };
   }, [solarData.solar]);
 
-  const solarChart = useMemo(() => {
-    const pts = solarData.solar;
-    const values = pts.map((p) => p.solarInputW || 0);
-    const labels = pts.map((p) => p.label);
-    // Vertical axis fixed W scale 0,40,80,120,160 W.
-    const maxScale = SOLAR_LOAD_W_MAX;
-    return { values, labels, maxScale, ticks: [...SOLAR_LOAD_W_TICKS] };
-  }, [solarData.solar]);
-
   const loadMetrics = useMemo(() => {
     const pts = loadData.load;
     const consumed = pts.reduce((s, p) => s + (p.energyWh || 0), 0);
@@ -495,15 +586,6 @@ export default function AnalyticsScreen() {
       average: pts.length ? `${formatNumber(avg)} W` : "—",
       peakLoad: pts.length ? `${formatNumber(peak)} W` : "—",
     };
-  }, [loadData.load]);
-
-  const loadChart = useMemo(() => {
-    const pts = loadData.load;
-    const values = pts.map((p) => p.value || 0);
-    const labels = pts.map((p) => p.label);
-    // Vertical axis fixed W scale 0,40,80,120,160 W.
-    const maxScale = SOLAR_LOAD_W_MAX;
-    return { values, labels, maxScale, ticks: [...SOLAR_LOAD_W_TICKS] };
   }, [loadData.load]);
 
   const activityMetrics = useMemo(() => {
@@ -562,6 +644,7 @@ export default function AnalyticsScreen() {
             exportResult={exportResult}
             exportSheetVisible={exportSheetVisible}
             onOpenExportedReport={() => void openExportedReport()}
+            onShareExportedReport={() => void shareExportedReport()}
             onDismissExportResult={() => setExportSheetVisible(false)}
           />
 
@@ -573,14 +656,17 @@ export default function AnalyticsScreen() {
               <MetricTile label="Peak PV" value={solarMetrics.peakPV} />
               <MetricTile label="Peak Sun" value={solarMetrics.peakSun} />
             </View>
-            <ScaledAreaChart
-              values={solarChart.values}
-              labels={solarChart.labels}
-              maxScale={solarChart.maxScale}
-              ticks={solarChart.ticks}
-              strokeColor={SOLAR}
-              fillColor={SOLAR_FILL}
+            <PeakWattLineChart
+              seriesKey={`solar-${views.solar.frequency}`}
+              points={solarPeak.points.map((p) => ({
+                label: p.label,
+                value: p.solarPeakW,
+              }))}
+              color={SOLAR}
               legendLabel={`Solar PV Output (${views.solar.frequency} • W)`}
+              status={solarPeak.status}
+              errorMessage={solarPeak.message}
+              onRetry={retryPeakCharts}
             />
           </AnalyticsPrototypeCard>
 
@@ -592,14 +678,17 @@ export default function AnalyticsScreen() {
               <MetricTile label="Average" value={loadMetrics.average} />
               <MetricTile label="Peak Load" value={loadMetrics.peakLoad} />
             </View>
-            <ScaledAreaChart
-              values={loadChart.values}
-              labels={loadChart.labels}
-              maxScale={loadChart.maxScale}
-              ticks={loadChart.ticks}
-              strokeColor={LOAD}
-              fillColor={LOAD_FILL}
+            <PeakWattLineChart
+              seriesKey={`load-${views.load.frequency}`}
+              points={loadPeak.points.map((p) => ({
+                label: p.label,
+                value: p.loadPeakW,
+              }))}
+              color={LOAD}
               legendLabel={`Load Demand (${views.load.frequency} • W)`}
+              status={loadPeak.status}
+              errorMessage={loadPeak.message}
+              onRetry={retryPeakCharts}
             />
           </AnalyticsPrototypeCard>
 

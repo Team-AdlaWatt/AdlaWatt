@@ -14,12 +14,16 @@ type ProbeProps = {
   maxObservationAgeMs?: number;
 };
 
+type ProbeResult = ReturnType<typeof useLoadDetection>;
+
 const createHarness = (
-  onConfirmed: () => void,
+  onConfirmed: jest.Mock,
+  onZeroLoad: jest.Mock = jest.fn(),
 ) => {
   let tree:
     | renderer.ReactTestRenderer
     | undefined;
+  const resultRef: { current: ProbeResult | null } = { current: null };
 
   const Probe = ({
     loadW,
@@ -27,18 +31,21 @@ const createHarness = (
     enabled = true,
     maxObservationAgeMs,
   }: ProbeProps) => {
-    useLoadDetection({
+    resultRef.current = useLoadDetection({
       loadW,
       lastSeenAt,
       enabled,
       maxObservationAgeMs,
       onConfirmed,
+      onZeroLoad,
     });
 
     return null;
   };
 
   return {
+    resultRef,
+    onZeroLoad,
     render: (props: ProbeProps) => {
       act(() => {
         tree = renderer.create(
@@ -53,6 +60,19 @@ const createHarness = (
         );
       });
     },
+    /** Advance the poll timer until the 2 s window is covered. */
+    settle: (ticks = 8) => {
+      for (let i = 0; i < ticks; i += 1) {
+        act(() => {
+          jest.advanceTimersByTime(250);
+        });
+      }
+    },
+    acknowledge: (watts: number) => {
+      act(() => {
+        resultRef.current?.acknowledgeLoad(watts);
+      });
+    },
     unmount: () => {
       act(() => {
         tree?.unmount();
@@ -61,7 +81,7 @@ const createHarness = (
   };
 };
 
-describe("useLoadDetection", () => {
+describe("useLoadDetection (stable, zero-based)", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.setSystemTime(0);
@@ -71,51 +91,57 @@ describe("useLoadDetection", () => {
     jest.useRealTimers();
   });
 
-  test("does not confirm at or below 7 W", () => {
+  test("does not confirm below 1 W", () => {
     const onConfirmed = jest.fn();
     const harness = createHarness(onConfirmed);
 
-    harness.render({ loadW: 7 });
-    jest.setSystemTime(31_000);
-    harness.rerender({ loadW: 6.9 });
+    harness.render({ loadW: 0.5 });
+    harness.settle(12);
 
     expect(onConfirmed).not.toHaveBeenCalled();
     harness.unmount();
   });
 
-  test("confirms only after absolute load is sustained", () => {
+  test("confirms an initial load immediately (no stability delay)", () => {
     const onConfirmed = jest.fn();
     const harness = createHarness(onConfirmed);
 
-    harness.render({ loadW: 7.1 });
-    jest.setSystemTime(999);
-    harness.rerender({ loadW: 7.2 });
-    expect(onConfirmed).not.toHaveBeenCalled();
+    harness.render({ loadW: 16 });
+    expect(onConfirmed).toHaveBeenCalledTimes(1);
+    expect(onConfirmed.mock.calls[0][0]).toMatchObject({
+      trigger: "initial-load",
+      prevTotalW: 0,
+      newTotalW: 16,
+      deltaWatts: 16,
+      currentLoadW: 16,
+    });
 
-    jest.setSystemTime(1_000);
-    harness.rerender({ loadW: 7.3 });
+    // One emission per stable event until acknowledged.
+    harness.settle(8);
     expect(onConfirmed).toHaveBeenCalledTimes(1);
     harness.unmount();
   });
 
-  test("confirms unchanged 10.20 W on the dwell ticker", () => {
+  test("uses the stabilized median for jump detection, not a surge sample", () => {
     const onConfirmed = jest.fn();
     const harness = createHarness(onConfirmed);
 
-    harness.render({
-      loadW: 10.2,
-      lastSeenAt: 0,
-    });
-
-    act(() => {
-      jest.advanceTimersByTime(750);
-    });
-    expect(onConfirmed).not.toHaveBeenCalled();
-
-    act(() => {
-      jest.advanceTimersByTime(250);
-    });
+    // Initial load is immediate.
+    harness.render({ loadW: 16 });
     expect(onConfirmed).toHaveBeenCalledTimes(1);
+    harness.acknowledge(16);
+
+    // A rising load that stabilizes should emit the stable median.
+    harness.rerender({ loadW: 34 });
+    harness.settle(2);
+    harness.rerender({ loadW: 33 });
+    harness.settle(10);
+
+    expect(onConfirmed).toHaveBeenCalledTimes(2);
+    const jump = onConfirmed.mock.calls[1][0];
+    expect(jump.trigger).toBe("jump");
+    expect(jump.prevTotalW).toBe(16);
+    expect(Math.round(jump.newTotalW)).toBe(33);
     harness.unmount();
   });
 
@@ -123,69 +149,105 @@ describe("useLoadDetection", () => {
     const onConfirmed = jest.fn();
     const harness = createHarness(onConfirmed);
 
-    harness.render({
-      loadW: 10.2,
-      lastSeenAt: 0,
-    });
     jest.setSystemTime(120_000);
-
-    act(() => {
-      jest.advanceTimersByTime(1_000);
-    });
+    harness.render({ loadW: 16, lastSeenAt: 0 });
+    harness.settle(10);
 
     expect(onConfirmed).not.toHaveBeenCalled();
     harness.unmount();
   });
 
-  test("confirms another event when a sustained additional load appears while total remains above 7 W", () => {
+  test("any stable rise above the registered level triggers a jump (20W -> 30W)", () => {
     const onConfirmed = jest.fn();
     const harness = createHarness(onConfirmed);
 
-    harness.render({ loadW: 7.9 });
-    jest.setSystemTime(1_000);
-    harness.rerender({ loadW: 8 });
+    harness.render({ loadW: 20 });
+    expect(onConfirmed).toHaveBeenCalledTimes(1);
+    harness.acknowledge(20);
+
+    // Within the deadband (max(1W, 5% of 20W) = 1W): no prompt.
+    harness.rerender({ loadW: 20.5 });
+    harness.settle(10);
     expect(onConfirmed).toHaveBeenCalledTimes(1);
 
-    jest.setSystemTime(2_000);
-    harness.rerender({ loadW: 9 });
-    expect(onConfirmed).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      jest.advanceTimersByTime(1_000);
-    });
+    // A real rise well above the level: jump prompt event.
+    harness.rerender({ loadW: 30 });
+    harness.settle(10);
     expect(onConfirmed).toHaveBeenCalledTimes(2);
-
-    expect(onConfirmed.mock.calls[1][0]).toMatchObject({
-      trigger: "additional-load",
-      currentLoadW: 9,
+    const jump = onConfirmed.mock.calls[1][0];
+    expect(jump).toMatchObject({
+      trigger: "jump",
+      prevTotalW: 20,
     });
+    expect(Math.round(jump.newTotalW)).toBe(30);
+    expect(Math.round(jump.deltaWatts)).toBe(10);
     harness.unmount();
   });
 
-  test("rearms after load recovers near baseline for the recovery dwell period", () => {
+  test("a jump is emitted once until it is acknowledged", () => {
     const onConfirmed = jest.fn();
     const harness = createHarness(onConfirmed);
 
-    harness.render({ loadW: 8 });
-    jest.setSystemTime(1_000);
-    harness.rerender({ loadW: 8.1 });
-    expect(onConfirmed).toHaveBeenCalledTimes(1);
+    harness.render({ loadW: 16 });
+    harness.settle(8);
+    harness.acknowledge(16);
 
-    jest.setSystemTime(4_000);
-    harness.rerender({ loadW: 7 });
-    jest.setSystemTime(33_999);
-    harness.rerender({ loadW: 6.9 });
-    expect(onConfirmed).toHaveBeenCalledTimes(1);
-
-    jest.setSystemTime(34_000);
-    harness.rerender({ loadW: 6.8 });
-    jest.setSystemTime(34_001);
-    harness.rerender({ loadW: 8 });
-
-    jest.setSystemTime(35_001);
-    harness.rerender({ loadW: 8.1 });
-
+    harness.rerender({ loadW: 33 });
+    harness.settle(10);
     expect(onConfirmed).toHaveBeenCalledTimes(2);
+
+    harness.rerender({ loadW: 40 });
+    harness.settle(10);
+    expect(onConfirmed).toHaveBeenCalledTimes(2);
+
+    harness.acknowledge(33);
+    harness.settle(10);
+    // Any stable rise above the acknowledged level is a new jump:
+    // load is still 40 W, above the acknowledged 33 W.
+    expect(onConfirmed).toHaveBeenCalledTimes(3);
+    expect(onConfirmed.mock.calls[2][0]).toMatchObject({
+      trigger: "jump",
+      prevTotalW: 33,
+    });
+    expect(Math.round(onConfirmed.mock.calls[2][0].newTotalW)).toBe(40);
+
+    harness.acknowledge(40);
+    harness.rerender({ loadW: 70 });
+    harness.settle(10);
+    expect(onConfirmed).toHaveBeenCalledTimes(4);
+    const jump = onConfirmed.mock.calls[3][0];
+    expect(jump).toMatchObject({
+      trigger: "jump",
+      prevTotalW: 40,
+    });
+    expect(Math.round(jump.newTotalW)).toBe(70);
+    harness.unmount();
+  });
+
+  test("sustained zero load re-arms detection and fires onZeroLoad once", () => {
+    const onConfirmed = jest.fn();
+    const harness = createHarness(onConfirmed);
+
+    harness.render({ loadW: 16 });
+    harness.settle(8);
+    expect(onConfirmed).toHaveBeenCalledTimes(1);
+
+    harness.rerender({ loadW: 0.4 });
+    harness.settle(10);
+    expect(harness.onZeroLoad).toHaveBeenCalledTimes(1);
+
+    harness.settle(10);
+    expect(harness.onZeroLoad).toHaveBeenCalledTimes(1);
+
+    harness.rerender({ loadW: 9 });
+    harness.settle(10);
+    expect(onConfirmed).toHaveBeenCalledTimes(2);
+    expect(onConfirmed.mock.calls[1][0]).toMatchObject({
+      trigger: "initial-load",
+      prevTotalW: 0,
+      newTotalW: 9,
+      deltaWatts: 9,
+    });
     harness.unmount();
   });
 });

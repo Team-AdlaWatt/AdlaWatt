@@ -19,7 +19,9 @@ import OnboardingSlide from "@/components/onboarding/OnboardingSlide";
 import {
   ONBOARDING_SLIDES,
 } from "@/constants/onboardingSlides";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import { Routes } from "@/constants/routes";
+import { getScreenPadding } from "@/constants/sizing";
 import { useAppColors } from "@/hooks/useAppColors";
 import { completeOnboarding } from "@/services/auth";
 
@@ -174,7 +176,15 @@ export default function OnboardingScreen() {
           </View>
         )}
 
-        <View style={styles.bottom}>
+        <View
+          style={[
+            styles.bottom,
+            {
+              paddingHorizontal:
+                width > 0 ? getScreenPadding(width) : 24,
+            },
+          ]}
+        >
           <OnboardingDots
             count={slides.length}
             index={index}
@@ -246,10 +256,9 @@ const styles = StyleSheet.create({
   },
 
   bottom: {
-    paddingHorizontal: 24,
     paddingTop: 8,
     paddingBottom: 12,
-    gap: 12,
+    gap: DashboardMedium.dashboard.monitorGap,
   },
 
   cta: {

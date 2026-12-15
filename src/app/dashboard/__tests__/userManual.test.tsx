@@ -164,9 +164,6 @@ describe("UserManualScreen current system updates", () => {
       "Under Wi-Fi Configuration, enter Network Name (SSID) and Wi-Fi Password.",
     );
     expect(rendered).toContain(
-      "Under Account, confirm Monitoring assignment verified.",
-    );
-    expect(rendered).toContain(
       "Tap Send Configuration and wait for Configuration saved successfully.",
     );
 

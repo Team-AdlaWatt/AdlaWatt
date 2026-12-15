@@ -311,6 +311,8 @@ const ceb = {
     savePreferences: "I-save ang Preferences",
     logoutA11y: "Pag-log out",
     exitAppA11y: "Isira ang app",
+    appearance: "Dagway",
+    alerts: "Mga Alerto",
     themes: "Themes",
     themesA11y: "Themes",
     themeSystem: "System",
@@ -386,6 +388,8 @@ const ceb = {
     addDevice: {
       title: "Pagdugang ug Device",
       subtitle: "Ikonekta ug i-set up ang imong AdlaWatt monitoring device.",
+      monitorOnline: "Konektado ang device",
+      monitorOffline: "Offline ang device",
       provisioningNote:
         "Ang bisan kinsa nga naka-sign-in nga user mahimong magtakda sa Wi-Fi config ug monitoring account niini nga device.",
       deviceLabel: "AdlaWatt Device",
@@ -419,26 +423,10 @@ const ceb = {
       wifiPasswordRequired: "Isulod ang password sa imong Wi-Fi.",
       accountSection: "Account",
       loggedInAs: "Naka-log in isip",
-      assignmentCheckingUser: "Gisusi ang imong account...",
-      assignmentChecking: "Gikuha ang imong monitoring assignment...",
-      assignmentVerified: "Na-verify ang monitoring assignment",
-      assignmentMissing:
-        "Walay monitoring assignment para sa account niini.",
-      assignmentError:
-        "Dili ma-verify ang imong monitoring assignment.",
-      assignmentSessionExpired:
-        "Dili magamit o nahuman na ang imong session. Pag-sign in pag-usab ug sulayi pag-usab.",
-      assignmentQueryFailed:
-        "Dili makuha ang imong monitoring assignment. Awtomatiko kami mosulay pag-usab.",
-      assignmentAmbiguous:
-        "Dili matino ang imong monitoring assignment. Palihug kontaka ang suporta.",
-      assignmentInvalid:
-        "Dili balido ang imong monitoring assignment. Palihug kontaka ang suporta.",
       loginRequired: "Mag-sign in aron mag-configure ug device.",
       send: "Ipadala ang Configuration",
       sending: "Gipapadala...",
       retry: "Sulayi Pag-usab",
-      assignmentRetry: "Sulayi pag-usab ang assignment",
       routeErrorTitle:
         "Dili maipakita kini nga screen.",
       routeErrorBody:
@@ -450,7 +438,7 @@ const ceb = {
       bluetoothNotReady: "Dili andam ang Bluetooth. I-on kini ug tugoti ang permiso, dayon sulayi pag-usab.",
       turnOnBluetooth: "I-on ang Bluetooth",
       turningOnBluetooth: "Gina-on...",
-      openBluetoothSettings: "Ablihi ang Bluetooth Settings",
+      turnOffBluetooth: "I-off ang Bluetooth",
       openSettings: "Ablihi ang Settings",
       grantPermission: "Tugoti ang Permiso",
       checkingPermissions: "Gisusi...",
@@ -496,7 +484,7 @@ const ceb = {
       status_connecting: "Nagkonekta sa device",
       status_connected: "Konektado sa AW-01 pinaagi sa Bluetooth",
       status_subscribed: "Andam na ang status notifications sa device",
-      status_writing: "Gipapadala ang configuration sa Wi-Fi ug monitor ID sa AW-01",
+      status_writing: "Gipapadala ang configuration sa Wi-Fi sa AW-01",
       status_received: "Nadawat sa device ang configuration",
       status_busy: "Giproseso sa device ang request",
       status_wifi_connected: "Nakakonekta ang device sa Wi-Fi",
@@ -573,6 +561,10 @@ const ceb = {
       dev3Bio:
         "Nagtuon sa mosulod nga sensor data sa system, gikan sa solar generation ug electronics power draw hangtod sa performance sa baterya, ug gihimong insights kini aron mapalambo ang efficiency sa system ug mapabiling tukma ang electronics recommendations.",
       contactDetails: "Contact Details",
+      pillMonitor: "Subay",
+      pillRecommend: "Rekomenda",
+      pillProtect: "Panalipdi",
+      emailLabel: "Email",
     },
     manual: {
       title: "User Manual",
@@ -634,6 +626,7 @@ const ceb = {
       reportSavedTo: "Na-save sa",
       reportPreviewTitle: "Preview sa report",
       reportOpenFile: "Ablihi ang file",
+      reportShareFile: "I-share ang file",
       reportDone: "Tapos na",
     },
     logs: {
@@ -758,13 +751,17 @@ const ceb = {
     about: {
       title: "Unsa ang AdlaWatt?",
       subtitle:
-        "Ang AdlaWatt usa ka off-grid solar backup power monitor. Gisubayan niya ang imong solar, baterya, temperatura, ug output nga adunay real-time data gikan sa imong device.",
+        "Ang AdlaWatt usa ka off-grid solar backup power monitor. Gisubayan niya ang imong solar, baterya, load, ug temperatura nga adunay real-time data gikan sa imong device.",
     },
     features: {
       title: "Pangunang Bahin",
       bulletDashboard: "Live dashboard nga adunay gauges",
-      bulletAlerts: "Smart alerts alang sa delikadong lebel",
-      bulletPlanner: "Electronics planner ug mga rekomendasyon",
+      bulletAlerts:
+        "Mga alerto nga mopop-up usab sa imong phone alang sa delikadong lebel",
+      bulletPlanner:
+        "Electronics tracking nga adunay mga litrato ug luwas-sa-baterya nga mga rekomendasyon",
+      bulletAnalytics:
+        "Analytics nga adunay CSV/PDF nga mga report nga maablihan o ma-share",
       bulletLog: "Activity log ug kasaysayan",
     },
     goals: {
@@ -772,7 +769,7 @@ const ceb = {
       bulletReliable:
         "Panatilihang kasaligan ang imong backup power",
       bulletBattery:
-        "Panalipdan ang baterya gikan sa kadaot",
+        "Gipanalipdan ang baterya nga adunay 20% nga charge reserve",
       bulletWise:
         "Tabang nga gamiton nga maayo ang kuryente",
       bulletLanguages:
@@ -780,7 +777,8 @@ const ceb = {
     },
     finish: {
       title: "Andam Na Tanan",
-      subtitle: "Ang imong kuryente, sa imong mga kamot.",
+      subtitle:
+        "Sunod: ikonekta ang imong device sa Add Device pinaagi sa Bluetooth, dayon tan-awa ang imong kuryente live.",
     },
   },
 
@@ -835,12 +833,7 @@ const ceb = {
       title: "Aktibo ang protektadong cutoff",
       body:
         "Gihunong sa battery protection ang bag-ong load. I-unplug ang dili kinahanglan ug i-charge sa dili pa magdugang.",
-    },
-    batteryWarning: {
-      title: "Ubos na ang magamit nga enerhiya",
-      body:
-        "{{wh}} Wh na lang ang nahabilin ibabaw sa protektadong reserve. Likayi ang bag-ong load.",
-    },
+    },
     unlistedLoad: {
       title: "Adunay bag-ong load nga wala nalista",
       body:
@@ -850,12 +843,7 @@ const ceb = {
       title: "Walay luwas nga headroom",
       body:
         "Ang live draw {{watts}} W. Kuhaa ang usa ka load sa dili pa magdugang electronics.",
-    },
-    inverterGuidance: {
-      title: "Inverter alang sa banabana lamang",
-      body:
-        "Ang allowance sa inverter giihap sa banabana. Dili ma-switch sa app ang inverter remotely.",
-    },
+    },
   },
 
   electronicsModal: {

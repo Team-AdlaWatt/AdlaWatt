@@ -53,6 +53,10 @@ let active = false;
 let iosTimer: ReturnType<typeof setInterval> | null =
   null;
 
+// Latest reconciliation wins. A slower older query or
+// preference read can never restart/stop a newer state.
+let vibrationSequence = 0;
+
 export const isAlertVibrationActive = (): boolean =>
   active;
 
@@ -93,12 +97,17 @@ export async function startAlertVibration(
     return;
   }
 
+  const requestId = ++vibrationSequence;
   let enabled = true;
 
   try {
     enabled = await loadVibrationSetting();
   } catch {
     enabled = true;
+  }
+
+  if (requestId !== vibrationSequence) {
+    return;
   }
 
   if (!enabled) {
@@ -125,6 +134,7 @@ export function stopAlertVibration(
 ): void {
   // Idempotent and defensive: always silence the OS, even
   // if our flag drifted (e.g. hot reload mid-buzz).
+  vibrationSequence += 1;
   active = false;
   clearIosTimer();
 
@@ -144,11 +154,19 @@ export function stopAlertVibration(
 export async function syncAlertVibration(
   trigger: AlertVibrationTrigger = "sync",
 ): Promise<void> {
+  const requestId = ++vibrationSequence;
+
   try {
     const user = await getAuthenticatedUserSafe();
 
+    if (requestId !== vibrationSequence) {
+      return;
+    }
+
     if (!user) {
-      stopAlertVibration();
+      if (requestId === vibrationSequence) {
+        stopAlertVibration();
+      }
       return;
     }
 
@@ -160,13 +178,19 @@ export async function syncAlertVibration(
       .eq("read", false)
       .limit(1);
 
+    if (requestId !== vibrationSequence) {
+      return;
+    }
+
     if (error || !data) {
       return;
     }
 
     if (data.length > 0) {
-      await startAlertVibration(trigger);
-    } else {
+      if (requestId === vibrationSequence) {
+        await startAlertVibration(trigger);
+      }
+    } else if (requestId === vibrationSequence) {
       stopAlertVibration(trigger);
     }
   } catch {

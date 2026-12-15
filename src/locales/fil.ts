@@ -311,6 +311,8 @@ const fil = {
     savePreferences: "I-save ang Preferences",
     logoutA11y: "Mag-log out",
     exitAppA11y: "Isara ang app",
+    appearance: "Hitsura",
+    alerts: "Mga Alerto",
     themes: "Themes",
     themesA11y: "Themes",
     themeSystem: "System",
@@ -386,6 +388,8 @@ const fil = {
     addDevice: {
       title: "Magdagdag ng Device",
       subtitle: "Ikonekta at i-set up ang iyong AdlaWatt monitoring device.",
+      monitorOnline: "Konektado ang device",
+      monitorOffline: "Offline ang device",
       provisioningNote:
         "Ang anumang naka-sign-in na user ay maaaring magtakda ng Wi-Fi config at monitoring account ng device na ito.",
       deviceLabel: "AdlaWatt Device",
@@ -419,26 +423,10 @@ const fil = {
       wifiPasswordRequired: "Ilagay ang password ng iyong Wi-Fi.",
       accountSection: "Account",
       loggedInAs: "Naka-log in bilang",
-      assignmentCheckingUser: "Sinusuri ang iyong account...",
-      assignmentChecking: "Kinukuha ang iyong monitoring assignment...",
-      assignmentVerified: "Na-verify ang monitoring assignment",
-      assignmentMissing:
-        "Walang monitoring assignment para sa account na ito.",
-      assignmentError:
-        "Hindi ma-verify ang iyong monitoring assignment.",
-      assignmentSessionExpired:
-        "Hindi available o nag-expire na ang iyong session. Mag-sign in muli at subukang muli.",
-      assignmentQueryFailed:
-        "Hindi makuha ang iyong monitoring assignment. Awtomatiko kaming magreresubay.",
-      assignmentAmbiguous:
-        "Hindi matukoy ang iyong monitoring assignment. Makipag-ugnayan sa suporta.",
-      assignmentInvalid:
-        "Hindi wasto ang iyong monitoring assignment. Makipag-ugnayan sa suporta.",
       loginRequired: "Mag-sign in para mag-configure ng device.",
       send: "Ipadala ang Configuration",
       sending: "Ipinapadala...",
       retry: "Subukang Muli",
-      assignmentRetry: "Subukang muli ang assignment",
       routeErrorTitle:
         "Hindi maipakita ang screen na ito.",
       routeErrorBody:
@@ -450,7 +438,7 @@ const fil = {
       bluetoothNotReady: "Hindi handa ang Bluetooth. I-on ito at payagan ang permission, pagkatapos ay subukang muli.",
       turnOnBluetooth: "I-on ang Bluetooth",
       turningOnBluetooth: "Ini-on...",
-      openBluetoothSettings: "Buksan ang Bluetooth Settings",
+      turnOffBluetooth: "I-off ang Bluetooth",
       openSettings: "Buksan ang Settings",
       grantPermission: "Payagan ang Permission",
       checkingPermissions: "Sinusuri...",
@@ -496,7 +484,7 @@ const fil = {
       status_connecting: "Kumukonekta sa device",
       status_connected: "Nakonekta sa AW-01 sa pamamagitan ng Bluetooth",
       status_subscribed: "Handa na ang status notifications ng device",
-      status_writing: "Ipinapadala ang configuration ng Wi-Fi at monitor ID sa AW-01",
+      status_writing: "Ipinapadala ang configuration ng Wi-Fi sa AW-01",
       status_received: "Natanggap ng device ang configuration",
       status_busy: "Pinoproseso ng device ang request",
       status_wifi_connected: "Nakakonekta ang device sa Wi-Fi",
@@ -573,6 +561,10 @@ const fil = {
       dev3Bio:
         "Pinag-aaralan ang pumapasok na sensor data ng system, mula sa solar generation at electronics power draw hanggang sa performance ng baterya, at ginagawang insights ang mga ito upang mapabuti ang efficiency ng system at mapanatiling tumpak ang electronics recommendations.",
       contactDetails: "Contact Details",
+      pillMonitor: "Subaybayan",
+      pillRecommend: "Rekomendasyon",
+      pillProtect: "Protektahan",
+      emailLabel: "Email",
     },
     manual: {
       title: "User Manual",
@@ -634,6 +626,7 @@ const fil = {
       reportSavedTo: "Nai-save sa",
       reportPreviewTitle: "Preview ng report",
       reportOpenFile: "Buksan ang file",
+      reportShareFile: "Ibahagi ang file",
       reportDone: "Tapos na",
     },
     logs: {
@@ -758,15 +751,17 @@ const fil = {
     about: {
       title: "Ano ang AdlaWatt?",
       subtitle:
-        "Ang AdlaWatt ay isang off-grid solar backup power monitor. Sinusubaybayan nito ang iyong solar, baterya, temperatura, at output nang may real-time na datos mula sa iyong device.",
+        "Ang AdlaWatt ay isang off-grid solar backup power monitor. Sinusubaybayan nito ang iyong solar, baterya, load, at temperatura nang may real-time na datos mula sa iyong device.",
     },
     features: {
       title: "Mga Pangunahing Tampok",
       bulletDashboard: "Live dashboard na may mga gauge",
       bulletAlerts:
-        "Matalinong alerto para sa mapanganib na antas",
+        "Mga alerto na lumalabas din bilang pop-up sa iyong phone para sa mapanganib na antas",
       bulletPlanner:
-        "Electronics planner at mga rekomendasyon",
+        "Pagsubaybay sa electronics na may mga larawan at ligtas-sa-baterya na mga rekomendasyon",
+      bulletAnalytics:
+        "Analytics na may mga CSV/PDF report na mabubuksan o maibabahagi",
       bulletLog: "Activity log at kasaysayan",
     },
     goals: {
@@ -774,7 +769,7 @@ const fil = {
       bulletReliable:
         "Panatilihing maaasahan ang iyong backup power",
       bulletBattery:
-        "Protektahan ang baterya laban sa pinsala",
+        "Pinoprotektahan ang baterya gamit ang 20% charge reserve",
       bulletWise:
         "Matulungan kang gamitin nang wasto ang enerhiya",
       bulletLanguages:
@@ -782,7 +777,8 @@ const fil = {
     },
     finish: {
       title: "Handa Ka Na",
-      subtitle: "Ang iyong power, nasa iyong mga kamay.",
+      subtitle:
+        "Susunod: ikonekta ang iyong device sa Add Device sa pamamagitan ng Bluetooth, pagkatapos ay panoorin nang live ang iyong power.",
     },
   },
 
@@ -837,12 +833,7 @@ const fil = {
       title: "Aktibo ang protektadong cutoff",
       body:
         "Hinaharangan ng battery protection ang bagong load. I-unplug ang hindi mahalaga at mag-charge bago magdagdag.",
-    },
-    batteryWarning: {
-      title: "Mababa na ang magagamit na enerhiya",
-      body:
-        "{{wh}} Wh na lang ang natitira sa itaas ng protektadong reserve. Iwasan ang bagong load.",
-    },
+    },
     unlistedLoad: {
       title: "May natukoy na hindi nalistang load",
       body:
@@ -852,12 +843,7 @@ const fil = {
       title: "Walang ligtas na headroom",
       body:
         "Ang live draw ay {{watts}} W. Tanggalin muna ang isang load bago magdagdag ng electronics.",
-    },
-    inverterGuidance: {
-      title: "Inverter para sa tantya lamang",
-      body:
-        "Kasama sa tantya ang allowance ng inverter. Hindi maaaring i-switch ng app ang inverter nang malayo.",
-    },
+    },
   },
 
   electronicsModal: {

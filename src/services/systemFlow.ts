@@ -29,10 +29,8 @@ export type SystemAdvisorySeverity =
 
 export type SystemAdvisoryKey =
   | "cutoff"
-  | "batteryWarning"
   | "unlistedLoad"
-  | "headroom"
-  | "inverterGuidance";
+  | "headroom";
 
 export interface SystemAdvisory {
   key: SystemAdvisoryKey;
@@ -101,9 +99,6 @@ export const getSystemFlowMetrics = (
     };
   }
 
-  const warning =
-    soc <= 40 || input.energyStatus === "warning";
-
   const safeMaxW = Math.round(
     computeWattCap(
       soc,
@@ -114,7 +109,7 @@ export const getSystemFlowMetrics = (
     0,
     safeMaxW - loadW,
   );
-  const targetHours = warning ? 6 : 4;
+  const targetHours = 4;
   const advisoryTarget = Math.floor(
     input.usableWh / targetHours +
       solarW -
@@ -136,7 +131,7 @@ export const getSystemFlowMetrics = (
     headroomW,
     advisoryW,
     cutoff: false,
-    warning,
+    warning: false,
   };
 };
 
@@ -167,24 +162,6 @@ export const deriveSystemAdvisories = (
       action: "reviewElectronics",
     });
   } else {
-    if (input.metrics.warning) {
-      advisories.push({
-        key: "batteryWarning",
-        severity: "warning",
-        titleKey:
-          "systemAdvisory.batteryWarning.title",
-        detailKey:
-          "systemAdvisory.batteryWarning.body",
-        params: {
-          wh: Math.max(
-            0,
-            Math.round(input.usableWh),
-          ),
-        },
-        action: "reviewElectronics",
-      });
-    }
-
     const measuredLoad = Math.max(
       0,
       toFinite(input.loadW) ?? 0,
@@ -233,16 +210,6 @@ export const deriveSystemAdvisories = (
       });
     }
   }
-
-  advisories.push({
-    key: "inverterGuidance",
-    severity: "info",
-    titleKey:
-      "systemAdvisory.inverterGuidance.title",
-    detailKey:
-      "systemAdvisory.inverterGuidance.body",
-    action: null,
-  });
 
   return advisories.sort(
     (a, b) =>

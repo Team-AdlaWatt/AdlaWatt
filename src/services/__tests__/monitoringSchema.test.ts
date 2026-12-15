@@ -57,6 +57,8 @@ const row: MonitoringRow = {
     "2026-11-12T10:00:10.000Z",
   "ESP32 Sampled at":
     "2026-11-12T10:00:00.000Z",
+  ac_voltage: 229.5,
+  ac_current: 0.48,
 };
 
 describe("monitoring column contract", () => {
@@ -68,11 +70,11 @@ describe("monitoring column contract", () => {
     );
   });
 
-  test("all 25 columns are selected", () => {
-    expect(MONITORING_COLUMNS).toHaveLength(25);
+  test("all 27 columns are selected", () => {
+    expect(MONITORING_COLUMNS).toHaveLength(27);
     expect(
       MONITORING_SELECT.split(","),
-    ).toHaveLength(25);
+    ).toHaveLength(27);
   });
 
   test("every column is displayed or explicitly excluded", () => {
@@ -129,7 +131,7 @@ describe("monitoring column contract", () => {
       "Safe",
       "Unsafe",
     ]);
-    expect(MONITORING_SCHEMA_VERSION).toBe(10);
+    expect(MONITORING_SCHEMA_VERSION).toBe(11);
   });
 
   test("recognizes the Reading Error battery status", () => {
@@ -188,7 +190,7 @@ describe("row guard", () => {
   test("non-objects report every column missing", () => {
     expect(
       getMissingMonitoringColumns(null),
-    ).toHaveLength(25);
+    ).toHaveLength(27);
   });
 });
 
@@ -210,11 +212,14 @@ describe("normalization", () => {
       solar_voltage: null,
       solar_current: null,
       total_energy: null,
+      cumulative_energy_input_wh: null,
       dod_status: null,
       solar_temperature: null,
       solar_temperature_status: null,
       interior_temp: null,
       interior_temp_status: null,
+      ac_voltage: null,
+      ac_current: null,
       last_seen: null,
       heartbeat_expires_at: null,
     });
@@ -230,6 +235,8 @@ describe("normalization", () => {
 
     expect(normalized.battery_level).toBe(42);
     expect(normalized.interior_temp).toBe(31.5);
+    expect(normalized.ac_voltage).toBe(229.5);
+    expect(normalized.ac_current).toBe(0.48);
     expect(normalized.battery_status).toBe(
       "Charging",
     );

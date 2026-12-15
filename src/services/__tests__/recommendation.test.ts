@@ -6,8 +6,6 @@
 
 import {
   BATTERY_CAPACITY_WH,
-  INVERTER_EFFICIENCY,
-  INVERTER_IDLE_W,
 } from "@/constants/battery";
 import {
   BATTERY_NOMINAL_WH,
@@ -75,7 +73,7 @@ describe("classifyBatteryState", () => {
     ).toMatch(/15%/);
   });
 
-  test("exact cutoff boundary is Caution, not Unsafe", () => {
+  test("exact 20% cutoff boundary is Unsafe", () => {
     const result = classifyBatteryState({
       soc: CAUTION_SOC,
       voltage: 12.0,
@@ -84,11 +82,11 @@ describe("classifyBatteryState", () => {
       lastUpdated: Date.now(),
     });
 
-    expect(result.tier).toBe("Caution");
-    expect(result.blocked).toBe(false);
+    expect(result.tier).toBe("Unsafe");
+    expect(result.blocked).toBe(true);
   });
 
-  test("reserve floor boundary is Caution", () => {
+  test("reserve floor boundary is Unsafe (no usable energy)", () => {
     const result = classifyBatteryState({
       soc: 50,
       voltage: 12.0,
@@ -97,8 +95,7 @@ describe("classifyBatteryState", () => {
       lastUpdated: Date.now(),
     });
 
-    expect(result.tier).toBe("Caution");
-    // usableWh hits exactly zero -> blocked despite tier.
+    expect(result.tier).toBe("Unsafe");
     expect(result.usableWh).toBe(0);
     expect(result.blocked).toBe(true);
   });
@@ -136,13 +133,16 @@ describe("classifyBatteryState", () => {
     expect(result.tier).toBe("Unsafe");
   });
 
-  test("caution voltage band is Caution", () => {
+  test("above 20% SOC with normal voltage is Safe", () => {
     const result = classifyBatteryState({
       ...healthyBattery,
-      voltage: CAUTION_VOLTAGE,
+      soc: 21,
+      voltage: 10.9,
+      remainingWh: 160,
     });
 
-    expect(result.tier).toBe("Caution");
+    expect(result.tier).toBe("Safe");
+    expect(result.blocked).toBe(false);
   });
 
   test("unsafe signals accumulate reasons", () => {
@@ -228,13 +228,8 @@ describe("parseWattageRange", () => {
 });
 
 describe("runtime helpers", () => {
-  test("toBatterySideWatts adds inverter loss and idle draw", () => {
-    expect(
-      toBatterySideWatts(90),
-    ).toBeCloseTo(
-      90 / INVERTER_EFFICIENCY + INVERTER_IDLE_W,
-      2,
-    );
+  test("toBatterySideWatts uses AC watts directly", () => {
+    expect(toBatterySideWatts(90)).toBe(90);
     expect(toBatterySideWatts(0)).toBe(0);
     expect(toBatterySideWatts(-10)).toBe(0);
   });
@@ -374,13 +369,13 @@ describe("recommendElectronics", () => {
   });
 
   test("moderate draw lands in care band", () => {
-    // usableWh 604.8; battery-side 72.7W -> ratio ~0.12 (10-25% band).
+    // usableWh 604.8; battery-side 125W -> ratio ~0.21 (10-25% band).
     const result = recommendElectronics(
       healthyBattery,
       {
-        id: "fan",
-        name: "Stand Fan",
-        wattage: "45-75W",
+        id: "mini-refrigerator",
+        name: "Mini Refrigerator",
+        wattage: "100-150W",
       },
     );
 
@@ -436,7 +431,7 @@ describe("recommendElectronics", () => {
     expect(result.displayRuntime).toBe("—");
   });
 
-  test("caution battery downgrades to care", () => {
+  test("20% SOC is blocked (cutoff)", () => {
     const result = recommendElectronics(
       {
         soc: 20,
@@ -452,19 +447,17 @@ describe("recommendElectronics", () => {
       },
     );
 
-    expect(result.tier).toBe("Caution");
-    expect(result.verdict).toBe("care");
+    expect(result.tier).toBe("Unsafe");
+    expect(result.verdict).toBe("notRecommended");
   });
 
   test("peak draw over the charge cap is blocked", () => {
-    // SoC 20% -> 120W cap (Caution tier but not blocked);
-    // 250W peak exceeds it, and the cap check runs before
-    // the drain-ratio and caution checks.
+    // SoC 30% -> 180W cap; 250W peak exceeds it.
     const result = recommendElectronics(
       {
-        soc: 20,
+        soc: 30,
         voltage: 12.4,
-        remainingWh: 300,
+        remainingWh: 350,
         dod: "Safe",
         lastUpdated: Date.now(),
       },
@@ -507,8 +500,7 @@ describe("recommendElectronics", () => {
       },
     );
 
-    // usableWh 604.8; divide by battery-side watts including
-    // the 6 W inverter idle draw.
+    // usableWh 604.8; divide by AC watts.
     const usableWh =
       BATTERY_CAPACITY_WH - RESERVE_WH;
 
@@ -561,7 +553,7 @@ describe("recommendElectronicsBatch + computeLoadStack", () => {
     ).toBe("notRecommended");
   });
 
-  test("load stack sums mid wattages and flags inverter limit", () => {
+  test("load stack sums mid wattages and flags safe load cap", () => {
     const stack = computeLoadStack(
       healthyBattery,
       electronics,
@@ -583,7 +575,7 @@ describe("recommendElectronicsBatch + computeLoadStack", () => {
     );
   });
 
-  test("load stack flags stacks over the inverter", () => {
+  test("load stack flags stacks over the safe load cap", () => {
     const stack = computeLoadStack(
       healthyBattery,
       [

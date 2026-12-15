@@ -506,28 +506,42 @@ export default function UserManualScreen() {
               }
             >
               <Para>
-                When the outlet detects a new
-                load above 7 W, the
-                Electronics Detected (&gt;
-                7W) panel opens, marked
-                Mandatory • Cannot Skip.
+                When the outlet detects a stable
+                load of at least 1 W (a full
+                2-second window
+                baseline), the Electronics
+                Detected (≥ 1 W) panel opens,
+                marked Mandatory • Cannot Skip.
                 Registration keeps the
                 plugged-in list and advice
                 accurate.
               </Para>
-              <Step n="1" text="On the Detected tab, enter the name, exact watts, and area (pick or type)." />
+              <Step n="1" text="On the Detected tab, enter the electronics name. Watts are read from the hardware and are read-only — there is no area to pick or type." />
               <Step n="2" text="Optionally add a photo: Upload Photo (gallery) or Take Photo (camera)." />
               <Step n="3" text="Tap Save & Track Electronics." />
               <ManualCallout kind="note">
                 Several plug-ins queue as
                 1 of N waiting. Minimize
-                (Auto-returns in 10s) hides
-                the panel for 10 seconds,
+                (Auto-returns in 20s) hides
+                the panel for 20 seconds,
                 then it returns. A red N
                 Mandatory Entry Pending
                 banner with Open Now stays
                 until the queue is cleared.
               </ManualCallout>
+              <Para>
+                If the stable load later rises
+                above twice the last registered
+                level, the app asks “Did you
+                plug another electronics?” —
+                Yes opens the mandatory panel,
+                No keeps the current load.
+                When the outlet reads under 1 W
+                for 2 seconds, plugged
+                electronics are cleared
+                automatically; they stay in
+                Recent for one-tap re-adding.
+              </Para>
               <Para>
                 Three tabs: Detected,
                 Recent, Catalog. Recent
@@ -537,9 +551,11 @@ export default function UserManualScreen() {
                 recent can be added only if
                 its watts match what&apos;s now
                 plugged in (small tolerance;
-                a little higher or lower)
-                and are still inside the
-                current load; otherwise
+                a little higher or lower),
+                are still inside the
+                current load, and the
+                remaining battery Wh can
+                cover its watts; otherwise
                 Save &amp; Track is disabled.
                 Re-adding re-selects (no
                 duplicate). Capacity still
@@ -654,11 +670,9 @@ export default function UserManualScreen() {
               }
             >
               <Para>
-                Two dropdowns sort by power
-                level and area, alongside
-                advisability segments that
-                only show segments holding
-                electronics.
+                Advisability segments filter
+                the list; sorting is by power
+                level.
               </Para>
             </ManualSubRow>
 
@@ -702,7 +716,7 @@ export default function UserManualScreen() {
             <Step n="2" text="Choose Daily, Weekly, Monthly, or Yearly, or set From and To yourself." />
             <Step n="3" text="The buttons fill From and To for you; manual dates stay put until you change them." />
             <Step n="4" text="Tap Export CSV (spreadsheet data) or Export PDF (formatted report)." />
-            <Step n="5" text="On phones the system share sheet opens to send or save the file, then a panel shows the filename, Device storage, and Open file. On web the file downloads." />
+            <Step n="5" text="On phones a panel shows the filename, Device storage, and Open file, Share file, and Done buttons — tap Share file to send the report through the system share sheet. On web the file downloads." />
             <Step n="6" text="Buttons show Preparing... then Generating CSV or PDF and stay locked until done — no double taps." />
 
             <ManualCallout kind="note">
@@ -911,8 +925,7 @@ export default function UserManualScreen() {
             <Step n="1" text="Turn on Bluetooth and allow permission; keep your AdlaWatt device powered on and nearby." />
             <Step n="2" text="Tap Scan for Devices, then select your AdlaWatt device. Tap Scan Again if it is not listed." />
             <Step n="3" text="Under Wi-Fi Configuration, enter Network Name (SSID) and Wi-Fi Password." />
-            <Step n="4" text="Under Account, confirm Monitoring assignment verified." />
-            <Step n="5" text="Tap Send Configuration and wait for Configuration saved successfully." />
+            <Step n="4" text="Tap Send Configuration and wait for Configuration saved successfully." />
             <ManualCallout kind="note">
               If setup fails, check your
               Wi-Fi details and Bluetooth,
@@ -1009,14 +1022,14 @@ export default function UserManualScreen() {
             <Faq
               id="q5"
               q="Export fails or produces nothing?"
-              a="Widen the date range — empty ranges export nothing. On phones, the share sheet and generating step take a few seconds for large ranges; use Open file in the confirmation panel. On web, check downloads and the popup blocker."
+              a="Widen the date range — empty ranges export nothing. On phones, generating can take a few seconds for large ranges; use Open file in the confirmation panel, or Share file there to send the report. On web, check downloads and the popup blocker."
               openRow={openRow}
               onToggle={toggleRow}
             />
             <Faq
               id="q8"
               q="Why must I register what I plugged in?"
-              a="The outlet saw a new load above 7 W. Enter the name, exact watts, and area, then Save & Track Electronics. Minimize hides the panel for only 10 seconds; it returns until the entry is saved."
+              a="The outlet saw a stable load of at least 1 W. Enter a name, add an optional photo, then Save & Track Electronics — watts come from the hardware and are read-only. Minimize hides the panel for only 20 seconds; it returns until the entry is saved."
               openRow={openRow}
               onToggle={toggleRow}
             />
@@ -1037,7 +1050,7 @@ export default function UserManualScreen() {
             <Faq
               id="q10"
               q="Wi-Fi setup or provisioning failed?"
-              a="Confirm the Network Name (SSID) and Wi-Fi Password, Bluetooth is ready, the device is powered and nearby, and Monitoring assignment verified. Check your Wi-Fi connection, then tap Retry or Send Configuration again."
+              a="Confirm the Network Name (SSID) and Wi-Fi Password, Bluetooth is ready, and the device is powered and nearby. Check your Wi-Fi connection, then tap Retry or Send Configuration again."
               openRow={openRow}
               onToggle={toggleRow}
             />
@@ -1091,7 +1104,7 @@ export default function UserManualScreen() {
             />
             <Term
               term="Plug-in detection"
-              def="The outlet notices a new load above 7 W and asks you to register it."
+              def="The outlet notices a stable load of at least 1 W and asks you to register it."
             />
             <Term
               term="ESP32"

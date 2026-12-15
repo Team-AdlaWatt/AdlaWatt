@@ -15,8 +15,12 @@ import {
 } from "@/hooks/useAppColors";
 import { useTranslation } from "react-i18next";
 
-export type NotificationType =
-  "normal" | "alert";
+import {
+  isAlertNotification,
+  type NotificationType,
+} from "@/types/notifications";
+
+export type { NotificationType };
 
 export interface NotificationCardData {
   id: string;
@@ -57,7 +61,7 @@ export default function NotificationCard({
     };
 
   const isAlert =
-    safeNotification.type === "alert";
+    isAlertNotification(safeNotification.type);
 
   const iconName: keyof typeof Ionicons.glyphMap =
     isAlert
@@ -73,7 +77,9 @@ export default function NotificationCard({
 
   const isNew = !safeNotification.isRead;
 
-  const typeLabel = isAlert ? "Alert" : "Normal";
+  const typeLabel = isAlert
+    ? t("dashboard.notifications.typeAlert")
+    : t("dashboard.notifications.typeNormal");
 
   const hasTimestamp =
     safeNotification.date !== "" ||
@@ -143,8 +149,12 @@ export default function NotificationCard({
           accessibilityRole="text"
           accessibilityLabel={
             isNew
-              ? `New, Type ${typeLabel}`
-              : `Type ${typeLabel}`
+              ? t("notificationCard.newTypeA11y", {
+                  label: typeLabel,
+                })
+              : t("notificationCard.typeA11y", {
+                  label: typeLabel,
+                })
           }
         />
 

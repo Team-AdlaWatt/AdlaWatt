@@ -50,8 +50,8 @@
 | 18 | `voltage` | `INA226 Voltage` | battery **V** |
 | 19 | `watt_hours` | `INA226 Load Side battery watt_hour` | **usable Wh** (`watt_hours`) |
 | 20 | `heartbeat_expires_at` | `heartbeat_expires_at` | `timestamptz` |
-| 21 | `cumulative_energy_input_wh` | `cumulative_energy_input_wh` | **non-UI `NON_UI_MONITORING_COLUMNS`** |
-| 22 | `cumulative_energy_output_wh` | `cumulative_energy_output_wh` | **non-UI** |
+| 21 | `cumulative_energy_input_wh` | `cumulative_energy_input_wh` | total collected solar energy **Wh** (running total) |
+| 22 | `cumulative_energy_output_wh` | `cumulative_energy_output_wh` | **non-UI `NON_UI_MONITORING_COLUMNS`** |
 | 23 | `ESP32 Sampled at` | `ESP32 Sampled at` | **non-UI** |
 | 24 | `monitor_id` | `monitor_id` | **`INTERNAL_MONITORING_COLUMNS`** |
 | 25 | `user_id` | `user_id` | **`INTERNAL_MONITORING_COLUMNS`** |
@@ -70,7 +70,7 @@
 | | status pill | `monitoring.solar_status` | `INA226 Solar Side solar status` |
 | | **PV Voltage** | `monitoring.solar_voltage`, `V` | `INA226 Solar Side voltage` |
 | | **PV Current** | `monitoring.solar_current`, `A` | `INA226 Solar Side current` |
-| | **Solar Timer** | `monitoring.solar_timer` | `INA226 Solar Side timer` |
+| | **Solar Yield** | `monitoring.cumulative_energy_input_wh`, `Wh` (2dp) | `cumulative_energy_input_wh` (total collected solar energy, running total) |
 | | **Panel Temp (DHT11)** `°C • status` | `monitoring.solar_temperature`, `monitoring.solar_temperature_status` | `DHT11 2 Solar Temp`, `DHT11 2 Solar Temp Status` |
 | | `online` + spinning | `deviceOnline`, `stale`, `MonitoringContext`, `solar_input`, `reduceMotion` | `ESP32 Status`, `last_seen` |
 | **`BatteryStatusCard` "Battery Bank"** | header **%** + **`X Wh usable • …`** | `monitoring.battery_level`, `usableWh` | `INA226 Voltage Percentage`; `watt_hours` + `BATTERY_USABLE_WH`/`BATTERY_RESERVE_WH` |
@@ -98,7 +98,7 @@
 ## C. Non-UI / not columns
 
 - `monitoring` **`INTERNAL_MONITORING_COLUMNS`** `monitor_id`, `user_id`.
-- `monitoring` **`NON_UI_MONITORING_COLUMNS`** `cumulative_energy_input_wh`, `cumulative_energy_output_wh`, `ESP32 Sampled at`.
+- `monitoring` **`NON_UI_MONITORING_COLUMNS`** `cumulative_energy_output_wh`, `ESP32 Sampled at`.
 - **`AC Voltage=220`, `Load Current`, `usableWh`, `netDrain`, `applianceW`, `inverterW`, `headroom`, `advisory`, `cutoff`, `warning`, `fillPct`, `estHoursLeft`, `Solar Yield`, `Battery Current`, `RH`, `%`, `W`, `Wh`, `A`, `V`, `°C`.** `INVERTER_IDLE_W=6`, `INVERTER_EFFICIENCY=0.9`, `BATTERY_CAPACITY_WH=756`, `BATTERY_USABLE_WH=604.8`, `BATTERY_RESERVE_WH=151.2`, `BATTERY_DOD=0.8`, `MAX_SAFE_LOAD_W=600`, `computeWattCap`, `formatHours`.
 - **`electronics`** separate (`app_id`, `user_id`, `electronics_name`, `type`, `catalog_key`, `watts`, `selection`, `archive`, `image_url`, `created_at`, `date_created`).
 - **`weather`/`forecast`, `activity_logs`, `notifications`, `users`, `components`.**
@@ -113,7 +113,7 @@
 
 ## Honest gaps (current UI, not introduced here)
 
-- `PvCard` **Solar Yield** + battery **`% RH`** = **no matching `monitoring` column.**
+- `PvCard` **Solar Yield** now uses `monitoring.cumulative_energy_input_wh` (total collected solar Wh). Battery **`% RH`** = **no matching `monitoring` column.**
 - `AcLoadCard` `AC Voltage=220`, `Load Current` derived; **not** DB `solar_current`.
 - `PowerHeadroomCard`, `BatteryProtectionPanels`, `SystemAdvisoryBanner` **derived**, not direct columns.
 - `formatMetric` → **`--`** for invalid numeric; `m` → **`—`** for invalid numeric; **offline doesn’t clear last-known readings**.

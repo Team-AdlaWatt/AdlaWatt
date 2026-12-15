@@ -288,6 +288,8 @@ const en = {
     savePreferences: "Save Preferences",
     logoutA11y: "Log out",
     exitAppA11y: "Exit app",
+    appearance: "Appearance",
+    alerts: "Alerts",
     themes: "Themes",
     themesA11y: "Themes",
     themeSystem: "System",
@@ -366,6 +368,8 @@ const en = {
     addDevice: {
       title: "Add Device",
       subtitle: "Connect and set up your AdlaWatt monitoring device.",
+      monitorOnline: "Device connected",
+      monitorOffline: "Device offline",
       provisioningNote:
         "Any signed-in user can set this device's Wi-Fi config and monitoring account.",
       deviceLabel: "AdlaWatt Device",
@@ -399,26 +403,10 @@ const en = {
       wifiPasswordRequired: "Enter your Wi-Fi password.",
       accountSection: "Account",
       loggedInAs: "Logged in as",
-      assignmentCheckingUser: "Checking your account...",
-      assignmentChecking: "Retrieving your monitoring assignment...",
-      assignmentVerified: "Monitoring assignment verified",
-      assignmentMissing:
-        "No monitoring assignment found for this account.",
-      assignmentError:
-        "Unable to verify your monitoring assignment.",
-      assignmentSessionExpired:
-        "Your session is unavailable or has expired. Sign in again and try again.",
-      assignmentQueryFailed:
-        "Unable to retrieve your monitoring assignment. We'll retry automatically.",
-      assignmentAmbiguous:
-        "Your monitoring assignment could not be determined. Please contact support.",
-      assignmentInvalid:
-        "Your monitoring assignment is invalid. Please contact support.",
       loginRequired: "Sign in to configure a device.",
       send: "Send Configuration",
       sending: "Sending...",
       retry: "Retry",
-      assignmentRetry: "Retry assignment",
       routeErrorTitle:
         "This screen could not be displayed.",
       routeErrorBody:
@@ -430,7 +418,7 @@ const en = {
       bluetoothNotReady: "Bluetooth is not ready. Turn it on and allow permission, then try again.",
       turnOnBluetooth: "Turn On Bluetooth",
       turningOnBluetooth: "Turning on...",
-      openBluetoothSettings: "Open Bluetooth Settings",
+      turnOffBluetooth: "Turn Off Bluetooth",
       openSettings: "Open Settings",
       grantPermission: "Grant Permission",
       checkingPermissions: "Checking...",
@@ -476,7 +464,7 @@ const en = {
       status_connecting: "Connecting to device",
       status_connected: "Connected to AW-01 over Bluetooth",
       status_subscribed: "Device status notifications are ready",
-      status_writing: "Sending Wi-Fi configuration and monitor ID to AW-01",
+      status_writing: "Sending Wi-Fi configuration to AW-01",
       status_received: "Configuration received by device",
       status_busy: "Device is processing the request",
       status_wifi_connected: "Device connected to Wi-Fi",
@@ -554,6 +542,10 @@ const en = {
       dev3Bio:
         "Studies the system's incoming sensor data, from solar generation and electronics power draw to battery performance, turning those readings into insights that improve system efficiency and keep the electronics recommendations accurate.",
       contactDetails: "Contact Details",
+      pillMonitor: "Monitor",
+      pillRecommend: "Recommend",
+      pillProtect: "Protect",
+      emailLabel: "Email",
     },
     manual: {
       title: "User Manual",
@@ -611,6 +603,7 @@ const en = {
       reportSavedTo: "Saved to",
       reportPreviewTitle: "Report preview",
       reportOpenFile: "Open file",
+      reportShareFile: "Share file",
       reportDone: "Done",
     },
     logs: {
@@ -743,26 +736,28 @@ const en = {
     about: {
       title: "What is AdlaWatt?",
       subtitle:
-        "AdlaWatt is an off-grid solar backup power monitor. It tracks your solar, battery, temperature, and output with real-time data from your device.",
+        "AdlaWatt is an off-grid solar backup power monitor. It tracks your solar, battery, load, and temperature with real-time data from your device.",
     },
     features: {
       title: "Key Features",
       bulletDashboard: "Live dashboard with gauges",
-      bulletAlerts: "Smart alerts for unsafe levels",
-      bulletPlanner: "Electronics planner and recommendations",
+      bulletAlerts: "Alerts that also pop up on your phone for unsafe levels",
+      bulletPlanner: "Electronics tracking with photos and battery-safe recommendations",
+      bulletAnalytics: "Analytics with CSV/PDF reports to open or share",
       bulletLog: "Activity log and history",
     },
     goals: {
       title: "Our Goals",
       bulletReliable: "Keep your backup power reliable",
-      bulletBattery: "Protect the battery from damage",
+      bulletBattery: "Protects the battery with a 20% charge reserve",
       bulletWise: "Help you use energy wisely",
       bulletLanguages:
         "Easy for everyone — English, Cebuano, Tagalog",
     },
     finish: {
       title: "You're All Set",
-      subtitle: "Your power, in your hands.",
+      subtitle:
+        "Next: connect your device in Add Device over Bluetooth, then watch your power live.",
     },
   },
 
@@ -816,12 +811,7 @@ const en = {
       title: "Protected cutoff is active",
       body:
         "Battery protection blocks new loads. Unplug nonessential electronics and recharge before adding anything.",
-    },
-    batteryWarning: {
-      title: "Usable energy is low",
-      body:
-        "Only {{wh}} Wh remains above the protected reserve. Keep new loads off.",
-    },
+    },
     unlistedLoad: {
       title: "Unlisted load detected",
       body:
@@ -831,12 +821,7 @@ const en = {
       title: "No safe headroom",
       body:
         "Live draw is {{watts}} W. Remove a load before adding another electronics.",
-    },
-    inverterGuidance: {
-      title: "Inverter is estimate-only",
-      body:
-        "Inverter allowance is included in estimates. The app cannot switch inverter power remotely.",
-    },
+    },
   },
 
   electronicsModal: {

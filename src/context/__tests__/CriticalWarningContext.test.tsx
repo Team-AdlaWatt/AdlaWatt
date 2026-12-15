@@ -7,38 +7,18 @@ import {
   useCriticalWarning,
 } from "@/context/CriticalWarningContext";
 import { useMonitoringContext } from "@/context/MonitoringContext";
-import { computeBatteryEnergy } from "@/services/batteryEnergy";
-import { deriveProtectionState } from "@/services/batteryProtection";
 
 jest.mock("@/context/MonitoringContext", () => ({
   useMonitoringContext: jest.fn(),
 }));
 
 jest.mock("@/services/batteryEnergy", () => ({
-  ENERGY_RECOVERY_RATIO: 0.15,
-  computeBatteryEnergy: jest.fn(),
-}));
-
-jest.mock("@/services/batteryProtection", () => ({
-  deriveProtectionState: jest.fn(),
+  ENERGY_CUTOFF_SOC: 20,
+  ENERGY_RECOVERY_SOC: 21,
 }));
 
 const mockUseMonitoringContext =
   useMonitoringContext as jest.Mock;
-const mockComputeBatteryEnergy =
-  computeBatteryEnergy as jest.Mock;
-const mockDeriveProtectionState =
-  deriveProtectionState as jest.Mock;
-
-const energy = {
-  status: "normal",
-  totalWh: 100,
-  reserveWh: 20,
-  usableWh: 10,
-  usableCapacityWh: 80,
-  usablePercent: 12.5,
-  consumedWh: 70,
-};
 
 function Probe({
   onActive,
@@ -49,75 +29,104 @@ function Probe({
   return null;
 }
 
-describe("CriticalWarningProvider DB freshness", () => {
+function monitoringAt(
+  soc: number,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    monitoring: {
+      battery_level: soc,
+      voltage: 12.6,
+      watt_hours: 300,
+      current_load: 50,
+      dod_status: "Safe",
+      ...overrides,
+    },
+    deviceOnline: true,
+    dbReadingFresh: true,
+  };
+}
+
+describe("CriticalWarningProvider (percentage-only unplug panel)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockComputeBatteryEnergy.mockReturnValue(energy);
-    mockDeriveProtectionState.mockReturnValue({
-      level: "critical",
-      titleKey: "critical",
-      bodyKey: "critical",
+  });
+
+  function renderProvider() {
+    let active = false;
+    let tree: ReturnType<typeof create> | null = null;
+    const element = () =>
+      React.createElement(
+        CriticalWarningProvider,
+        null,
+        React.createElement(Probe, {
+          onActive: (value) => {
+            active = value;
+          },
+        }),
+      );
+    act(() => {
+      tree = create(element());
     });
+    return { element, isActive: () => active, tree: () => tree };
+  }
+
+  test("active at or below 20%, inactive above 20%", () => {
+    mockUseMonitoringContext.mockReturnValue(monitoringAt(20));
+    const at20 = renderProvider();
+    expect(at20.isActive()).toBe(true);
+    act(() => { at20.tree()?.unmount(); });
+
+    mockUseMonitoringContext.mockReturnValue(monitoringAt(21));
+    const at21 = renderProvider();
+    expect(at21.isActive()).toBe(false);
+    act(() => { at21.tree()?.unmount(); });
+
+    mockUseMonitoringContext.mockReturnValue(monitoringAt(100));
+    const at100 = renderProvider();
+    expect(at100.isActive()).toBe(false);
+    act(() => { at100.tree()?.unmount(); });
+  });
+
+  test("unsafe voltage/DoD alone do not activate the panel at high SoC", () => {
+    mockUseMonitoringContext.mockReturnValue(
+      monitoringAt(80, { voltage: 9.0, dod_status: "Unsafe" }),
+    );
+    const harness = renderProvider();
+    expect(harness.isActive()).toBe(false);
+    act(() => { harness.tree()?.unmount(); });
+  });
+
+  test("clears immediately when SoC rises above 20%, even under load", () => {
+    mockUseMonitoringContext.mockReturnValue(
+      monitoringAt(10, { current_load: 200 }),
+    );
+    const harness = renderProvider();
+    expect(harness.isActive()).toBe(true);
+
+    mockUseMonitoringContext.mockReturnValue(
+      monitoringAt(50, { current_load: 200 }),
+    );
+    act(() => {
+      harness.tree()?.update(harness.element());
+    });
+    expect(harness.isActive()).toBe(false);
+    act(() => { harness.tree()?.unmount(); });
   });
 
   test("clears an active critical warning when the DB row becomes stale", () => {
-    mockUseMonitoringContext.mockReturnValue({
-      monitoring: {
-        battery_level: 10,
-        voltage: 11,
-        watt_hours: 30,
-        current_load: 200,
-        dod_status: "Safe",
-      },
-      deviceOnline: true,
-      dbReadingFresh: true,
-    });
-
-    let active = false;
-    let renderer: ReturnType<typeof create> | null = null;
-
-    act(() => {
-      renderer = create(
-        React.createElement(
-          CriticalWarningProvider,
-          null,
-          React.createElement(Probe, {
-            onActive: (value) => {
-              active = value;
-            },
-          }),
-        ),
-      );
-    });
-
-    expect(active).toBe(true);
+    mockUseMonitoringContext.mockReturnValue(monitoringAt(10));
+    const harness = renderProvider();
+    expect(harness.isActive()).toBe(true);
 
     mockUseMonitoringContext.mockReturnValue({
-      monitoring: {
-        battery_level: 10,
-        voltage: 11,
-        watt_hours: 30,
-        current_load: 200,
-        dod_status: "Safe",
-      },
-      deviceOnline: true,
+      ...monitoringAt(10),
       dbReadingFresh: false,
     });
-
     act(() => {
-      renderer?.update(
-        React.createElement(
-          CriticalWarningProvider,
-          null,
-          React.createElement(Probe, {
-            onActive: (value) => {
-              active = value;
-            },
-          }),
-        ),
-      );
+      harness.tree()?.update(harness.element());
     });
-
-    expect(active).toBe(false);
+    expect(harness.isActive()).toBe(false);
+    act(() => { harness.tree()?.unmount(); });
   });
 });

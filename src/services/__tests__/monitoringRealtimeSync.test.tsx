@@ -61,6 +61,8 @@ const makeRow = (
   cumulative_energy_output_wh: 900,
   heartbeat_expires_at: "2026-11-12T10:00:12.000Z",
   "ESP32 Sampled at": lastSeen,
+  ac_voltage: null,
+  ac_current: null,
 });
 
 const chain: Record<string, jest.Mock> = {

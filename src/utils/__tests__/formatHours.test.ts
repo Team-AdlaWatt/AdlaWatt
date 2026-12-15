@@ -13,14 +13,20 @@ describe("formatHours", () => {
   test("carries rounded minutes into hours", () => {
     expect(formatHours(1.999)).toBe("2h");
     expect(formatHours(1.99999)).toBe("2h");
-    expect(formatHours(11.999)).toBe("12h+");
+    expect(formatHours(11.999)).toBe("12h");
   });
 
-  test("renders 12h+ at or above twelve hours", () => {
-    expect(formatHours(11.999)).toBe("12h+");
-    expect(formatHours(12)).toBe("12h+");
-    expect(formatHours(32.999)).toBe("12h+");
-    expect(formatHours(99)).toBe("12h+");
+  test("no cap: real durations above 12h are shown as-is", () => {
+    expect(formatHours(12)).toBe("12h");
+    expect(formatHours(32.999)).toBe("33h");
+    expect(formatHours(47.99)).toBe("47h 59m");
+  });
+
+  test("48h+ is shown in days, not mega-hours", () => {
+    expect(formatHours(48)).toBe("2d");
+    expect(formatHours(49.5)).toBe("2d 1h");
+    expect(formatHours(99)).toBe("4d 3h");
+    expect(formatHours(604.8)).toBe("25d 4h");
   });
 
   test("does not emit invalid durations", () => {

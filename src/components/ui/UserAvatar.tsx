@@ -34,10 +34,11 @@ export default function UserAvatar({
 }: UserAvatarProps) {
   const colors = useAppColors();
 
-  const [failed, setFailed] = useState(false);
+  // The failure is tagged with the URL it belongs to, so a new photoUrl
+  // clears the failure by derivation instead of an effect reset.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
-  const showPhoto =
-    photoUrl !== null && !failed;
+  const showPhoto = photoUrl !== null && failedUrl !== photoUrl;
 
   return (
     <View
@@ -69,7 +70,7 @@ export default function UserAvatar({
           ]}
           contentFit="cover"
           cachePolicy="memory-disk"
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(photoUrl)}
         />
       ) : (
         <AppText

@@ -1,6 +1,8 @@
 import { getAuthenticatedUserSafe, supabase } from "@/lib/supabase";
 import { uploadElectronicsPhoto } from "@/services/electronicsPhotoService";
+import { CUSTOM_AREA } from "@/constants/electronicsCatalog";
 import type { MandatoryRegisterPayload } from "@/components/forms/MandatoryRegisterPanel";
+import { roundWatts } from "@/utils/formatWatts";
 
 // ============================================================
 // SHARED MANDATORY-REGISTER -> `public.electronics`
@@ -25,10 +27,19 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
   const user = await getAuthenticatedUserSafe();
   if (!user) throw new Error("You must be signed in to register electronics.");
 
-  // strict already enforced by panel; clamp defensively for DB constraints.
+  // Strict already enforced by panel; clamp + normalize to 2 decimals for DB.
   const name = payload.name.trim().slice(0, 120);
-  const watts = Math.max(0.01, Math.min(720, Number(payload.watts) || 0));
-  const area = (payload.area ?? "").trim() || null;
+  const watts = Math.min(720, Math.max(1, roundWatts(payload.watts)));
+
+  // No user-entered area: custom rows are always "Custom"; catalog
+  // rows keep their catalog area; recent rows are only re-selected
+  // and never rewrite `area`.
+  const area =
+    payload.source === "catalog"
+      ? (payload.area ?? "").trim() || null
+      : payload.source === "recent"
+        ? null
+        : CUSTOM_AREA;
 
   // Catalog electronics use the bundled per-catalog image
   // (CATALOG_IMAGES[catalog_key]) on screen; never inject a
@@ -81,8 +92,9 @@ export async function registerElectronics(payload: MandatoryRegisterPayload): Pr
 
       if (!upload.success || !upload.url) {
         throw new Error(
-          upload.error ??
-            "Custom electronics image update failed",
+          `Photo upload failed. Electronics was not saved. ${
+            upload.error ?? "Please try again."
+          }`,
         );
       }
 

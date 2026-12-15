@@ -84,8 +84,9 @@ Related table: **Live Monitoring Table** (`public.monitoring`).
 | `solar_voltage` | numeric(10,2) | Solar voltage |
 | `solar_current` | numeric(10,2) | Solar current |
 | `solar_timer` | interval | Solar timer from the device |
-| `total_energy` | numeric(14,3) | Total accumulated solar energy |
 | `solar_status` | text | Low, Moderate, High |
+
+> Note: `total_energy` maps to raw `INA226 Load Side total energy` (load-side accumulated energy). Total collected solar energy is tracked by `cumulative_energy_input_wh`.
 
 ### 5.4 Load
 

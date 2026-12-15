@@ -86,6 +86,7 @@ export interface AnalyticsCardsProps {
   exportResult?: ReportExportResult;
   exportSheetVisible?: boolean;
   onOpenExportedReport?: () => void;
+  onShareExportedReport?: () => void;
   onDismissExportResult?: () => void;
 }
 
@@ -112,6 +113,7 @@ export default function AnalyticsCards({
   exportResult = null,
   exportSheetVisible = false,
   onOpenExportedReport,
+  onShareExportedReport,
   onDismissExportResult,
 }: AnalyticsCardsProps) {
   const colors = useAppColors();
@@ -300,6 +302,7 @@ export default function AnalyticsCards({
         visible={exportSheetVisible}
         result={exportResult}
         onOpen={onOpenExportedReport ?? noop}
+        onShare={onShareExportedReport}
         onClose={onDismissExportResult ?? noop}
       />
     </>

@@ -106,7 +106,12 @@ export interface NamedScanResult {
 export interface ProvisioningConfig {
   wifiSsid: string;
   wifiPassword: string;
-  monitorId: number;
+  /**
+   * Optional: only sent when the account already has a monitoring
+   * assignment. Devices provisioned from an account without one are
+   * configured with Wi-Fi credentials only.
+   */
+  monitorId?: number | null;
 }
 
 export interface ProvisioningOptions {
@@ -235,16 +240,27 @@ const readAckMonitorId = (
     : null;
 };
 
+const isValidMonitorId = (value: unknown): value is number =>
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value >= 1 &&
+  value <= MAX_MONITOR_ID;
+
 export const buildProvisioningPayload = (
   config: ProvisioningConfig,
 ): string => {
-  return JSON.stringify({
+  const payload: Record<string, unknown> = {
     device_code: DEVICE_CODE,
     device_id: DEVICE_ID,
     wifi_ssid: config.wifiSsid,
     wifi_password: config.wifiPassword,
-    monitor_id: config.monitorId,
-  });
+  };
+
+  if (isValidMonitorId(config.monitorId)) {
+    payload.monitor_id = config.monitorId;
+  }
+
+  return JSON.stringify(payload);
 };
 
 export const parseProvisioningStatusDetail = (
@@ -303,7 +319,7 @@ export const parseProvisioningStatusDetail = (
 
 const validateConfiguredAck = (
   ack: ProvisioningStatusAck | undefined,
-  expectedMonitorId: number,
+  expectedMonitorId?: number | null,
 ): ProvisioningStatusAck | undefined => {
   if (!ack) {
     return undefined;
@@ -320,6 +336,7 @@ const validateConfiguredAck = (
   }
 
   if (
+    isValidMonitorId(expectedMonitorId) &&
     ack.monitorId !== undefined &&
     ack.monitorId !== expectedMonitorId
   ) {
@@ -362,9 +379,8 @@ export const validateProvisioningConfig = (
   }
 
   if (
-    !Number.isInteger(config.monitorId) ||
-    config.monitorId < 1 ||
-    config.monitorId > MAX_MONITOR_ID
+    config.monitorId != null &&
+    !isValidMonitorId(config.monitorId)
   ) {
     return "monitor_id_invalid";
   }

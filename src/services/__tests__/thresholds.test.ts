@@ -40,6 +40,7 @@ const mon = (
     solar_voltage: 18.0,
     solar_current: 5.0,
     total_energy: 1200,
+    cumulative_energy_input_wh: 1200,
     current_load: 50,
     device_status: "Online",
     dod_status: "Safe",
@@ -47,6 +48,8 @@ const mon = (
     solar_temperature_status: "Nominal",
     interior_temp: 28,
     interior_temp_status: "Nominal",
+    ac_voltage: 0,
+    ac_current: 0,
     last_seen: "2026-11-12T10:00:00.000Z",
     heartbeat_expires_at:
       "2099-01-01T00:00:00.000Z",

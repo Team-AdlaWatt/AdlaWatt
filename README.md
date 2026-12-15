@@ -250,7 +250,7 @@ supabase secrets set AGENTMAIL_API_KEY=<agentmail-key>
 supabase functions deploy send-alert-email
 ```
 
-**Storage buckets:** `email-assets` (email logo) and `appliance-images` (custom electronics photos).
+**Storage buckets:** `email-assets` (email logo) and `electronics-images` (custom electronics photos); legacy `appliance-images` URLs/objects remain readable/removable, and uploads fall back if only `appliance-images` exists.
 
 ### 5. Start
 

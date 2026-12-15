@@ -22,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import NavBar from "@/components/layout/Navbar";
 import ScreenContainer2 from "@/components/layout/ScreenContainer2";
 import ScreenHeaderCard from "@/components/layout/ScreenHeaderCard";
+import DeviceOfflineCard from "@/components/dashboard/DeviceOfflineCard";
 import AppButton from "@/components/ui/AppButton";
 import AppInput from "@/components/ui/AppInput";
 import AppText from "@/components/ui/AppText";
@@ -32,12 +33,16 @@ import {
 } from "@/components/ui/DropdownModal";
 import EmptyState from "@/components/ui/EmptyState";
 import PasswordInput from "@/components/ui/PasswordInput";
-import { Card, Control, Touch, useScreenPadding } from "@/constants/sizing";
+import { Control, Touch, useScreenPadding } from "@/constants/sizing";
+import { DashboardMedium } from "@/constants/dashboardMedium";
 import { useAuth } from "@/context/AuthContext";
+import { useMonitoringContext } from "@/context/MonitoringContext";
+import { getMonitorIdForUser } from "@/services/monitoringService";
 import {
   useAppColors,
   type AppColors,
 } from "@/hooks/useAppColors";
+import { formatLastSeen } from "@/utils/monitoringDisplay";
 import {
   DEVICE_NAME,
   PROVISIONING_TIMEOUT_MS,
@@ -60,21 +65,8 @@ import {
   type ScannedDevice,
   type UiStatus,
 } from "@/services/provisioningBleService";
-import {
-  resolveProvisioningMonitorIdForUser,
-  type ProvisioningMonitorAssignment,
-} from "@/services/monitoringService";
 import type { BlePermissions, BleState } from "expo-ble-kit";
 
-type AssignmentState =
-  | "checking_user"
-  | "session_expired"
-  | "retrieving"
-  | "found"
-  | "not_found"
-  | "query_failed"
-  | "ambiguous"
-  | "invalid";
 type ToneKey = "nominal" | "elevated" | "critical";
 type ScanPhase = "idle" | "scanning" | "completed_empty" | "devices_found";
 
@@ -208,35 +200,6 @@ function displayStatusKey(status: UiStatus): string {
   return `status_${status}`;
 }
 
-function assignmentDetailKey(
-  status: ProvisioningMonitorAssignment["status"],
-): string {
-  switch (status) {
-    case "session_expired":
-      return "dashboard.addDevice.assignmentSessionExpired";
-    case "not_found":
-      return "dashboard.addDevice.assignmentMissing";
-    case "query_failed":
-      return "dashboard.addDevice.assignmentQueryFailed";
-    case "ambiguous":
-      return "dashboard.addDevice.assignmentAmbiguous";
-    case "invalid":
-    case "found":
-    default:
-      return "dashboard.addDevice.assignmentInvalid";
-  }
-}
-
-function assignmentStateDetailKey(state: AssignmentState): string {
-  if (state === "checking_user") {
-    return "dashboard.addDevice.assignmentCheckingUser";
-  }
-  if (state === "retrieving") {
-    return "dashboard.addDevice.assignmentChecking";
-  }
-  return assignmentDetailKey(state);
-}
-
 function validationDetailKey(
   issue: ProvisioningValidationIssue,
 ): string {
@@ -281,7 +244,21 @@ export default function AddDeviceScreen() {
   const { t } = useTranslation();
   const colors = useAppColors();
   const screenPadding = useScreenPadding();
-  const { user, profileUsername, isLoaded } = useAuth();
+  const { user, profileUsername } = useAuth();
+  const {
+    monitoring,
+    deviceOnline,
+    connectionStatus: monitorConnectionStatus,
+  } = useMonitoringContext();
+
+  const monitorOffline =
+    monitoring !== null && !deviceOnline;
+  const monitorStatusKnown =
+    monitorConnectionStatus === "online" ||
+    monitorConnectionStatus === "offline";
+  const monitorLastSeen = formatLastSeen(
+    monitoring?.last_seen,
+  );
 
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
@@ -290,47 +267,46 @@ export default function AddDeviceScreen() {
     password?: string;
   }>({});
 
-  const [resolvedAssignment, setResolvedAssignment] = useState<{
-    userId: string;
-    retryKey: number;
-    result: ProvisioningMonitorAssignment;
-  } | null>(null);
-  const [assignmentRetryKey, setAssignmentRetryKey] = useState(0);
-  const [assignmentRetryExhaustedFor, setAssignmentRetryExhaustedFor] =
-    useState<{
-      userId: string;
-      retryKey: number;
-    } | null>(null);
-
-  const assignmentRequestSeqRef = useRef(0);
-  const assignmentFailureRetriesRef = useRef(0);
   const sendInFlightRef = useRef(false);
 
-  const currentUserId = user?.id ?? null;
-  const isAssignmentResolvedForCurrent =
-    !!currentUserId &&
-    resolvedAssignment?.userId === currentUserId &&
-    resolvedAssignment.retryKey === assignmentRetryKey;
-  const assignmentState: AssignmentState = !isLoaded
-    ? "checking_user"
-    : !currentUserId
-      ? "session_expired"
-      : isAssignmentResolvedForCurrent
-        ? resolvedAssignment.result.status
-        : "retrieving";
-  const effectiveMonitorId =
-    isAssignmentResolvedForCurrent &&
-    resolvedAssignment.result.status === "found"
-      ? resolvedAssignment.result.monitorId
+  // Optional: accounts that already have a monitoring row keep sending its
+  // monitor_id. Accounts without one provision with Wi-Fi credentials only.
+  // This lookup is best-effort and never blocks the send button.
+  const [monitorAssignment, setMonitorAssignment] = useState<{
+    userId: string;
+    monitorId: number | null;
+  } | null>(null);
+
+  useEffect(() => {
+    const userId = user?.id;
+
+    if (!userId) {
+      return;
+    }
+
+    let active = true;
+
+    void getMonitorIdForUser(userId)
+      .then((resolved) => {
+        if (active) {
+          setMonitorAssignment({ userId, monitorId: resolved });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setMonitorAssignment({ userId, monitorId: null });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
+  const monitorId =
+    monitorAssignment && monitorAssignment.userId === user?.id
+      ? monitorAssignment.monitorId
       : null;
-  const assignmentReady =
-    assignmentState === "found" && effectiveMonitorId != null;
-  const assignmentLoading =
-    assignmentState === "checking_user" || assignmentState === "retrieving";
-  const assignmentRetryExhausted =
-    !!currentUserId &&
-    assignmentRetryExhaustedFor?.userId === currentUserId &&
-    assignmentRetryExhaustedFor.retryKey === assignmentRetryKey;
 
   const [bleState, setBleState] = useState<BleState | "checking">("checking");
   const [blePermissions, setBlePermissions] =
@@ -495,101 +471,6 @@ export default function AddDeviceScreen() {
       // Keep selected device and inputs, but block actions.
     }
   }, [operationBusy, readiness, scanPhase, stopProvisioning, stopScan]);
-
-  useEffect(() => {
-    if (!isLoaded || !currentUserId) {
-      return;
-    }
-
-    if (resolvedAssignment && resolvedAssignment.userId !== currentUserId) {
-      assignmentFailureRetriesRef.current = 0;
-    }
-
-    if (
-      resolvedAssignment?.userId === currentUserId &&
-      resolvedAssignment.retryKey === assignmentRetryKey
-    ) {
-      return;
-    }
-
-    const requestSeq = ++assignmentRequestSeqRef.current;
-    const targetUserId = currentUserId;
-    const targetRetryKey = assignmentRetryKey;
-    let cancelled = false;
-
-    void (async () => {
-      const result = await resolveProvisioningMonitorIdForUser(targetUserId);
-      if (cancelled || assignmentRequestSeqRef.current !== requestSeq) {
-        return;
-      }
-      if (__DEV__) {
-        console.debug("[add-device] monitor_assignment", {
-          user_present: true,
-          status: result.status,
-          monitor_id: result.status === "found" ? result.monitorId : null,
-        });
-      }
-      if (result.status === "found") {
-        assignmentFailureRetriesRef.current = 0;
-        setAssignmentRetryExhaustedFor(null);
-      }
-      setResolvedAssignment({
-        userId: targetUserId,
-        retryKey: targetRetryKey,
-        result,
-      });
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [assignmentRetryKey, currentUserId, isLoaded, resolvedAssignment]);
-
-  useEffect(() => {
-    if (!isLoaded || !currentUserId || assignmentLoading || assignmentReady) {
-      return;
-    }
-
-    if (assignmentFailureRetriesRef.current >= 2) {
-      setAssignmentRetryExhaustedFor({
-        userId: currentUserId,
-        retryKey: assignmentRetryKey,
-      });
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      assignmentFailureRetriesRef.current += 1;
-      if (assignmentFailureRetriesRef.current >= 2) {
-        setAssignmentRetryExhaustedFor({
-          userId: currentUserId,
-          retryKey: assignmentRetryKey + 1,
-        });
-      }
-      setResolvedAssignment(null);
-      setAssignmentRetryKey((current) => current + 1);
-    }, 400 * (assignmentFailureRetriesRef.current + 1));
-
-    return () => clearTimeout(timer);
-  }, [
-    assignmentLoading,
-    assignmentReady,
-    assignmentRetryKey,
-    assignmentState,
-    currentUserId,
-    isLoaded,
-  ]);
-
-  const handleRetryAssignment = useCallback(() => {
-    if (!currentUserId) {
-      return;
-    }
-
-    assignmentFailureRetriesRef.current = 0;
-    setAssignmentRetryExhaustedFor(null);
-    setResolvedAssignment(null);
-    setAssignmentRetryKey((current) => current + 1);
-  }, [currentUserId]);
 
   const openBluetoothSettings = async () => {
     try {
@@ -782,23 +663,7 @@ export default function AddDeviceScreen() {
     }, PROVISIONING_TIMEOUT_MS);
 
     try {
-      const authUserId = user?.id ?? null;
-
-      if (!authUserId) {
-        setStatus("error");
-        setStatusDetail(t("dashboard.addDevice.assignmentSessionExpired"));
-        return;
-      }
-
       stopProvisioning();
-
-      if (!assignmentReady || effectiveMonitorId == null) {
-        setStatus("error");
-        setStatusDetail(t(assignmentStateDetailKey(assignmentState)));
-        return;
-      }
-
-      const monitorId = effectiveMonitorId;
 
       if (__DEV__) {
         console.debug("[add-device] send_start", {
@@ -920,45 +785,9 @@ export default function AddDeviceScreen() {
     !operationBusy &&
     !sendBusy &&
     !!selectedDevice &&
-    assignmentReady &&
     !!ssid.trim() &&
     !!password &&
     isReady;
-
-  const accountContent: React.ReactNode = assignmentLoading ? (
-    <View style={styles.inlineRow}>
-      <ActivityIndicator size="small" color={colors.accentContent} />
-      <AppText variant="caption" style={styles.inlineText}>
-        {t(
-          assignmentState === "checking_user"
-            ? "dashboard.addDevice.assignmentCheckingUser"
-            : "dashboard.addDevice.assignmentChecking",
-        )}
-      </AppText>
-    </View>
-  ) : assignmentReady ? (
-    <View style={styles.inlineRow}>
-      <Ionicons
-        name="checkmark-circle-outline"
-        size={Touch.iconInline}
-        color={colors.primary}
-      />
-      <AppText variant="caption" style={styles.inlineText}>
-        {t("dashboard.addDevice.assignmentVerified")}
-      </AppText>
-    </View>
-  ) : (
-    <View style={styles.inlineRow}>
-      <Ionicons
-        name="information-circle-outline"
-        size={Touch.iconInline}
-        color={colors.textSecondary}
-      />
-      <AppText variant="caption" style={styles.inlineText}>
-        {t(assignmentStateDetailKey(assignmentState))}
-      </AppText>
-    </View>
-  );
 
   const showTurnOn = readiness === "poweredOff" && Platform.OS === "android";
 
@@ -979,86 +808,144 @@ export default function AddDeviceScreen() {
           subtitle={t("dashboard.addDevice.subtitle")}
         />
 
+        {monitorStatusKnown ? (
+          <DeviceOfflineCard
+            status={monitorOffline ? "offline" : "online"}
+            title={
+              monitorOffline
+                ? t("dashboard.addDevice.monitorOffline")
+                : t("dashboard.addDevice.monitorOnline")
+            }
+            rightLabel={monitorLastSeen ?? null}
+          />
+        ) : null}
+
         <View
-          style={[
-            styles.statusBanner,
-            {
-              backgroundColor: readinessTone.bg,
-              borderColor: readinessTone.border,
-            },
-          ]}
+          style={[styles.statusBanner, styles.bleStatusBanner]}
           accessibilityRole="text"
           accessibilityLiveRegion="polite"
         >
-          {bleChecking ||
-          readiness === "checking" ||
-          readiness === "unknown" ||
-          readiness === "resetting" ? (
-            <ActivityIndicator size="small" color={readinessTone.text} />
-          ) : (
-            <Ionicons
-              name={iconForReadiness(readiness)}
-              size={20}
-              color={readinessTone.text}
-            />
-          )}
-          <View style={styles.statusBannerBody}>
+          <View style={styles.bannerHeader}>
+            <View
+              style={[
+                styles.iconChip,
+                { backgroundColor: readinessTone.bg },
+              ]}
+            >
+              {bleChecking ||
+              readiness === "checking" ||
+              readiness === "unknown" ||
+              readiness === "resetting" ? (
+                <ActivityIndicator
+                  size="small"
+                  color={readinessTone.text}
+                />
+              ) : (
+                <Ionicons
+                  name={iconForReadiness(readiness)}
+                  size={22}
+                  color={readinessTone.text}
+                />
+              )}
+            </View>
+            <View style={styles.statusBannerBody}>
             <AppText
-              variant="body"
-              style={[styles.statusBannerTitle, { color: readinessTone.text }]}
+              variant="caption"
+              style={[styles.statusBannerTitle, { color: colors.text }]}
             >
               {readinessTitle}
             </AppText>
-            {readinessBody ? (
-              <AppText variant="caption" style={{ color: readinessTone.text }}>
-                {readinessBody}
-              </AppText>
-            ) : null}
-            {Platform.OS === "ios" && readiness === "poweredOff" ? (
-              <AppText variant="caption" style={{ color: readinessTone.text }}>
-                {t("dashboard.addDevice.bluetoothIosInstructions")}
-              </AppText>
-            ) : null}
-            {enableDeclined && readiness === "poweredOff" ? (
-              <AppText variant="caption" style={{ color: readinessTone.text }}>
-                {t("dashboard.addDevice.bluetoothEnableDeclined")}
-              </AppText>
+            <View style={styles.bannerBodySlot}>
+              {readinessBody ? (
+                <AppText
+                  variant="caption"
+                  style={styles.statusBannerText}
+                >
+                  {readinessBody}
+                </AppText>
+              ) : null}
+            </View>
+            <View style={styles.bannerExtraSlot}>
+              {Platform.OS === "ios" && readiness === "poweredOff" ? (
+                <AppText variant="caption" style={{ color: readinessTone.text }}>
+                  {t("dashboard.addDevice.bluetoothIosInstructions")}
+                </AppText>
+              ) : null}
+              {enableDeclined && readiness === "poweredOff" ? (
+                <AppText variant="caption" style={{ color: readinessTone.text }}>
+                  {t("dashboard.addDevice.bluetoothEnableDeclined")}
+                </AppText>
+              ) : null}
+            </View>
+            </View>
+          </View>
+
+          <View style={styles.bannerActionSlot}>
+            {readiness === "poweredOff" ? (
+              showTurnOn ? (
+                <AppButton
+                  title={
+                    enableBusy
+                      ? t("dashboard.addDevice.turningOnBluetooth")
+                      : t("dashboard.addDevice.turnOnBluetooth")
+                  }
+                  onPress={() => {
+                    void handleTurnOnBluetooth();
+                  }}
+                  disabled={enableBusy}
+                  style={[styles.inlineButton, styles.bannerActionButton]}
+                />
+              ) : (
+                // iOS has no in-app turn-on: the slot stays reserved
+                // so the card frame never jumps between states.
+                <View style={styles.actionSpacer} />
+              )
             ) : null}
 
-            {readiness === "poweredOff" ? (
-              <View style={styles.bannerActionRow}>
-                {showTurnOn ? (
-                  <AppButton
-                    title={
-                      enableBusy
-                        ? t("dashboard.addDevice.turningOnBluetooth")
-                        : t("dashboard.addDevice.turnOnBluetooth")
-                    }
-                    onPress={() => {
-                      void handleTurnOnBluetooth();
-                    }}
-                    disabled={enableBusy}
-                    style={[styles.inlineButton, styles.bannerActionButton]}
-                  />
-                ) : null}
-                <Pressable
-                  onPress={() => {
-                    void openBluetoothSettings();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("dashboard.addDevice.openBluetoothSettings")}
-                  style={({ pressed }) => [
-                    styles.secondaryActionButton,
-                    styles.inlineButton,
-                    styles.bannerActionButton,
-                    pressed && styles.pressed,
-                  ]}
+            {readiness === "ready" ? (
+              <Pressable
+                onPress={() => {
+                  void openBluetoothSettings();
+                }}
+                disabled={
+                  operationBusy ||
+                  scanPhase === "scanning" ||
+                  enableBusy
+                }
+                accessibilityRole="button"
+                accessibilityState={{
+                  disabled:
+                    operationBusy ||
+                    scanPhase === "scanning" ||
+                    enableBusy,
+                }}
+                accessibilityLabel={t(
+                  "dashboard.addDevice.turnOffBluetooth",
+                )}
+                style={({ pressed }) => [
+                  styles.secondaryActionButton,
+                  styles.inlineButton,
+                  styles.bannerActionButton,
+                  styles.turnOffButton,
+                  pressed && styles.pressed,
+                  (operationBusy ||
+                    scanPhase === "scanning" ||
+                    enableBusy) &&
+                    styles.disabled,
+                ]}
+              >
+                <Ionicons
+                  name="power-outline"
+                  size={16}
+                  color={colors.text}
+                />
+                <AppText
+                  variant="caption"
+                  style={styles.secondaryActionText}
                 >
-                  <AppText variant="caption" style={styles.secondaryActionText}>
-                    {t("dashboard.addDevice.openBluetoothSettings")}
-                  </AppText>
-                </Pressable>
-              </View>
+                  {t("dashboard.addDevice.turnOffBluetooth")}
+                </AppText>
+              </Pressable>
             ) : null}
 
             {readiness === "permission_required" ? (
@@ -1190,10 +1077,6 @@ export default function AddDeviceScreen() {
 
           <AppText variant="caption" style={styles.subtitle}>
             {t("dashboard.addDevice.scanSectionHint")}
-          </AppText>
-
-          <AppText variant="caption" style={styles.captionTop}>
-            {t("dashboard.addDevice.provisioningNote")}
           </AppText>
 
           <Pressable
@@ -1337,56 +1220,45 @@ export default function AddDeviceScreen() {
           <AppText variant="body" style={styles.accountName}>
             {profileUsername ?? user?.email ?? "-"}
           </AppText>
-          {accountContent}
-          {!assignmentLoading &&
-          !assignmentReady &&
-          assignmentRetryExhausted &&
-          !!currentUserId &&
-          assignmentState !== "session_expired" ? (
-            <View style={styles.retryArea}>
-              <AppButton
-                title={t("dashboard.addDevice.assignmentRetry")}
-                onPress={handleRetryAssignment}
-              />
-            </View>
-          ) : null}
         </View>
 
         {showOperationStatus ? (
           <View
-            style={[
-              styles.statusBanner,
-              {
-                backgroundColor: statusTone.bg,
-                borderColor: statusTone.border,
-              },
-            ]}
+            style={styles.statusBanner}
             accessibilityRole="text"
             accessibilityLiveRegion="polite"
           >
-            <Ionicons
-              name={iconForStatus(displayedStatus)}
-              size={20}
-              color={statusTone.text}
-            />
-            <View style={styles.statusBannerBody}>
+            <View style={styles.bannerHeader}>
+              <View
+                style={[
+                  styles.iconChip,
+                  { backgroundColor: statusTone.bg },
+                ]}
+              >
+                <Ionicons
+                  name={iconForStatus(displayedStatus)}
+                  size={22}
+                  color={statusTone.text}
+                />
+              </View>
+              <View style={styles.statusBannerBody}>
               <AppText
-                variant="body"
-                style={[styles.statusBannerTitle, { color: statusTone.text }]}
+                variant="caption"
+                style={[styles.statusBannerTitle, { color: colors.text }]}
               >
                 {t(`dashboard.addDevice.${displayStatusKey(displayedStatus)}`)}
               </AppText>
               {statusDetail &&
               (displayedStatus === "error" ||
                 FAILED_STATUSES.includes(displayedStatus)) ? (
-                <AppText variant="caption" style={{ color: statusTone.text }}>
+                <AppText variant="caption" style={styles.statusBannerText}>
                   {statusDetail}
                 </AppText>
               ) : null}
               {displayedStatus === "received" ||
               displayedStatus === "busy" ||
               displayedStatus === "wifi_connected" ? (
-                <AppText variant="caption" style={{ color: statusTone.text }}>
+                <AppText variant="caption" style={styles.statusBannerText}>
                   {t(`dashboard.addDevice.status_${displayedStatus}`)}
                 </AppText>
               ) : null}
@@ -1395,6 +1267,7 @@ export default function AddDeviceScreen() {
                   {t("dashboard.addDevice.previewNote")}
                 </AppText>
               ) : null}
+              </View>
             </View>
           </View>
         ) : null}
@@ -1406,9 +1279,7 @@ export default function AddDeviceScreen() {
               onPress={() => {
                 void handleSend();
               }}
-              disabled={
-                !selectedDevice || effectiveMonitorId == null || !isReady
-              }
+              disabled={!selectedDevice || !isReady}
             />
           </View>
         ) : null}
@@ -1541,16 +1412,16 @@ const getStyles = (colors: AppColors) =>
       backgroundColor: colors.background,
     },
     content: {
-      paddingTop: 18,
+      paddingTop: 20,
       paddingBottom: 24,
     },
     card: {
-      backgroundColor: colors.glass.white,
-      borderWidth: 3,
-      borderColor: colors.cardBorder,
-      borderRadius: 16,
-      padding: 18,
-      marginBottom: Card.gap,
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderColor: colors.dashboard.cardBorder,
+      borderRadius: DashboardMedium.dashboard.cardRadius,
+      padding: DashboardMedium.dashboard.cardPadding,
+      marginBottom: DashboardMedium.dashboard.sectionSpacing,
     },
     cardTitle: {
       color: colors.text,
@@ -1636,20 +1507,73 @@ const getStyles = (colors: AppColors) =>
       color: colors.textSecondary,
       flexShrink: 1,
     },
+    // Dashboard-card geometry (BatteryStatusCard): neutral surface,
+    // cardBorder outline, 14px padding, 10px vertical rhythm. The
+    // tone lives in the icon chip, not the whole surface.
     statusBanner: {
-      flexDirection: "row",
-      gap: 10,
+      width: "100%",
+      maxWidth: 520,
+      alignSelf: "center",
+      backgroundColor: colors.surface,
       borderWidth: 2,
-      borderRadius: 16,
-      padding: 12,
-      marginBottom: Card.gap,
+      borderColor: colors.dashboard.cardBorder,
+      borderRadius: DashboardMedium.dashboard.cardRadius,
+      padding: DashboardMedium.dashboard.cardPadding,
+      gap: 10,
+      marginBottom: DashboardMedium.dashboard.sectionSpacing,
+    },
+    // Bluetooth banner frame: fixed height at default font scale,
+    // implemented as minHeight so large accessibility fonts or long
+    // locales grow the card instead of clipping. Reserved body /
+    // extra / action slots keep the geometry identical across
+    // checking / ready / off states (no layout jump).
+    bleStatusBanner: {
+      minHeight: 172,
+    },
+    bannerHeader: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 10,
+    },
+    iconChip: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      flexShrink: 0,
     },
     statusBannerBody: {
       flex: 1,
+      minWidth: 0,
       gap: 4,
     },
     statusBannerTitle: {
-      fontWeight: "700",
+      fontSize: 12,
+      fontWeight: "800",
+    },
+    statusBannerText: {
+      color: colors.textSecondary,
+    },
+    bannerBodySlot: {
+      minHeight: 36,
+    },
+    bannerExtraSlot: {
+      minHeight: 18,
+    },
+    bannerActionSlot: {
+      minHeight: Control.button,
+      justifyContent: "center",
+    },
+    actionSpacer: {
+      height: Control.button,
+    },
+    turnOffButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      marginTop: 0,
     },
     actionRow: {
       flexDirection: "row",
@@ -1659,7 +1583,7 @@ const getStyles = (colors: AppColors) =>
     },
     bannerActionRow: {
       width: "100%",
-      marginTop: 12,
+      marginTop: 0,
       gap: 8,
       alignItems: "stretch",
     },
@@ -1690,7 +1614,7 @@ const getStyles = (colors: AppColors) =>
       fontWeight: "600",
     },
     retryArea: {
-      marginBottom: Card.gap,
+      marginBottom: DashboardMedium.dashboard.sectionSpacing,
     },
     sendButton: {
       marginTop: 0,
@@ -1700,7 +1624,7 @@ const getStyles = (colors: AppColors) =>
       alignItems: "center",
       gap: 8,
       minHeight: Touch.target,
-      marginTop: Card.gap,
+      marginTop: DashboardMedium.dashboard.sectionSpacing,
     },
     emptyState: {
       height: 180,
@@ -1720,6 +1644,6 @@ const getStyles = (colors: AppColors) =>
       marginTop: 0,
     },
     copyright: {
-      marginTop: Card.gap,
+      marginTop: DashboardMedium.dashboard.sectionSpacing,
     },
   });
