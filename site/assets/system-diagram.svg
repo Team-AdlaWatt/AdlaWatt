@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-labelledby="diagram-title diagram-desc">
   <title id="diagram-title">AdlaWatt system architecture</title>
-  <desc id="diagram-desc">Solar power flows from a solar panel through a charge controller into a 12V battery, then through an inverter to an AC outlet. An ESP32-S3 reads solar, battery, load, and temperature sensors, sends the data to Supabase, and the AdlaWatt mobile app displays it.</desc>
+  <desc id="diagram-desc">Solar power flows from a solar panel through a charge controller into a 12V battery, then through an inverter to an AC outlet. An ESP32 reads solar, battery, load, and temperature sensors, sends the data to Supabase, and the AdlaWatt mobile app displays it.</desc>
   <defs>
     <marker id="arrow-power" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#00663F"/>
@@ -76,15 +76,15 @@
   <g>
     <rect x="40" y="278" width="190" height="96" class="box"/>
     <text x="62" y="310" class="label">Sensors</text>
-    <text x="62" y="334" class="note">INA228 Solar · INA228 Load</text>
-    <text x="62" y="354" class="note">DS18B20 · DHT11</text>
+    <text x="62" y="334" class="note">INA226 Solar · INA226 Load</text>
+    <text x="62" y="354" class="note">DHT11 · DHT22 · RTC</text>
   </g>
 
   <path d="M234 326H278" class="data-line"/>
 
   <g>
     <rect x="282" y="278" width="190" height="96" class="box"/>
-    <text x="304" y="310" class="label">ESP32-S3</text>
+    <text x="304" y="310" class="label">ESP32</text>
     <text x="304" y="334" class="note">EDGE CONTROLLER</text>
     <text x="304" y="354" class="note">WI-FI TELEMETRY</text>
   </g>

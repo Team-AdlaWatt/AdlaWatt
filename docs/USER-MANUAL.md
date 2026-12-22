@@ -254,8 +254,9 @@ Open the **bell icon** or Notifications screen to see what the hardware did:
 
 **Hardware alerts only work while the unit is online.** The app evaluates battery, temperature, load, and monitoring-stale alerts only while the unit reports **Online**. If the unit goes offline, those alerts pause; the **Device Offline** notification and the Dashboard Offline status tell you to check the unit instead of sending a stale-data alert.
 
-### Email, vibration, and reminder alerts
+### Phone tray, email, vibration, and reminder alerts
 
+- **OS notification tray** — in-app notifications are also mirrored as Android status-bar banners and tray entries while the app is running (foreground or backgrounded). Force-closing the app stops mirroring; opening the app shows the full in-app list. Phone pop-ups follow the **Reminders** switch in Preferences: turning Reminders OFF stops the pop-ups while the in-app notifications are still kept.
 - **Email notifications** (Menu → Preferences, default **ON**) send alert-type events to your account email with AdlaWatt branding. Turning it off stops emails only — in-app notifications are always kept. Hardware alerts email only while the unit is online.
 - **Reminders** (Menu → Preferences, default **ON**) are phone banners scheduled on-device: a daily evening review nudge and a next-morning advisory when the forecast shows a low-sun stretch. They work fully offline and need no account or server.
 - **Vibration** (Menu → Preferences, default **ON**) buzzes in a gentle pattern while unread alerts exist, and stops when you read them, when nothing is unread, or when you sign out.
@@ -280,7 +281,7 @@ Filter by **type** (Info, Warning, Error, Critical) and **time range**, and page
 
 ## 11. Components: Checking System Health
 
-The **Components** screen lists the eight parts currently installed in the unit with live **Active / Inactive** status and photos. The eight parts are **ESP32-S3**, **INA226 Solar**, **INA226 Load**, **DS18B20**, **DHT11**, **Relay Module 5V 1 Channel**, **SPI TFT Display**, and **5V DC Fan**. If the ESP32 device is offline, **all** components show as Inactive.
+The **Components** screen lists the nine parts currently installed in the unit with live **Active / Inactive** status and photos. The nine parts are **ESP32**, **INA226 Solar**, **INA226 Load**, **DHT11**, **DHT22**, **DS3231 RTC**, **Relay Module 5V 1 Channel**, **5V DC Fan**, and **SPI TFT Display**. If the ESP32 device is offline, **all** components show as Inactive.
 
 **SPI TFT Display** on the unit:
 
@@ -313,11 +314,11 @@ Menu → **Add Device** connects and sets up your AdlaWatt monitoring device.
 3. Under **Wi-Fi Configuration**, enter **Network Name (SSID)** and **Wi-Fi Password**.
 4. Tap **Send Configuration** and wait for **Configuration saved successfully**.
 
-If setup fails, check your Wi-Fi details and Bluetooth, then tap **Retry** or **Send Configuration** again. See Section 13 for troubleshooting.
+You can also use **Turn Off Bluetooth** on this screen after setup. If setup fails, check your Wi-Fi details and Bluetooth, then tap **Retry** or **Send Configuration** again. See Section 13 for troubleshooting.
 
 ### Preferences
 
-Menu → **Preferences** opens a separate **Preferences** screen.
+Menu → **Preferences** opens a single dashboard-sized settings sheet.
 
 - **Theme** — System, Light, or Dark.
 - **Font Size** — Small, Medium, or Big. **Font Family** — Inter, Times New Roman, Roboto, Monospace, or System Default.
@@ -378,9 +379,10 @@ This manual covers app operation. For hardware faults (damaged panel, enclosure,
 - **Time remaining** — estimated runtime at the current load (e.g. `7h 45m`).
 - **Plug-in detection** — the outlet notices a new load above 7 W and asks you to register it.
 - **ESP32** — the unit's microcontroller that reads sensors and uploads data over Wi-Fi.
-- **INA226** — the current/voltage sensor; one monitors solar input, the other monitors load.
-- **DS18B20** — the solar-panel temperature sensor.
-- **DHT11** — the interior temperature sensor.
+- **INA226** — the current/voltage sensor; **INA226 Solar** monitors solar input, **INA226 Load** monitors load.
+- **DHT11** — the solar temperature sensor (`DHT11 2 Solar Temp`).
+- **DHT22** — the interior temperature sensor (`DHT22 Interior Temp`).
+- **DS3231 RTC** — the real-time clock module on the unit.
 - **Real-time updates** — the app streams database changes live; no pull-to-refresh needed while online.
 - **Normal vs Alert** — notification severities: informational vs needs-attention (alerts also email and vibrate while the unit is online).
 - **Activity log** — record of your actions, separate from hardware notifications.
