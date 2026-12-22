@@ -78,7 +78,7 @@
           "width": 1200,
           "height": 630
         },
-        "dateModified": "2026-11-04",
+        "dateModified": "2026-12-22",
         "inLanguage": "en"
       },
       {
@@ -309,7 +309,7 @@
           <img src="./assets/system-diagram.svg" alt="AdlaWatt system architecture: solar power flows through a charge controller and battery to an inverter and AC outlet, while an ESP32 sends sensor data through Supabase to the AdlaWatt mobile app." width="1200" height="520" loading="lazy">
         </div>
 
-        <p class="status-line"><span class="status-dot" aria-hidden="true"></span><strong>Current status:</strong> the mobile app is integrated with Supabase and an ESP32-S3 hardware feed; exact-watt appliance recommendation, mandatory plug-in registration, online-gated notifications, CSV/PDF reports, a read-only admin dashboard, and an updated User Manual are shipping.</p>
+        <p class="status-line"><span class="status-dot" aria-hidden="true"></span><strong>Current status:</strong> the mobile app is integrated with Supabase and the ESP32 telemetry contract; exact-watt appliance recommendation, mandatory plug-in registration, online-gated notifications, CSV/PDF reports, a role-gated read-only admin dashboard, and an updated User Manual are shipping.</p>
       </div>
     </section>
 
@@ -518,17 +518,17 @@
         <div>
           <p class="eyebrow">Project status</p>
           <h2 id="status-title">Where the project stands.</h2>
-          <p class="status-lede">AdlaWatt is an academic capstone project in active development. The app covers monitoring, weather information, appliance recommendations, notifications, activity logs, and historical data. A web-based admin dashboard for researchers is planned, and the ESP32 hardware feed is the remaining integration work.</p>
+          <p class="status-lede">AdlaWatt is an academic capstone project in active development. The app ships live monitoring, weather information, exact-watt appliance recommendations, notifications, activity logs, historical CSV/PDF reports, and a role-gated read-only admin dashboard. Firmware is maintained separately from this repository.</p>
           <a class="text-link text-link-dark" href="https://github.com/Team-AdlaWatt/AdlaWatt">Follow the build on GitHub <span aria-hidden="true">→</span></a>
         </div>
         <div class="status-card">
           <div class="status-card-top">
             <span class="status-badge">In development</span>
-            <span class="mono status-ref">Capstone · 2025</span>
+            <span class="mono status-ref">Capstone · 2026</span>
           </div>
           <dl class="status-facts">
             <div><dt>Mobile app</dt><dd>Integrated with Supabase</dd></div>
-            <div><dt>Hardware feed</dt><dd>Being wired end to end</dd></div>
+            <div><dt>Telemetry</dt><dd>ESP32 contract · firmware external</dd></div>
             <div><dt>Platforms</dt><dd>Android · Expo / React Native</dd></div>
             <div><dt>Manuscript</dt><dd><time datetime="2025-07">July 2025</time></dd></div>
           </dl>
@@ -577,7 +577,7 @@
       <div class="wrap cta-inner">
         <p class="eyebrow eyebrow-light">Follow the build</p>
         <h2 id="cta-title">A solar backup system you can inspect.</h2>
-        <p>The repository contains the Expo app, Supabase schema and migrations, ESP32 integration notes, hardware documentation, and the project’s user manual.</p>
+        <p>The repository contains the Expo app, Supabase schema and migrations, component and telemetry contracts, and the project’s user manual.</p>
         <div class="cta-actions">
           <a class="button button-light" href="https://github.com/Team-AdlaWatt/AdlaWatt">View the repository <span aria-hidden="true">→</span></a>
           <a class="text-link text-link-light" href="https://github.com/Team-AdlaWatt/AdlaWatt/blob/development/docs/USER-MANUAL.md">Read the user manual</a>
