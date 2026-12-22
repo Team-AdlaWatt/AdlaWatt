@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -35,7 +36,33 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+          artifact_name: github-pages
+
+      # Uploaded artifacts can take a few seconds to become visible to the
+      # deployments API; deploy-pages@v4 looks up the artifact immediately and
+      # fails with "No artifacts named github-pages were found" on a race.
+      - name: Wait for Pages artifact
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const maxAttempts = 10;
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+              const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: context.runId,
+              });
+              if (data.artifacts.some((artifact) => artifact.name === "github-pages")) {
+                core.info(`github-pages artifact visible after ${attempt} attempt(s).`);
+                return;
+              }
+              core.info(`github-pages artifact not visible yet (${attempt}/${maxAttempts}); retrying in 3s...`);
+              await new Promise((resolve) => setTimeout(resolve, 3000));
+            }
+            core.setFailed("Timed out waiting for the github-pages artifact to become visible.");
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
