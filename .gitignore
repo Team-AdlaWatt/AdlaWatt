@@ -30,9 +30,9 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env
-.env*.local
+# local env files — never commit real secrets; copy .env.example instead
+.env*
+!.env.example
 
 # typescript
 *.tsbuildinfo
