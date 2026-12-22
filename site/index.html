@@ -113,7 +113,7 @@
             "name": "How does AdlaWatt monitor solar and battery data?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "An ESP32-S3 reads voltage, current, and temperature sensors, sends the readings to Supabase, and the AdlaWatt mobile app displays live battery, solar, load, and system-health data."
+              "text": "An ESP32 reads voltage, current, and temperature sensors, sends the readings to Supabase, and the AdlaWatt mobile app displays live battery, solar, load, and system-health data."
             }
           },
           {
@@ -189,7 +189,7 @@
         <div class="hero-copy">
           <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span>Off-grid solar · IoT · mobile</p>
           <h1 id="hero-title">Off-grid solar power, <span class="accent">monitored in real time.</span></h1>
-          <p class="lede">AdlaWatt pairs an ESP32-S3 energy monitor with an Expo mobile app, so households can see what their battery can safely power during an outage.</p>
+          <p class="lede">AdlaWatt pairs an ESP32 energy monitor with an Expo mobile app, so households can see what their battery can safely power during an outage.</p>
           <div class="hero-actions">
             <a class="button" href="#get-app">
               Get the Android app
@@ -223,7 +223,7 @@
 
           <dl class="specs">
             <div><dt>Storage</dt><dd>ZENOVA 30Ah ×2</dd></div>
-            <div><dt>IoT controller</dt><dd>ESP32-S3</dd></div>
+            <div><dt>IoT controller</dt><dd>ESP32</dd></div>
             <div><dt>Max appliance load</dt><dd>600 W</dd></div>
             <div><dt>Inverter</dt><dd>1500 W</dd></div>
           </dl>
@@ -296,7 +296,7 @@
           <li class="flow-step">
             <span class="flow-number">04</span>
             <h3>Sense</h3>
-            <p>An ESP32-S3 reads solar, load, voltage, and temperature sensors.</p>
+            <p>An ESP32 reads solar, load, voltage, and temperature sensors.</p>
           </li>
           <li class="flow-step">
             <span class="flow-number">05</span>
@@ -309,7 +309,7 @@
           <img src="./assets/system-diagram.svg" alt="AdlaWatt system architecture: solar power flows through a charge controller and battery to an inverter and AC outlet, while an ESP32 sends sensor data through Supabase to the AdlaWatt mobile app." width="1200" height="520" loading="lazy">
         </div>
 
-        <p class="status-line"><span class="status-dot" aria-hidden="true"></span><strong>Current status:</strong> the mobile app is integrated with Supabase and the ESP32 telemetry contract; exact-watt appliance recommendation, mandatory plug-in registration, online-gated notifications, CSV/PDF reports, a role-gated read-only admin dashboard, and an updated User Manual are shipping.</p>
+        <p class="status-line"><span class="status-dot" aria-hidden="true"></span><strong>Current status:</strong> the mobile app is integrated with Supabase and the ESP32 telemetry contract; exact-watt appliance recommendation, mandatory plug-in registration, online-gated notifications mirrored to the phone's OS tray, CSV/PDF reports, a role-gated read-only admin dashboard, and an updated User Manual are shipping.</p>
       </div>
     </section>
 
@@ -335,7 +335,7 @@
             </span>
             <p class="mono feature-label">01 · Live data</p>
             <h3>Real-time energy monitoring</h3>
-            <p>Battery status, voltage, energy, current load, depth of discharge, solar input, solar voltage and current, temperatures, and device status.</p>
+            <p>Battery status, voltage, energy, current load, depth of discharge, solar input, solar voltage and current, solar and interior temperatures, device status, and an AC Load card.</p>
           </article>
 
           <article class="feature">
@@ -344,7 +344,7 @@
             </span>
             <p class="mono feature-label">02 · Guidance</p>
             <h3>Appliance recommendations</h3>
-            <p>Each appliance is labeled OK to use or not advisable based on remaining energy, voltage, and power draw.</p>
+            <p>Each appliance is labeled OK to use or Not advisable from remaining energy, voltage, and its exact wattage (1–600 W); new loads above 7 W require quick registration.</p>
           </article>
 
           <article class="feature">
@@ -362,7 +362,7 @@
             </span>
             <p class="mono feature-label">04 · Alerts</p>
             <h3>Notifications</h3>
-            <p>Critical battery, temperature, solar, load, and device-status alerts. Hardware and stale alerts run only while the unit is Online; a Device Offline event and alert-only email cover the rest, with offline reminders.</p>
+            <p>Critical battery, temperature, solar, load, and device-status alerts, mirrored to the phone's OS notification tray. Hardware and stale alerts run only while the unit is Online; a Device Offline event and alert-only email cover the rest, with offline reminders and vibration.</p>
           </article>
 
           <article class="feature">
@@ -371,7 +371,7 @@
             </span>
             <p class="mono feature-label">05 · Reports</p>
             <h3>Historical data and reports</h3>
-            <p>Scrollable historical charts with rolling Daily / Weekly / Monthly / Yearly ranges, a pinned axis, and CSV/PDF export via share sheet or download.</p>
+            <p>Scrollable historical charts with rolling Daily / Weekly / Monthly / Yearly ranges, a pinned axis, and CSV/PDF export from a saved panel with Open file and share sheet actions.</p>
           </article>
 
           <article class="feature">
@@ -424,7 +424,7 @@
             <p class="eyebrow">Hardware</p>
             <h2 id="hardware-title">Built around off-the-shelf hardware.</h2>
           </div>
-          <p class="section-aside">A transportable power enclosure, a small sensor stack, and an ESP32-S3 that connects the physical system to the app.</p>
+          <p class="section-aside">A transportable power enclosure, a small sensor stack, and an ESP32 that connects the physical system to the app.</p>
         </div>
 
         <div class="hardware-grid">
@@ -441,11 +441,12 @@
           <div class="hardware-column">
             <h3 class="hardware-heading">Sensing and control</h3>
             <dl class="hardware-list">
-              <div><dt>ESP32-S3</dt><dd>Controller and Wi-Fi communication</dd></div>
+              <div><dt>ESP32</dt><dd>Controller and Wi-Fi communication</dd></div>
               <div><dt>INA226 Solar</dt><dd>Solar voltage / current</dd></div>
               <div><dt>INA226 Load</dt><dd>Load voltage / current</dd></div>
-              <div><dt>DS18B20</dt><dd>Solar panel temperature</dd></div>
-              <div><dt>DHT11</dt><dd>Interior temperature</dd></div>
+              <div><dt>DHT11</dt><dd>Solar temperature</dd></div>
+              <div><dt>DHT22</dt><dd>Interior temperature</dd></div>
+              <div><dt>DS3231 RTC</dt><dd>Real-time clock</dd></div>
               <div><dt>Relay Module 5V 1 Channel</dt><dd>Load control</dd></div>
               <div><dt>5V DC Fan</dt><dd>Cooling</dd></div>
               <div><dt>SPI TFT Display</dt><dd>Local real-time information</dd></div>
@@ -551,7 +552,7 @@
           </details>
           <details>
             <summary>How does AdlaWatt monitor solar and battery data?</summary>
-            <p>An ESP32-S3 reads voltage, current, and temperature sensors, sends the readings to Supabase, and the AdlaWatt mobile app displays live battery, solar, load, and system-health data.</p>
+            <p>An ESP32 reads voltage, current, and temperature sensors, sends the readings to Supabase, and the AdlaWatt mobile app displays live battery, solar, load, and system-health data.</p>
           </details>
           <details>
             <summary>What appliances can AdlaWatt power?</summary>
