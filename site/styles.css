@@ -1098,6 +1098,20 @@ p {
   font-size: var(--text-xs);
 }
 
+/* Light-surface variant: base .input-list is styled for the dark .guidance section. */
+.input-list-light {
+  border-top-color: var(--line-strong);
+}
+
+.input-list-light li {
+  color: var(--ink);
+  border-bottom-color: var(--line);
+}
+
+.input-list-light .mono {
+  color: var(--green-text);
+}
+
 .decision-card {
   padding: clamp(24px, 3.4vw, 36px);
   color: var(--ink);
