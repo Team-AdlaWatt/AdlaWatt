@@ -106,8 +106,8 @@ The **power path** and **data path** are separate. Solar energy charges the batt
 
 ### Data collection, battery model, and storage
 
-- **Sensing** — ESP32 samples solar/load voltage and current (INA226), temperatures, and system status; drives relay, fan, and local display. The ESP32 sketch is maintained separately from this repository.
-- **Transport** — Telemetry sent over Wi-Fi to **Supabase**; live `monitoring` and append-only `monitoring_history`.
+- **Sensing** — ESP32 samples solar/load voltage and current (`INA226 Solar`, `INA226 Load`), solar temperature (`DHT11` → `DHT11 2 Solar Temp`), interior temperature (`DHT22` → `DHT22 Interior Temp`), time (`DS3231 RTC`), and system status; drives relay, fan, and local SPI TFT display. `monitoring` and `monitoring_history` also carry nullable `ac_voltage` / `ac_current` columns for a PZEM-004T on the inverter output (`20261213000000_add_ac_monitoring_columns.sql`), while the app's AC Load card currently derives AC voltage and load current from battery state, solar input, and registered electronics. The ESP32 sketch is maintained separately from this repository.
+- **Transport** — Telemetry sent over Wi-Fi to **Supabase**; live `monitoring` and append-only `monitoring_history` snapshots (`record_monitoring_snapshot` / `record_monitoring_history`). Stale monitoring marks the device offline (`20261210000000_mark_stale_monitoring_offline.sql`).
 - **Battery model** — `756 Wh` nominal / `151.2 Wh` reserve / `604.8 Wh` usable (12.6 V × 60 Ah @ 80% DoD), plus **6 W inverter idle @ 90% efficiency**; safety limits `CAUTION_VOLTAGE=10.8`, `CAUTION_SOC=20`, `UNSAFE_VOLTAGE=10.6`. The rested-voltage 101-row / 1%-step table lives in `src/services/socTable.ts` (`SOC_TABLE`) and is applied conservatively (`soc`/`remainingWh` minima) in recommendation and notification selection. Voltage-only SoC is an estimate, not factory-verified.
 - **Registration** — New loads >7 W require mandatory registration before tracking.
 - **Storage** — Supabase PostgreSQL + Realtime + Storage; no secrets in the repository.
@@ -220,14 +220,31 @@ Using AdlaWatt requires an AdlaWatt account. Download the Android app, then sign
 
 ### App screens
 
-- **Auth** — username/email + password or Google sign-in; email confirmation and password reset. *(implementation addition)*
-- **Dashboard** — live monitoring, offline banner, last cached readings.
-- **Electronics** — exact 1–600 W, **OK to use / Not advisable**, mandatory registration for loads >7 W, catalog + custom + archive.
-- **Analytics** — rolling Daily/Weekly/Monthly/Yearly, **Generate Overall Report**, CSV/PDF.
-- **Notifications** — online-gated alerts, alert email, reminders, vibration.
-- **Components** — canonical installed parts; inactive when offline.
-- **Menu / About** — Add Device (BLE provisioning), preferences, User Manual, developers.
-- **Admin** — `role = 'admin'` → `/admin`; read-only Analytics + Users (not in household manual).
+Routes are defined in [`src/constants/routes.ts`](src/constants/routes.ts):
+
+- **Opening / Onboarding** — `/` splash, `/onboarding` five-slide intro synced with the current system and dashboard tokens. *(implementation addition)*
+- **Auth** — `/auth/login`, `/auth/register`, `/auth/forgot-password`, `/auth/callback`: username/email + password or Google sign-in; email confirmation and password reset. *(implementation addition)*
+- **Dashboard** — `/dashboard`: live battery, solar, load, AC Load card, weather, offline banner with last cached readings.
+- **Electronics** — `/dashboard/electronics`: exact 1–600 W, **OK to use / Not advisable**, mandatory registration for loads >7 W, catalog + custom + archive.
+- **Components** — `/dashboard/components`: the nine canonical installed parts, all Inactive when offline.
+- **Activity Logs** — `/dashboard/activity-logs`: user/action history, separate from notifications.
+- **Analytics** — `/dashboard/analytics`: rolling Daily/Weekly/Monthly/Yearly charts, peak series via `get_analytics_peak_series`, **Generate Overall Report**, CSV/PDF saved panel with Open file and share sheet actions.
+- **Notifications** — `/dashboard/notifications`: online-gated alerts, alert email, OS tray mirror, reminders, vibration.
+- **Menu** — `/dashboard/menu`: account profile, Add Device, Preferences, About Us, User Manual.
+- **Add Device** — `/dashboard/add-device`: BLE provisioning of the unit's Wi-Fi with a Turn Off Bluetooth control.
+- **Preferences** — `/dashboard/preferences`: single dashboard-sized settings sheet (theme, font size/family, language, vibration, guidance messages, reminders, email notifications).
+- **About Us / User Manual** — `/dashboard/about-us`, `/dashboard/user-manual`: team credits and in-app household manual.
+- **Admin (hidden)** — `/admin`: `role = 'admin'` only; read-only Analytics + Users (not in household manual).
+
+### Latest shipped changes
+
+- Onboarding slides synced with current system and dashboard sizing (`26a3168`, `2121325`).
+- Add Device BLE card with a Turn Off control (`b2ccb38`); removed the monitoring-assignment gate before provisioning (`7358f2d`).
+- Report share sheet moved into the saved CSV/PDF panel (`e6f547e`); peak chart points connected across no-data gaps (`019ce14`).
+- In-app notifications mirrored to the phone's OS tray (`eecc8f3`).
+- Preferences boxes merged into one dashboard-sized sheet (`a4a15c5`).
+- AC Load card derived from monitoring data (`cf72956`); `ac_voltage` / `ac_current` columns added for PZEM-004T (`20261213000000`).
+- Stale monitoring marks the device offline and components follow device status (`20261210000000`, `20261210000001`).
 
 See [`docs/USER-MANUAL.md`](docs/USER-MANUAL.md) (v1.1, kept in sync with the in-app manual).
 
@@ -253,10 +270,11 @@ The admin UI lives in `src/admin/` behind the role gate in `src/app/admin/`. Sig
 
 ## Data Availability
 
-- **Generated telemetry** — app reads `monitoring` + `monitoring_history`; analytics/reports derive from `monitoring_history`. No re-collection is needed to reproduce **app behavior**; **formal results** require evaluation data from the manuscript.
-- **Sensor sources** — ESP32 + INA226 + temperature sensors, sent to **Supabase**.
+- **Generated telemetry** — app reads `monitoring` + `monitoring_history`; analytics/reports derive from `monitoring_history` and `get_analytics_peak_series` (`supabase/analytics_peak_series.sql`). No re-collection is needed to reproduce **app behavior**; **formal results** require evaluation data from the manuscript.
+- **Sensor sources** — ESP32 + `INA226 Solar` / `INA226 Load` + `DHT11` (solar temp) + `DHT22` (interior temp) + `DS3231 RTC`, sent to **Supabase**; nullable `ac_voltage` / `ac_current` columns are reserved for a PZEM-004T on the inverter output.
 - **External source** — **OpenWeatherMap** (weather); location snapping uses `src/data/weather.json` (467 Bukidnon places); no PII in weather.
-- **Core Supabase tables:** `users`, `monitoring`, `monitoring_history`, `electronics`, `notifications`, `activity_logs`, `components`.
+- **Core Supabase tables:** `users`, `monitoring`, `monitoring_history`, `electronics`, `notifications`, `activity_logs`, `components`. (`appliances` was renamed to `electronics` in `20261022000000` / `20261026000000`; the early `devices`, `device_secrets`, `device_commands`, and `device_command_nonces` tables were dropped.)
+- **Database functions:** `record_monitoring_snapshot` / `record_monitoring_history` (deployed triggers), `get_analytics_peak_series`, `get_admin_fleet_overview`, `get_admin_fleet_history`, and out-of-band `adlawatt_is_admin` RLS helpers.
 
 **Privacy / ethics.** Household data lives in Supabase; no secrets in the repo. Admin fleet analytics expose no PII, while the admin Users view can read household info per the app's Terms & Conditions privacy notice. Evaluation participation/field data handling is described in the manuscript; no public dataset release is claimed.
 
@@ -288,11 +306,13 @@ AdlaWatt/
 │   ├── hooks/               # Shared React hooks
 │   ├── locales/             # en, fil, ceb
 │   ├── services/            # Monitoring, recommendation, notifications, analytics, admin, ...
+│   ├── utils/               # Monitoring display, AC derivation, formatting, sharing
 │   ├── lib/supabase.ts      # Supabase client
 │   └── data/weather.json    # Local Bukidnon weather snapping
 ├── supabase/
 │   ├── functions/send-alert-email/
 │   ├── migrations/
+│   ├── analytics_peak_series.sql
 │   └── config.toml
 ├── assets/                  # Referenced images, logos, electronics, components
 ├── site/                    # GitHub Pages landing page
@@ -372,7 +392,8 @@ Developed by the **AdlaWatt Research and Development Team** at **Northern Bukidn
 
 > Changelog entries describe implementation changes, including additions beyond the manuscript scope.
 
-- **Repository cleanup** — removed scratch/planning files and unreferenced assets; added `SECURITY.md` and `.env.example`; refreshed README and GitHub Pages status.
+- **Repository cleanup** — removed scratch/planning files and unreferenced assets; added `SECURITY.md` and `.env.example`; refreshed README, User Manual, and GitHub Pages to match the canonical 9 components, 7 core tables, and 21 routes.
+- **Latest app polish** — synced onboarding slides; Add Device BLE card with Turn Off; report share sheet inside saved panel; OS notification tray mirror; single dashboard-sized Preferences sheet; derived AC Load card + PZEM-004T-ready `ac_voltage`/`ac_current` columns; stale-monitoring offline marking.
 - **README restructure** — academic front-door order; added Abstract, Background & Objectives, Methodology, Data Availability, Reproducing the Results, Results, Team & Acknowledgments, Citation, Contact.
 - **User Manual v1.1** — in-app + `docs/USER-MANUAL.md` synced; OTA-published.
 - **Notifications** — hardware + *Monitoring Data Stale* gated to **Online**; **Device Offline**; **alert-only email**; offline reminders; vibration.
