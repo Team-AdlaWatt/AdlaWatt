@@ -99,10 +99,12 @@ export default function BatteryLevelChart({
   points,
   pointWidth = DEFAULT_POINT_WIDTH,
   floor = DEFAULT_FLOOR,
+  showStats = true,
 }: {
   points: BatteryLevelPoint[];
   pointWidth?: number;
   floor?: number;
+  showStats?: boolean;
 }) {
   // Family-only: axis sizes stay 12 by design, only the
   // typeface follows Preferences.
@@ -217,33 +219,35 @@ export default function BatteryLevelChart({
   return (
     <View style={styles.container}>
       {/* Stats: text labels, not color only. */}
-      <View style={styles.statsRow}>
-        <Stat
-          label="Latest"
-          value={
-            latest != null ? `${Math.round(latest)}%` : "-"
-          }
-          color={colors.text}
-        />
+      {showStats ? (
+        <View style={styles.statsRow}>
+          <Stat
+            label="Latest"
+            value={
+              latest != null ? `${Math.round(latest)}%` : "-"
+            }
+            color={colors.text}
+          />
 
-        <Stat
-          label="Average"
-          value={
-            average != null ? `${Math.round(average)}%` : "-"
-          }
-          color={colors.text}
-        />
+          <Stat
+            label="Average"
+            value={
+              average != null ? `${Math.round(average)}%` : "-"
+            }
+            color={colors.text}
+          />
 
-        <Stat
-          label={
-            belowFloor ? "Lowest (below floor)" : "Lowest"
-          }
-          value={
-            lowest != null ? `${Math.round(lowest)}%` : "-"
-          }
-          color={belowFloor ? chartColors.red : colors.text}
-        />
-      </View>
+          <Stat
+            label={
+              belowFloor ? "Lowest (below floor)" : "Lowest"
+            }
+            value={
+              lowest != null ? `${Math.round(lowest)}%` : "-"
+            }
+            color={belowFloor ? chartColors.red : colors.text}
+          />
+        </View>
+      ) : null}
 
       {/* Chart row: plot (measured, flex-1) + plain right wall.
           The row always renders so onLayout can measure; only

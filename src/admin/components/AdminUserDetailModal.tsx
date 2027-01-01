@@ -248,6 +248,31 @@ export default function AdminUserDetailModal({
     [detail, range],
   );
 
+  const socTiles = useMemo(() => {
+    const values = batteryPoints.map((point) => point.value);
+    const latest = values.length
+      ? values[values.length - 1]
+      : null;
+    const average = values.length
+      ? values.reduce((sum, value) => sum + value, 0) /
+        values.length
+      : null;
+    const lowest = values.length
+      ? Math.min(...values)
+      : null;
+
+    const formatSoc = (value: number | null) =>
+      value == null || !Number.isFinite(value)
+        ? "—"
+        : `${Math.round(value)}%`;
+
+    return [
+      { label: "Latest", value: formatSoc(latest) },
+      { label: "Average", value: formatSoc(average) },
+      { label: "Lowest", value: formatSoc(lowest) },
+    ];
+  }, [batteryPoints]);
+
   const displayName = user
     ? userDisplayName(user)
     : "User";
@@ -498,8 +523,19 @@ export default function AdminUserDetailModal({
                       icon="battery-half-outline"
                       title="Battery Level (SoC)"
                     >
+                      <View style={styles.metricGrid3}>
+                        {socTiles.map((tile) => (
+                          <AdminMetricTile
+                            key={tile.label}
+                            label={tile.label}
+                            value={tile.value}
+                          />
+                        ))}
+                      </View>
+
                       <BatteryLevelChart
                         points={batteryPoints}
+                        showStats={false}
                       />
                     </AnalyticsPrototypeCard>
 
