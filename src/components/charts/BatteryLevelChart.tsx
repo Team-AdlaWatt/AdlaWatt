@@ -330,6 +330,18 @@ export default function BatteryLevelChart({
         )}
       </View>
 
+      {isEmpty && !showStats ? (
+        <AppText
+          variant="caption"
+          style={[
+            styles.emptyText,
+            { color: colors.textSecondary },
+          ]}
+        >
+          No battery samples in this range.
+        </AppText>
+      ) : null}
+
       {/* Legend: line style + text so meaning never depends
           on color alone (thin green = avg battery %, red wash +
           dashed red = unsafe zone below safety floor). */}
@@ -405,6 +417,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     marginBottom: 12,
+  },
+
+  emptyText: {
+    fontSize: 12,
+    fontWeight: "600",
+    textAlign: "center",
   },
 
   stat: {

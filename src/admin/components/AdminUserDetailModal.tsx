@@ -329,6 +329,9 @@ export default function AdminUserDetailModal({
   };
 
   const hasHistory = userHasHistory(detail);
+  const hasSocSeries = batteryPoints.length > 0;
+  const hasSolarSeries = solar.labels.length > 0;
+  const hasLoadSeries = load.labels.length > 0;
 
   return (
     <Modal
@@ -533,10 +536,22 @@ export default function AdminUserDetailModal({
                         ))}
                       </View>
 
-                      <BatteryLevelChart
-                        points={batteryPoints}
-                        showStats={false}
-                      />
+                      {hasSocSeries ? (
+                        <BatteryLevelChart
+                          points={batteryPoints}
+                          showStats={false}
+                        />
+                      ) : (
+                        <AppText
+                          variant="caption"
+                          style={[
+                            styles.emptyCardText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          No battery samples in this range.
+                        </AppText>
+                      )}
                     </AnalyticsPrototypeCard>
 
                     {/* 5. SOLAR YIELD */}
@@ -565,13 +580,25 @@ export default function AdminUserDetailModal({
                         />
                       </View>
 
-                      <ScaledAreaChart
-                        values={solar.seriesW}
-                        labels={solar.labels}
-                        strokeColor={ADMIN_SOLAR}
-                        fillColor={ADMIN_SOLAR_FILL}
-                        legendLabel={`Solar PV (${frequency} • W)`}
-                      />
+                      {hasSolarSeries ? (
+                        <ScaledAreaChart
+                          values={solar.seriesW}
+                          labels={solar.labels}
+                          strokeColor={ADMIN_SOLAR}
+                          fillColor={ADMIN_SOLAR_FILL}
+                          legendLabel={`Solar PV (${frequency} • W)`}
+                        />
+                      ) : (
+                        <AppText
+                          variant="caption"
+                          style={[
+                            styles.emptyCardText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          No solar samples in this range.
+                        </AppText>
+                      )}
                     </AnalyticsPrototypeCard>
 
                     {/* 6. LOAD CONSUMPTION */}
@@ -600,13 +627,25 @@ export default function AdminUserDetailModal({
                         />
                       </View>
 
-                      <ScaledAreaChart
-                        values={load.seriesW}
-                        labels={load.labels}
-                        strokeColor={ADMIN_LOAD}
-                        fillColor={ADMIN_LOAD_FILL}
-                        legendLabel={`Load Demand (${frequency} • W)`}
-                      />
+                      {hasLoadSeries ? (
+                        <ScaledAreaChart
+                          values={load.seriesW}
+                          labels={load.labels}
+                          strokeColor={ADMIN_LOAD}
+                          fillColor={ADMIN_LOAD_FILL}
+                          legendLabel={`Load Demand (${frequency} • W)`}
+                        />
+                      ) : (
+                        <AppText
+                          variant="caption"
+                          style={[
+                            styles.emptyCardText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          No load samples in this range.
+                        </AppText>
+                      )}
                     </AnalyticsPrototypeCard>
                   </>
                 )}
@@ -703,4 +742,11 @@ const getStyles = (colors: AppColors) =>
     },
 
     rangeCaption: { fontSize: 12 },
+
+    emptyCardText: {
+      fontSize: 12,
+      fontWeight: "600",
+      textAlign: "center",
+      paddingVertical: 16,
+    },
   });

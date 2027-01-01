@@ -375,6 +375,7 @@ export async function getAdminUsers(): Promise<AdminUsersResult> {
         supabase
           .from("users")
           .select(USER_COLUMNS)
+          .neq("role", "admin")
           .order("created_at", { ascending: false }),
         supabase
           .from("monitoring")
@@ -423,33 +424,41 @@ export async function getAdminUsers(): Promise<AdminUsersResult> {
       : [];
 
     return {
-      data: userRows.map((entry) => {
-        const row = asRecord(entry);
-        const live =
-          liveByUser.get(readString(row.id) ?? "") ??
-          {};
+      data: userRows
+        .filter((entry) => {
+          const row = asRecord(entry);
+          const role = (
+            readString(row.role) ?? "household"
+          ).toLowerCase();
+          return role !== "admin";
+        })
+        .map((entry) => {
+          const row = asRecord(entry);
+          const live =
+            liveByUser.get(readString(row.id) ?? "") ??
+            {};
 
-        return {
-          id: readString(row.id) ?? "",
-          username: readString(row.username),
-          email: readString(row.email),
-          role: readString(row.role) ?? "household",
-          created_at: readString(row.created_at),
-          onboarding_completed: readBoolean(
-            row.onboarding_completed,
-          ),
-          monitor_id: toNullableNumber(live.monitor_id),
-          device_status: readString(live["ESP32 Status"]),
-          battery_level: toNullableNumber(
-            live["INA226 Voltage Percentage"],
-          ),
-          last_seen: readString(live["ESP32 Last seen"]),
-          last_recorded_at: readString(
-            live["ESP32 Last seen"],
-          ),
-          samples_24h: 0,
-        } satisfies AdminUser;
-      }),
+          return {
+            id: readString(row.id) ?? "",
+            username: readString(row.username),
+            email: readString(row.email),
+            role: readString(row.role) ?? "household",
+            created_at: readString(row.created_at),
+            onboarding_completed: readBoolean(
+              row.onboarding_completed,
+            ),
+            monitor_id: toNullableNumber(live.monitor_id),
+            device_status: readString(live["ESP32 Status"]),
+            battery_level: toNullableNumber(
+              live["INA226 Voltage Percentage"],
+            ),
+            last_seen: readString(live["ESP32 Last seen"]),
+            last_recorded_at: readString(
+              live["ESP32 Last seen"],
+            ),
+            samples_24h: 0,
+          } satisfies AdminUser;
+        }),
       error: null,
     };
   } catch (error) {
