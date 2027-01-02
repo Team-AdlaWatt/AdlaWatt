@@ -99,10 +99,12 @@ export default function BatteryLevelChart({
   points,
   pointWidth = DEFAULT_POINT_WIDTH,
   floor = DEFAULT_FLOOR,
+  showStats = true,
 }: {
   points: BatteryLevelPoint[];
   pointWidth?: number;
   floor?: number;
+  showStats?: boolean;
 }) {
   // Family-only: axis sizes stay 12 by design, only the
   // typeface follows Preferences.
@@ -217,33 +219,35 @@ export default function BatteryLevelChart({
   return (
     <View style={styles.container}>
       {/* Stats: text labels, not color only. */}
-      <View style={styles.statsRow}>
-        <Stat
-          label="Latest"
-          value={
-            latest != null ? `${Math.round(latest)}%` : "-"
-          }
-          color={colors.text}
-        />
+      {showStats ? (
+        <View style={styles.statsRow}>
+          <Stat
+            label="Latest"
+            value={
+              latest != null ? `${Math.round(latest)}%` : "-"
+            }
+            color={colors.text}
+          />
 
-        <Stat
-          label="Average"
-          value={
-            average != null ? `${Math.round(average)}%` : "-"
-          }
-          color={colors.text}
-        />
+          <Stat
+            label="Average"
+            value={
+              average != null ? `${Math.round(average)}%` : "-"
+            }
+            color={colors.text}
+          />
 
-        <Stat
-          label={
-            belowFloor ? "Lowest (below floor)" : "Lowest"
-          }
-          value={
-            lowest != null ? `${Math.round(lowest)}%` : "-"
-          }
-          color={belowFloor ? chartColors.red : colors.text}
-        />
-      </View>
+          <Stat
+            label={
+              belowFloor ? "Lowest (below floor)" : "Lowest"
+            }
+            value={
+              lowest != null ? `${Math.round(lowest)}%` : "-"
+            }
+            color={belowFloor ? chartColors.red : colors.text}
+          />
+        </View>
+      ) : null}
 
       {/* Chart row: plot (measured, flex-1) + plain right wall.
           The row always renders so onLayout can measure; only
@@ -326,6 +330,18 @@ export default function BatteryLevelChart({
         )}
       </View>
 
+      {isEmpty && !showStats ? (
+        <AppText
+          variant="caption"
+          style={[
+            styles.emptyText,
+            { color: colors.textSecondary },
+          ]}
+        >
+          No battery samples in this range.
+        </AppText>
+      ) : null}
+
       {/* Legend: line style + text so meaning never depends
           on color alone (thin green = avg battery %, red wash +
           dashed red = unsafe zone below safety floor). */}
@@ -401,6 +417,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     marginBottom: 12,
+  },
+
+  emptyText: {
+    fontSize: 12,
+    fontWeight: "600",
+    textAlign: "center",
   },
 
   stat: {

@@ -216,6 +216,7 @@ export const ADMIN_HISTORY_PAGE_SIZE = 1000;
 export const ADMIN_HISTORY_MAX_ROWS = 20000;
 
 const HISTORY_TIMEOUT_MS = 15000;
+const DETAIL_HISTORY_MAX_ROWS = 5000;
 
 export interface AdminUser {
   id: string;
@@ -295,6 +296,8 @@ export interface AdminUserDetail {
   series: AdminUserSeriesPoint[];
   /** True when the range exceeded ADMIN_HISTORY_MAX_ROWS. */
   truncated?: boolean;
+  /** Non-fatal history load issue; profile/live can still render. */
+  historyError?: string | null;
 }
 
 export interface AdminUsersResult {
@@ -375,6 +378,7 @@ export async function getAdminUsers(): Promise<AdminUsersResult> {
         supabase
           .from("users")
           .select(USER_COLUMNS)
+          .neq("role", "admin")
           .order("created_at", { ascending: false }),
         supabase
           .from("monitoring")
@@ -423,33 +427,41 @@ export async function getAdminUsers(): Promise<AdminUsersResult> {
       : [];
 
     return {
-      data: userRows.map((entry) => {
-        const row = asRecord(entry);
-        const live =
-          liveByUser.get(readString(row.id) ?? "") ??
-          {};
+      data: userRows
+        .filter((entry) => {
+          const row = asRecord(entry);
+          const role = (
+            readString(row.role) ?? "household"
+          ).toLowerCase();
+          return role !== "admin";
+        })
+        .map((entry) => {
+          const row = asRecord(entry);
+          const live =
+            liveByUser.get(readString(row.id) ?? "") ??
+            {};
 
-        return {
-          id: readString(row.id) ?? "",
-          username: readString(row.username),
-          email: readString(row.email),
-          role: readString(row.role) ?? "household",
-          created_at: readString(row.created_at),
-          onboarding_completed: readBoolean(
-            row.onboarding_completed,
-          ),
-          monitor_id: toNullableNumber(live.monitor_id),
-          device_status: readString(live["ESP32 Status"]),
-          battery_level: toNullableNumber(
-            live["INA226 Voltage Percentage"],
-          ),
-          last_seen: readString(live["ESP32 Last seen"]),
-          last_recorded_at: readString(
-            live["ESP32 Last seen"],
-          ),
-          samples_24h: 0,
-        } satisfies AdminUser;
-      }),
+          return {
+            id: readString(row.id) ?? "",
+            username: readString(row.username),
+            email: readString(row.email),
+            role: readString(row.role) ?? "household",
+            created_at: readString(row.created_at),
+            onboarding_completed: readBoolean(
+              row.onboarding_completed,
+            ),
+            monitor_id: toNullableNumber(live.monitor_id),
+            device_status: readString(live["ESP32 Status"]),
+            battery_level: toNullableNumber(
+              live["INA226 Voltage Percentage"],
+            ),
+            last_seen: readString(live["ESP32 Last seen"]),
+            last_recorded_at: readString(
+              live["ESP32 Last seen"],
+            ),
+            samples_24h: 0,
+          } satisfies AdminUser;
+        }),
       error: null,
     };
   } catch (error) {
@@ -476,7 +488,7 @@ async function loadUserHistory(
 
   for (
     let pageStart = 0;
-    pageStart < ADMIN_HISTORY_MAX_ROWS;
+    pageStart < DETAIL_HISTORY_MAX_ROWS;
     pageStart += ADMIN_HISTORY_PAGE_SIZE
   ) {
     const page = await withTimeout(
@@ -516,13 +528,123 @@ async function loadUserHistory(
 
     if (
       pageStart + ADMIN_HISTORY_PAGE_SIZE >=
-      ADMIN_HISTORY_MAX_ROWS
+      DETAIL_HISTORY_MAX_ROWS
     ) {
       truncated = true;
     }
   }
 
   return { rows, truncated, error: null };
+}
+
+export async function getAdminUserBaseDetail(
+  userId: string,
+): Promise<{
+  data: Pick<AdminUserDetail, "profile" | "live"> | null;
+  error: string | null;
+}> {
+  try {
+    const [profileResult, liveResult] = await Promise.all([
+      supabase
+        .from("users")
+        .select(USER_COLUMNS)
+        .eq("id", userId)
+        .maybeSingle(),
+      supabase
+        .from("monitoring")
+        .select(MONITORING_DETAIL_COLUMNS)
+        .eq("user_id", userId)
+        .maybeSingle(),
+    ]);
+
+    if (profileResult.error) {
+      return {
+        data: null,
+        error:
+          profileResult.error.message ||
+          "Failed to load user profile",
+      };
+    }
+
+    if (!profileResult.data) {
+      return {
+        data: null,
+        error: "This account no longer exists.",
+      };
+    }
+
+    if (liveResult.error) {
+      console.error(
+        "Admin user detail monitoring error:",
+        liveResult.error.message,
+      );
+    }
+
+    return {
+      data: {
+        profile: parseProfile(profileResult.data),
+        live: parseLive(liveResult.data ?? {}),
+      },
+      error: null,
+    };
+  } catch (error) {
+    return {
+      data: null,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Failed to load user details",
+    };
+  }
+}
+
+export async function getAdminUserHistoryDetail(
+  userId: string,
+  range: AdminHistoryRange,
+): Promise<{
+  data: Pick<
+    AdminUserDetail,
+    "hours" | "bucket_hours" | "summary" | "series" | "truncated" | "historyError"
+  >;
+  error: null;
+}> {
+  const now = Date.now();
+  const cutoff = new Date(now - range * 3_600_000).toISOString();
+
+  try {
+    const history = await loadUserHistory(userId, cutoff);
+    if (history.error) {
+      console.error("Admin user detail history error:", history.error);
+    }
+    const samples = history.error ? [] : parseHistorySamples(history.rows);
+
+    return {
+      data: {
+        hours: range,
+        bucket_hours: bucketHoursForDetailRange(range),
+        summary: summarizeSamples(samples, range, now),
+        series: bucketSamples(samples, range, now),
+        truncated: history.truncated,
+        historyError: history.error,
+      },
+      error: null,
+    };
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to load user history";
+    console.error("Admin user detail history error:", message);
+    return {
+      data: {
+        hours: range,
+        bucket_hours: bucketHoursForDetailRange(range),
+        summary: summarizeSamples([], range, now),
+        series: bucketSamples([], range, now),
+        truncated: false,
+        historyError: message,
+      },
+      error: null,
+    };
+  }
 }
 
 export async function getAdminUserDetail(
@@ -581,12 +703,15 @@ export async function getAdminUserDetail(
     );
 
     if (history.error) {
-      return { data: null, error: history.error };
+      console.error(
+        "Admin user detail history error:",
+        history.error,
+      );
     }
 
-    const samples = parseHistorySamples(
-      history.rows,
-    );
+    const samples = history.error
+      ? []
+      : parseHistorySamples(history.rows);
 
     return {
       data: {
@@ -597,6 +722,7 @@ export async function getAdminUserDetail(
         summary: summarizeSamples(samples, range, now),
         series: bucketSamples(samples, range, now),
         truncated: history.truncated,
+        historyError: history.error,
       },
       error: null,
     };

@@ -55,6 +55,9 @@ export default function ScaledAreaChart({
   const tickColor = colors.textSecondary;
   const surface = colors.surface;
   const [chartW, setChartW] = useState(0);
+  const hasPlottableData = values.some((value) =>
+    Number.isFinite(value),
+  );
 
   const model = useMemo(() => {
     const safe = values.map((v) =>
@@ -156,6 +159,26 @@ export default function ScaledAreaChart({
 
     return { coords, linePts, areaPts, gridLines, xLabels, padL };
   }, [values, labels, ticks, maxScale, chartW]);
+
+  if (!hasPlottableData) {
+    return (
+      <View
+        style={[
+          styles.wrap,
+          { backgroundColor: surface, borderColor: grid },
+        ]}
+      >
+        <View style={styles.emptyWrap}>
+          <AppText
+            variant="caption"
+            style={[styles.emptyText, { color: colors.textSecondary }]}
+          >
+            No chart data in this range.
+          </AppText>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View
@@ -283,6 +306,17 @@ const styles = StyleSheet.create({
   },
   plot: {
     width: "100%",
+  },
+  emptyWrap: {
+    minHeight: 120,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 12,
+  },
+  emptyText: {
+    fontSize: 12,
+    fontWeight: "600",
+    textAlign: "center",
   },
   legend: {
     flexDirection: "row",

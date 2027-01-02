@@ -50,7 +50,8 @@ import {
 } from "@/admin/userData";
 import {
   ADMIN_HISTORY_MAX_ROWS,
-  getAdminUserDetail,
+  getAdminUserBaseDetail,
+  getAdminUserHistoryDetail,
   type AdminUser,
   type AdminUserDetail,
 } from "@/services/adminService";
@@ -162,58 +163,104 @@ export default function AdminUserDetailModal({
 
   const [range, setRange] =
     useState<AdminHistoryRange>(24);
-  const [details, setDetails] = useState<
-    Partial<Record<AdminHistoryRange, AdminUserDetail>>
+  const [baseState, setBaseState] = useState<{
+    key: string;
+    data: Pick<AdminUserDetail, "profile" | "live"> | null;
+    error: string | null;
+  }>({ key: "", data: null, error: null });
+  const [histories, setHistories] = useState<
+    Partial<
+      Record<
+        string,
+        Pick<
+          AdminUserDetail,
+          | "hours"
+          | "bucket_hours"
+          | "summary"
+          | "series"
+          | "truncated"
+          | "historyError"
+        >
+      >
+    >
   >({});
-  const [error, setError] = useState<string | null>(
-    null,
-  );
-  const [reloadKey, setReloadKey] = useState(0);
+  const [baseReloadKey, setBaseReloadKey] = useState(0);
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
 
   const userId = user?.id ?? null;
-  const detail = details[range] ?? null;
+  const baseRequestKey = `${visible ? "1" : "0"}:${userId ?? ""}:${baseReloadKey}`;
+  const activeBaseState =
+    baseState.key === baseRequestKey ? baseState : null;
+  const base = activeBaseState?.data ?? null;
+  const baseError = activeBaseState?.error ?? null;
+  const historyKey = `${userId ?? ""}:${range}:${historyReloadKey}`;
+  const history = histories[historyKey] ?? null;
+  const historyLoading =
+    visible && userId !== null && base !== null && !history;
+  const detail = base
+    ? ({
+        ...base,
+        hours: range,
+        bucket_hours:
+          history?.bucket_hours ?? (range === 24 ? 1 : range === 168 ? 6 : 24),
+        summary:
+          history?.summary ?? {
+            avg_battery: null,
+            min_battery: null,
+            max_battery: null,
+            solar_wh: 0,
+            avg_load_w: null,
+            load_wh: 0,
+            sample_count: 0,
+          },
+        series: history?.series ?? [],
+        truncated: history?.truncated ?? false,
+        historyError: history?.historyError ?? null,
+      } as AdminUserDetail)
+    : null;
   const frequency = rangeToFrequency(range);
   const loading =
     visible &&
     userId !== null &&
-    detail === null &&
-    error === null;
+    activeBaseState === null;
 
   useEffect(() => {
-    if (!visible || !userId) {
-      return;
-    }
-
-    if (details[range]) {
-      return;
-    }
-
+    if (!visible || !userId) return;
     let cancelled = false;
 
-    void getAdminUserDetail(userId, range).then(
-      (result) => {
-        if (cancelled) {
-          return;
-        }
-
-        if (result.data) {
-          setDetails((previous) => ({
-            ...previous,
-            [range]: result.data as AdminUserDetail,
-          }));
-          setError(null);
-        } else {
-          setError(
-            result.error || "Failed to load user details",
-          );
-        }
-      },
-    );
+    void getAdminUserBaseDetail(userId).then((result) => {
+      if (cancelled) return;
+      setBaseState({
+        key: baseRequestKey,
+        data: result.data,
+        error: result.data
+          ? null
+          : result.error || "Failed to load user details",
+      });
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [visible, userId, range, details, reloadKey]);
+  }, [visible, userId, baseReloadKey, baseRequestKey]);
+
+  useEffect(() => {
+    if (!visible || !userId || !base) return;
+    if (histories[historyKey]) return;
+    let cancelled = false;
+
+    void getAdminUserHistoryDetail(userId, range).then((result) => {
+      if (cancelled) return;
+      setHistories((previous) => ({
+        ...previous,
+        [historyKey]: result.data,
+      }));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, userId, base, range, historyKey, histories]);
 
   const summaryTiles = useMemo(
     () => userSummaryTiles(detail?.summary ?? null),
@@ -247,6 +294,31 @@ export default function AdminUserDetailModal({
     () => batterySeriesPoints(detail, range),
     [detail, range],
   );
+
+  const socTiles = useMemo(() => {
+    const values = batteryPoints.map((point) => point.value);
+    const latest = values.length
+      ? values[values.length - 1]
+      : null;
+    const average = values.length
+      ? values.reduce((sum, value) => sum + value, 0) /
+        values.length
+      : null;
+    const lowest = values.length
+      ? Math.min(...values)
+      : null;
+
+    const formatSoc = (value: number | null) =>
+      value == null || !Number.isFinite(value)
+        ? "—"
+        : `${Math.round(value)}%`;
+
+    return [
+      { label: "Latest", value: formatSoc(latest) },
+      { label: "Average", value: formatSoc(average) },
+      { label: "Lowest", value: formatSoc(lowest) },
+    ];
+  }, [batteryPoints]);
 
   const displayName = user
     ? userDisplayName(user)
@@ -291,19 +363,23 @@ export default function AdminUserDetailModal({
     ];
   }, [detail]);
 
-  const onSegmentedChange = (
-    value: ChartFrequency,
-  ) => {
-    setError(null);
+  const onSegmentedChange = (value: ChartFrequency) => {
     setRange(frequencyToRange(value));
   };
 
   const retry = () => {
-    setError(null);
-    setReloadKey((key) => key + 1);
+    if (!base) {
+      setBaseReloadKey((key) => key + 1);
+      return;
+    }
+    setHistoryReloadKey((key) => key + 1);
   };
 
-  const hasHistory = userHasHistory(detail);
+  const hasHistory = history ? userHasHistory(detail) : false;
+  const historyPending = !!base && !history && historyLoading;
+  const hasSocSeries = batteryPoints.length > 0;
+  const hasSolarSeries = solar.labels.length > 0;
+  const hasLoadSeries = load.labels.length > 0;
 
   return (
     <Modal
@@ -368,7 +444,7 @@ export default function AdminUserDetailModal({
               ) : (
                 <AdminTabError
                   message={
-                    error || "User details are unavailable"
+                    baseError || "User details are unavailable"
                   }
                   onRetry={retry}
                 />
@@ -477,10 +553,20 @@ export default function AdminUserDetailModal({
                         { color: colors.textSecondary },
                       ]}
                     >
-                      Dense range — totals and charts use the
-                      most recent{" "}
-                      {ADMIN_HISTORY_MAX_ROWS.toLocaleString()}{" "}
-                      samples.
+                      Dense range - totals and charts use the most recent{" "}
+                      {ADMIN_HISTORY_MAX_ROWS.toLocaleString()}{" "}samples.
+                    </AppText>
+                  ) : null}
+
+                  {detail.historyError ? (
+                    <AppText
+                      variant="caption"
+                      style={[
+                        styles.rangeCaption,
+                        { color: colors.error },
+                      ]}
+                    >
+                      History unavailable: {detail.historyError}
                     </AppText>
                   ) : null}
                 </AnalyticsPrototypeCard>
@@ -498,9 +584,32 @@ export default function AdminUserDetailModal({
                       icon="battery-half-outline"
                       title="Battery Level (SoC)"
                     >
-                      <BatteryLevelChart
-                        points={batteryPoints}
-                      />
+                      <View style={styles.metricGrid3}>
+                        {socTiles.map((tile) => (
+                          <AdminMetricTile
+                            key={tile.label}
+                            label={tile.label}
+                            value={tile.value}
+                          />
+                        ))}
+                      </View>
+
+                      {hasSocSeries ? (
+                        <BatteryLevelChart
+                          points={batteryPoints}
+                          showStats={false}
+                        />
+                      ) : (
+                        <AppText
+                          variant="caption"
+                          style={[
+                            styles.emptyCardText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          No battery samples in this range.
+                        </AppText>
+                      )}
                     </AnalyticsPrototypeCard>
 
                     {/* 5. SOLAR YIELD */}
@@ -529,13 +638,25 @@ export default function AdminUserDetailModal({
                         />
                       </View>
 
-                      <ScaledAreaChart
-                        values={solar.seriesW}
-                        labels={solar.labels}
-                        strokeColor={ADMIN_SOLAR}
-                        fillColor={ADMIN_SOLAR_FILL}
-                        legendLabel={`Solar PV (${frequency} • W)`}
-                      />
+                      {hasSolarSeries ? (
+                        <ScaledAreaChart
+                          values={solar.seriesW}
+                          labels={solar.labels}
+                          strokeColor={ADMIN_SOLAR}
+                          fillColor={ADMIN_SOLAR_FILL}
+                          legendLabel={`Solar PV (${frequency} • W)`}
+                        />
+                      ) : (
+                        <AppText
+                          variant="caption"
+                          style={[
+                            styles.emptyCardText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          No solar samples in this range.
+                        </AppText>
+                      )}
                     </AnalyticsPrototypeCard>
 
                     {/* 6. LOAD CONSUMPTION */}
@@ -564,13 +685,25 @@ export default function AdminUserDetailModal({
                         />
                       </View>
 
-                      <ScaledAreaChart
-                        values={load.seriesW}
-                        labels={load.labels}
-                        strokeColor={ADMIN_LOAD}
-                        fillColor={ADMIN_LOAD_FILL}
-                        legendLabel={`Load Demand (${frequency} • W)`}
-                      />
+                      {hasLoadSeries ? (
+                        <ScaledAreaChart
+                          values={load.seriesW}
+                          labels={load.labels}
+                          strokeColor={ADMIN_LOAD}
+                          fillColor={ADMIN_LOAD_FILL}
+                          legendLabel={`Load Demand (${frequency} • W)`}
+                        />
+                      ) : (
+                        <AppText
+                          variant="caption"
+                          style={[
+                            styles.emptyCardText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          No load samples in this range.
+                        </AppText>
+                      )}
                     </AnalyticsPrototypeCard>
                   </>
                 )}
@@ -667,4 +800,11 @@ const getStyles = (colors: AppColors) =>
     },
 
     rangeCaption: { fontSize: 12 },
+
+    emptyCardText: {
+      fontSize: 12,
+      fontWeight: "600",
+      textAlign: "center",
+      paddingVertical: 16,
+    },
   });

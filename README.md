@@ -392,7 +392,7 @@ Developed by the **AdlaWatt Research and Development Team** at **Northern Bukidn
 
 > Changelog entries describe implementation changes, including additions beyond the manuscript scope.
 
-- **Repository cleanup** — removed scratch/planning files and unreferenced assets; added `SECURITY.md` and `.env.example`; refreshed README, User Manual, and GitHub Pages to match the canonical 9 components, 7 core tables, and 21 routes.
+- **Repository cleanup** — removed scratch/planning files and unreferenced assets; added `SECURITY.md` and `.env.example`; refreshed README, User Manual, and GitHub Pages to match the canonical 9 components, 7 core tables, and 17 routes.
 - **Latest app polish** — synced onboarding slides; Add Device BLE card with Turn Off; report share sheet inside saved panel; OS notification tray mirror; single dashboard-sized Preferences sheet; derived AC Load card + PZEM-004T-ready `ac_voltage`/`ac_current` columns; stale-monitoring offline marking.
 - **README restructure** — academic front-door order; added Abstract, Background & Objectives, Methodology, Data Availability, Reproducing the Results, Results, Team & Acknowledgments, Citation, Contact.
 - **User Manual v1.1** — in-app + `docs/USER-MANUAL.md` synced; OTA-published.
