@@ -163,14 +163,15 @@ export default function AdminUserDetailModal({
 
   const [range, setRange] =
     useState<AdminHistoryRange>(24);
-  const [base, setBase] = useState<Pick<
-    AdminUserDetail,
-    "profile" | "live"
-  > | null>(null);
+  const [baseState, setBaseState] = useState<{
+    key: string;
+    data: Pick<AdminUserDetail, "profile" | "live"> | null;
+    error: string | null;
+  }>({ key: "", data: null, error: null });
   const [histories, setHistories] = useState<
     Partial<
       Record<
-        AdminHistoryRange,
+        string,
         Pick<
           AdminUserDetail,
           | "hours"
@@ -183,13 +184,19 @@ export default function AdminUserDetailModal({
       >
     >
   >({});
-  const [baseError, setBaseError] = useState<string | null>(null);
-  const [historyLoading, setHistoryLoading] = useState(false);
   const [baseReloadKey, setBaseReloadKey] = useState(0);
   const [historyReloadKey, setHistoryReloadKey] = useState(0);
 
   const userId = user?.id ?? null;
-  const history = histories[range] ?? null;
+  const baseRequestKey = `${visible ? "1" : "0"}:${userId ?? ""}:${baseReloadKey}`;
+  const activeBaseState =
+    baseState.key === baseRequestKey ? baseState : null;
+  const base = activeBaseState?.data ?? null;
+  const baseError = activeBaseState?.error ?? null;
+  const historyKey = `${userId ?? ""}:${range}:${historyReloadKey}`;
+  const history = histories[historyKey] ?? null;
+  const historyLoading =
+    visible && userId !== null && base !== null && !history;
   const detail = base
     ? ({
         ...base,
@@ -215,51 +222,45 @@ export default function AdminUserDetailModal({
   const loading =
     visible &&
     userId !== null &&
-    base === null &&
-    baseError === null;
+    activeBaseState === null;
 
   useEffect(() => {
     if (!visible || !userId) return;
     let cancelled = false;
-    setBase(null);
-    setBaseError(null);
-    setHistories({});
-    setHistoryLoading(false);
 
     void getAdminUserBaseDetail(userId).then((result) => {
       if (cancelled) return;
-      if (result.data) {
-        setBase(result.data);
-        setBaseError(null);
-      } else {
-        setBaseError(result.error || "Failed to load user details");
-      }
+      setBaseState({
+        key: baseRequestKey,
+        data: result.data,
+        error: result.data
+          ? null
+          : result.error || "Failed to load user details",
+      });
     });
 
     return () => {
       cancelled = true;
     };
-  }, [visible, userId, baseReloadKey]);
+  }, [visible, userId, baseReloadKey, baseRequestKey]);
 
   useEffect(() => {
     if (!visible || !userId || !base) return;
-    if (histories[range]) return;
+    if (histories[historyKey]) return;
     let cancelled = false;
-    setHistoryLoading(true);
 
     void getAdminUserHistoryDetail(userId, range).then((result) => {
       if (cancelled) return;
       setHistories((previous) => ({
         ...previous,
-        [range]: result.data,
+        [historyKey]: result.data,
       }));
-      setHistoryLoading(false);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [visible, userId, base, range, histories, historyReloadKey]);
+  }, [visible, userId, base, range, historyKey, histories]);
 
   const summaryTiles = useMemo(
     () => userSummaryTiles(detail?.summary ?? null),
@@ -368,15 +369,9 @@ export default function AdminUserDetailModal({
 
   const retry = () => {
     if (!base) {
-      setBaseError(null);
       setBaseReloadKey((key) => key + 1);
       return;
     }
-    setHistories((previous) => {
-      const next = { ...previous };
-      delete next[range];
-      return next;
-    });
     setHistoryReloadKey((key) => key + 1);
   };
 
