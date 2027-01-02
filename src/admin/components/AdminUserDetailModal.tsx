@@ -50,7 +50,8 @@ import {
 } from "@/admin/userData";
 import {
   ADMIN_HISTORY_MAX_ROWS,
-  getAdminUserDetail,
+  getAdminUserBaseDetail,
+  getAdminUserHistoryDetail,
   type AdminUser,
   type AdminUserDetail,
 } from "@/services/adminService";
@@ -162,58 +163,103 @@ export default function AdminUserDetailModal({
 
   const [range, setRange] =
     useState<AdminHistoryRange>(24);
-  const [details, setDetails] = useState<
-    Partial<Record<AdminHistoryRange, AdminUserDetail>>
+  const [base, setBase] = useState<Pick<
+    AdminUserDetail,
+    "profile" | "live"
+  > | null>(null);
+  const [histories, setHistories] = useState<
+    Partial<
+      Record<
+        AdminHistoryRange,
+        Pick<
+          AdminUserDetail,
+          | "hours"
+          | "bucket_hours"
+          | "summary"
+          | "series"
+          | "truncated"
+          | "historyError"
+        >
+      >
+    >
   >({});
-  const [error, setError] = useState<string | null>(
-    null,
-  );
-  const [reloadKey, setReloadKey] = useState(0);
+  const [baseError, setBaseError] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [baseReloadKey, setBaseReloadKey] = useState(0);
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
 
   const userId = user?.id ?? null;
-  const detail = details[range] ?? null;
+  const history = histories[range] ?? null;
+  const detail = base
+    ? ({
+        ...base,
+        hours: range,
+        bucket_hours:
+          history?.bucket_hours ?? (range === 24 ? 1 : range === 168 ? 6 : 24),
+        summary:
+          history?.summary ?? {
+            avg_battery: null,
+            min_battery: null,
+            max_battery: null,
+            solar_wh: 0,
+            avg_load_w: null,
+            load_wh: 0,
+            sample_count: 0,
+          },
+        series: history?.series ?? [],
+        truncated: history?.truncated ?? false,
+        historyError: history?.historyError ?? null,
+      } as AdminUserDetail)
+    : null;
   const frequency = rangeToFrequency(range);
   const loading =
     visible &&
     userId !== null &&
-    detail === null &&
-    error === null;
+    base === null &&
+    baseError === null;
 
   useEffect(() => {
-    if (!visible || !userId) {
-      return;
-    }
-
-    if (details[range]) {
-      return;
-    }
-
+    if (!visible || !userId) return;
     let cancelled = false;
+    setBase(null);
+    setBaseError(null);
+    setHistories({});
+    setHistoryLoading(false);
 
-    void getAdminUserDetail(userId, range).then(
-      (result) => {
-        if (cancelled) {
-          return;
-        }
-
-        if (result.data) {
-          setDetails((previous) => ({
-            ...previous,
-            [range]: result.data as AdminUserDetail,
-          }));
-          setError(null);
-        } else {
-          setError(
-            result.error || "Failed to load user details",
-          );
-        }
-      },
-    );
+    void getAdminUserBaseDetail(userId).then((result) => {
+      if (cancelled) return;
+      if (result.data) {
+        setBase(result.data);
+        setBaseError(null);
+      } else {
+        setBaseError(result.error || "Failed to load user details");
+      }
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [visible, userId, range, details, reloadKey]);
+  }, [visible, userId, baseReloadKey]);
+
+  useEffect(() => {
+    if (!visible || !userId || !base) return;
+    if (histories[range]) return;
+    let cancelled = false;
+    setHistoryLoading(true);
+
+    void getAdminUserHistoryDetail(userId, range).then((result) => {
+      if (cancelled) return;
+      setHistories((previous) => ({
+        ...previous,
+        [range]: result.data,
+      }));
+      setHistoryLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, userId, base, range, histories, historyReloadKey]);
 
   const summaryTiles = useMemo(
     () => userSummaryTiles(detail?.summary ?? null),
@@ -316,19 +362,26 @@ export default function AdminUserDetailModal({
     ];
   }, [detail]);
 
-  const onSegmentedChange = (
-    value: ChartFrequency,
-  ) => {
-    setError(null);
+  const onSegmentedChange = (value: ChartFrequency) => {
     setRange(frequencyToRange(value));
   };
 
   const retry = () => {
-    setError(null);
-    setReloadKey((key) => key + 1);
+    if (!base) {
+      setBaseError(null);
+      setBaseReloadKey((key) => key + 1);
+      return;
+    }
+    setHistories((previous) => {
+      const next = { ...previous };
+      delete next[range];
+      return next;
+    });
+    setHistoryReloadKey((key) => key + 1);
   };
 
-  const hasHistory = userHasHistory(detail);
+  const hasHistory = history ? userHasHistory(detail) : false;
+  const historyPending = !!base && !history && historyLoading;
   const hasSocSeries = batteryPoints.length > 0;
   const hasSolarSeries = solar.labels.length > 0;
   const hasLoadSeries = load.labels.length > 0;
@@ -396,7 +449,7 @@ export default function AdminUserDetailModal({
               ) : (
                 <AdminTabError
                   message={
-                    error || "User details are unavailable"
+                    baseError || "User details are unavailable"
                   }
                   onRetry={retry}
                 />
@@ -505,10 +558,20 @@ export default function AdminUserDetailModal({
                         { color: colors.textSecondary },
                       ]}
                     >
-                      Dense range — totals and charts use the
-                      most recent{" "}
-                      {ADMIN_HISTORY_MAX_ROWS.toLocaleString()}{" "}
-                      samples.
+                      Dense range - totals and charts use the most recent{" "}
+                      {ADMIN_HISTORY_MAX_ROWS.toLocaleString()}{" "}samples.
+                    </AppText>
+                  ) : null}
+
+                  {detail.historyError ? (
+                    <AppText
+                      variant="caption"
+                      style={[
+                        styles.rangeCaption,
+                        { color: colors.error },
+                      ]}
+                    >
+                      History unavailable: {detail.historyError}
                     </AppText>
                   ) : null}
                 </AnalyticsPrototypeCard>
